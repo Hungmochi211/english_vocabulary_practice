@@ -15,6 +15,7 @@ import { LearningModule } from './modules/learning/learning.module';
 import { GamificationModule } from './modules/gamification/gamification.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { SupportModule } from './modules/support/support.module';
+import { AiChatModule } from './modules/ai-chat/ai-chat.module';
 import { TransformResponseInterceptor } from './common/interceptors/transform-response.interceptor';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 
@@ -36,6 +37,7 @@ import { HttpExceptionFilter } from './common/filters/http-exception.filter';
     GamificationModule,
     NotificationsModule,
     SupportModule,
+    AiChatModule,
   ],
 })
 export class AppModule {}

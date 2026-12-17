@@ -318,19 +318,80 @@ export interface NotificationItem {
   createdAt: string;
 }
 
+export interface DetectedWordCard {
+  vocabularyId: number | null;
+  word: string;
+  partOfSpeech: string;
+  cefrLevel: CefrLevel | null;
+  phonetic: string;
+  audioUrl: string | null;
+  vietnameseMeaning: string;
+  exampleEn: string | null;
+  exampleVi: string | null;
+}
+
 export interface AiChatMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;
+  feedbackType?: string;
   detectedWords?: string[];
+  wordCards?: DetectedWordCard[];
+  toolsUsed?: string[];
   createdAt: string;
 }
 
 export interface AiConversation {
   id: string;
   title: string;
+  messageCount?: number;
   updatedAt: string;
   messages: AiChatMessage[];
+}
+
+export interface AiQuotaStatus {
+  dailyUsed: number;
+  dailyLimit: number;
+  dailyRemaining: number;
+  minuteUsed: number;
+  minuteLimit: number;
+  resetAtUtc7: string;
+}
+
+export type PhoneticSimilarityLevel = 'high' | 'medium' | 'low';
+
+export interface PhoneticExample {
+  en: string;
+  vi: string;
+}
+
+export interface PhoneticWordEntry {
+  vocabularyId: number | null;
+  partOfSpeech: string;
+  cefrLevel: CefrLevel | null;
+  phonetic: string;
+  audioUrl: string | null;
+  vietnameseMeaning: string;
+  dbExample: PhoneticExample | null;
+  aiExamples: PhoneticExample[];
+}
+
+export interface PhoneticCandidateGroup {
+  rank: number;
+  word: string;
+  inOxford3000: boolean;
+  phoneticSimilarity: PhoneticSimilarityLevel;
+  pronunciationHint: string;
+  entries: PhoneticWordEntry[];
+}
+
+export interface PhoneticLookupResult {
+  query: string;
+  normalizedQuery: string;
+  matchStrategy: 'ai_phonetic';
+  cached: boolean;
+  quota: AiQuotaStatus;
+  results: PhoneticCandidateGroup[];
 }
 
 export interface SupportMessage {

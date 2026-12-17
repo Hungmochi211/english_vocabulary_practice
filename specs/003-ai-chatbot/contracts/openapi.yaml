@@ -1,0 +1,613 @@
+openapi: 3.0.3
+info:
+  title: Smart English Vocabulary — AI Assistant & Advanced Phonetic Search API (003-ai-chatbot)
+  version: 1.0.0
+  description: >
+    Hợp đồng API chuẩn OpenAPI 3.0.3 cho phân hệ Trợ lý Ảo Chatbot AI Level 2
+    (đúng 3 tools: lookup_vocabulary, get_user_study_status, generate_quick_quiz),
+    Tìm kiếm nâng cao theo phiên âm Việt hóa (Vietnamese Phonetic AI Lookup)
+    và nâng cấp tương thích ngược Tìm kiếm thường Oxford 3000.
+    Toàn bộ phản hồi tuân thủ cấu trúc envelope { success, data, error } theo Hiến pháp Điều IV.
+servers:
+  - url: http://localhost:3000/api/v1
+    description: Local NestJS Backend Server
+
+tags:
+  - name: AI Chat
+    description: Quản lý hội thoại bền vững và hỏi đáp Trợ lý AI Level 2
+  - name: AI Phonetic Lookup
+    description: Tìm kiếm nâng cao theo phiên âm Việt hóa có Redis Cache 21 ngày & Grounding Oxford 3000
+  - name: Vocabularies Search (Synced)
+    description: Nâng cấp tương thích ngược API tìm kiếm thường (tiếng Anh + nghĩa Việt không dấu + bộ lọc)
+
+paths:
+  /ai-chat/quota:
+    get:
+      tags: [AI Chat]
+      summary: Xem hạn mức sử dụng AI hiện tại của học viên đang đăng nhập
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Trạng thái hạn mức ngày (30/ngày UTC+7) và phút (5/phút)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuotaEnvelope'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /ai-chat/conversations:
+    get:
+      tags: [AI Chat]
+      summary: Lấy danh sách các cuộc hội thoại AI của chính học viên đang đăng nhập
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Danh sách hội thoại sắp xếp theo updatedAt giảm dần
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationListEnvelope'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+    post:
+      tags: [AI Chat]
+      summary: Tạo một cuộc hội thoại AI mới
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                  maxLength: 200
+                  example: Hỏi cách dùng từ close
+      responses:
+        '201':
+          description: Tạo cuộc hội thoại mới thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationDetailEnvelope'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /ai-chat/conversations/{conversationId}:
+    get:
+      tags: [AI Chat]
+      summary: Lấy chi tiết một cuộc hội thoại AI kèm lịch sử tin nhắn
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: Chi tiết cuộc hội thoại và danh sách tin nhắn tăng dần theo thời gian
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationDetailEnvelope'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+    delete:
+      tags: [AI Chat]
+      summary: Xóa một cuộc hội thoại AI thuộc quyền sở hữu của học viên
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: Xóa thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeleteResultEnvelope'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /ai-chat/conversations/{conversationId}/messages:
+    post:
+      tags: [AI Chat]
+      summary: Gửi tin nhắn tới Trợ lý AI Level 2 (3 tools read-only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                content:
+                  type: string
+                  minLength: 1
+                  maxLength: 1000
+                  example: Giải thích từ 'close' kèm ví dụ và cho mình biết hôm nay còn bao nhiêu từ cần ôn?
+                relatedVocabularyId:
+                  type: integer
+                  nullable: true
+                  example: 1024
+      responses:
+        '200':
+          description: Trả về tin nhắn người học, phản hồi trợ lý AI, vết toolCalls và trạng thái quota
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SendMessageEnvelope'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+        '503':
+          $ref: '#/components/responses/AiUnavailableError'
+
+  /ai-chat/phonetic-lookup:
+    post:
+      tags: [AI Phonetic Lookup]
+      summary: Tìm kiếm nâng cao theo phiên âm Việt hóa (xếp từ gần âm nhất lên đầu)
+      description: >
+        Chỉ kích hoạt chủ động từ ô icon Tìm kiếm nâng cao hoặc dòng hỗ trợ khi tìm thường ra 0 kết quả.
+        Áp dụng Redis Cache TTL 21 ngày (1.814.400s — lượt trúng cache không trừ quota ngày 30 lượt/ngày),
+        rate limit 5 lượt/phút, trả tối đa 5 ứng viên xếp hạng xác định theo FR-010.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [query]
+              properties:
+                query:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                  example: vi zít
+      responses:
+        '200':
+          description: Danh sách tối đa 5 ứng viên từ gần âm nhất trở xuống kèm phân loại từ và ví dụ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhoneticLookupEnvelope'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+        '503':
+          $ref: '#/components/responses/AiUnavailableError'
+
+  /vocabularies/search:
+    get:
+      tags: [Vocabularies Search (Synced)]
+      summary: Tìm kiếm từ điển thường (< 300ms, 0 token AI, tương thích ngược 001)
+      description: >
+        Hỗ trợ tìm theo tiền tố/chuỗi từ tiếng Anh, nghĩa tiếng Việt không dấu (unaccent),
+        gợi ý gần đúng (pg_trgm) và lọc đa tiêu chí (level, partOfSpeech, topicId).
+        Khi không truyền tham số page, trả mảng VocabularyItem[] tương thích ngược 100% với 001-vocabulary-data.
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+          example: moi truong
+        - name: level
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [A1, A2, B1, B2]
+        - name: partOfSpeech
+          in: query
+          required: false
+          schema:
+            type: string
+            example: n
+        - name: topicId
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        '200':
+          description: Danh sách từ khớp chuẩn Oxford 3000 (trả [] nếu không có kết quả)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VocabularySearchEnvelope'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    ApiErrorBody:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          example: AI_RATE_LIMIT_EXCEEDED
+        message:
+          type: string
+          example: Bạn đã đạt giới hạn 5 lượt hỏi/phút. Vui lòng thử lại sau 42 giây.
+        details:
+          nullable: true
+          type: object
+
+    QuotaStatus:
+      type: object
+      required: [dailyUsed, dailyLimit, dailyRemaining, minuteUsed, minuteLimit, resetAtUtc7]
+      properties:
+        dailyUsed:
+          type: integer
+          example: 4
+        dailyLimit:
+          type: integer
+          example: 30
+        dailyRemaining:
+          type: integer
+          example: 26
+        minuteUsed:
+          type: integer
+          example: 1
+        minuteLimit:
+          type: integer
+          example: 5
+        resetAtUtc7:
+          type: string
+          example: '2026-12-15T23:59:59+07:00'
+
+    DetectedWordCard:
+      type: object
+      required: [word, partOfSpeech, cefrLevel, phonetic, vietnameseMeaning]
+      properties:
+        vocabularyId:
+          type: integer
+          nullable: true
+        word:
+          type: string
+        partOfSpeech:
+          type: string
+        cefrLevel:
+          type: string
+          nullable: true
+        phonetic:
+          type: string
+        audioUrl:
+          type: string
+          nullable: true
+        vietnameseMeaning:
+          type: string
+        exampleEn:
+          type: string
+          nullable: true
+        exampleVi:
+          type: string
+          nullable: true
+
+    AiChatMessageItem:
+      type: object
+      required: [id, role, content, feedbackType, createdAt]
+      properties:
+        id:
+          type: integer
+        role:
+          type: string
+          enum: [user, assistant]
+        content:
+          type: string
+        feedbackType:
+          type: string
+          enum: [grammar_check, explanation, example_generation, phonetic_lookup, quick_quiz, study_status, general]
+        relatedVocabularyId:
+          type: integer
+          nullable: true
+        detectedWords:
+          type: array
+          items:
+            $ref: '#/components/schemas/DetectedWordCard'
+        toolsUsed:
+          type: array
+          items:
+            type: string
+            enum: [lookup_vocabulary, get_user_study_status, generate_quick_quiz]
+        createdAt:
+          type: string
+          format: date-time
+
+    ConversationSummary:
+      type: object
+      required: [id, title, messageCount, updatedAt, createdAt]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        messageCount:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    ConversationDetail:
+      type: object
+      required: [id, title, messages, updatedAt, createdAt]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        messages:
+          type: array
+          items:
+            $ref: '#/components/schemas/AiChatMessageItem'
+
+    PhoneticExample:
+      type: object
+      required: [en, vi]
+      properties:
+        en:
+          type: string
+        vi:
+          type: string
+
+    PhoneticWordEntry:
+      type: object
+      required: [partOfSpeech, phonetic, vietnameseMeaning, aiExamples]
+      properties:
+        vocabularyId:
+          type: integer
+          nullable: true
+        partOfSpeech:
+          type: string
+          example: verb
+        cefrLevel:
+          type: string
+          nullable: true
+          enum: [A1, A2, B1, B2, null]
+        phonetic:
+          type: string
+          example: /ˈvɪzɪt/
+        audioUrl:
+          type: string
+          nullable: true
+        vietnameseMeaning:
+          type: string
+          example: thăm, đến thăm
+        dbExample:
+          nullable: true
+          $ref: '#/components/schemas/PhoneticExample'
+        aiExamples:
+          type: array
+          items:
+            $ref: '#/components/schemas/PhoneticExample'
+
+    PhoneticCandidateGroup:
+      type: object
+      required: [rank, word, inOxford3000, phoneticSimilarity, pronunciationHint, entries]
+      properties:
+        rank:
+          type: integer
+          minimum: 1
+          maximum: 5
+        word:
+          type: string
+          example: visit
+        inOxford3000:
+          type: boolean
+        phoneticSimilarity:
+          type: string
+          enum: [high, medium, low]
+        pronunciationHint:
+          type: string
+          example: Đọc /ˈvɪzɪt/ — khớp gần nhất với 'vi zít'
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/PhoneticWordEntry'
+
+    QuotaEnvelope:
+      type: object
+      properties:
+        success: { type: boolean, example: true }
+        data: { $ref: '#/components/schemas/QuotaStatus' }
+        error: { nullable: true, example: null }
+
+    ConversationListEnvelope:
+      type: object
+      properties:
+        success: { type: boolean, example: true }
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/ConversationSummary' }
+        error: { nullable: true, example: null }
+
+    ConversationDetailEnvelope:
+      type: object
+      properties:
+        success: { type: boolean, example: true }
+        data: { $ref: '#/components/schemas/ConversationDetail' }
+        error: { nullable: true, example: null }
+
+    DeleteResultEnvelope:
+      type: object
+      properties:
+        success: { type: boolean, example: true }
+        data:
+          type: object
+          properties:
+            deleted: { type: boolean, example: true }
+            id: { type: integer }
+        error: { nullable: true, example: null }
+
+    SendMessageEnvelope:
+      type: object
+      properties:
+        success: { type: boolean, example: true }
+        data:
+          type: object
+          required: [conversation, userMessage, assistantMessage, quota]
+          properties:
+            conversation: { $ref: '#/components/schemas/ConversationSummary' }
+            userMessage: { $ref: '#/components/schemas/AiChatMessageItem' }
+            assistantMessage: { $ref: '#/components/schemas/AiChatMessageItem' }
+            quota: { $ref: '#/components/schemas/QuotaStatus' }
+        error: { nullable: true, example: null }
+
+    PhoneticLookupEnvelope:
+      type: object
+      properties:
+        success: { type: boolean, example: true }
+        data:
+          type: object
+          required: [query, normalizedQuery, matchStrategy, cached, quota, results]
+          properties:
+            query: { type: string, example: vi zít }
+            normalizedQuery: { type: string, example: vi zít }
+            matchStrategy: { type: string, enum: [ai_phonetic] }
+            cached: { type: boolean }
+            quota: { $ref: '#/components/schemas/QuotaStatus' }
+            results:
+              type: array
+              maxItems: 5
+              items: { $ref: '#/components/schemas/PhoneticCandidateGroup' }
+        error: { nullable: true, example: null }
+
+    VocabularySearchEnvelope:
+      type: object
+      properties:
+        success: { type: boolean, example: true }
+        data:
+          oneOf:
+            - type: array
+              items: { type: object }
+            - type: object
+              properties:
+                items: { type: array, items: { type: object } }
+                page: { type: integer }
+                limit: { type: integer }
+                total: { type: integer }
+                totalPages: { type: integer }
+        error: { nullable: true, example: null }
+
+  responses:
+    ValidationError:
+      description: Dữ liệu đầu vào không hợp lệ (DTO class-validator)
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              success: { type: boolean, example: false }
+              data: { nullable: true, example: null }
+              error: { $ref: '#/components/schemas/ApiErrorBody' }
+    UnauthorizedError:
+      description: Chưa đăng nhập hoặc tài khoản bị khóa
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              success: { type: boolean, example: false }
+              data: { nullable: true, example: null }
+              error: { $ref: '#/components/schemas/ApiErrorBody' }
+    NotFoundError:
+      description: Không tìm thấy tài nguyên hoặc không thuộc quyền sở hữu của học viên
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              success: { type: boolean, example: false }
+              data: { nullable: true, example: null }
+              error: { $ref: '#/components/schemas/ApiErrorBody' }
+    RateLimitError:
+      description: Vượt quá 5 lượt/phút hoặc 30 lượt gọi AI/ngày (UTC+7)
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              success: { type: boolean, example: false }
+              data: { nullable: true, example: null }
+              error: { $ref: '#/components/schemas/ApiErrorBody' }
+    AiUnavailableError:
+      description: Dịch vụ Gemini tạm thời gián đoạn hoặc timeout (graceful fallback)
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              success: { type: boolean, example: false }
+              data: { nullable: true, example: null }
+              error: { $ref: '#/components/schemas/ApiErrorBody' }

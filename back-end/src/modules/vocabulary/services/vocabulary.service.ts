@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { SearchVocabDto } from '../dto/search-vocab.dto';
 
@@ -6,17 +6,58 @@ export function escapeLikeWildcards(input: string): string {
   return input.replace(/[\\%_]/g, (match) => `\\${match}`);
 }
 
+function stripVietnameseAccents(input: string): string {
+  return input
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D');
+}
+
 @Injectable()
 export class VocabularyService {
   constructor(private readonly dataSource: DataSource) {}
 
   async searchVocabularies(dto: SearchVocabDto) {
-    const normalizedQ = dto.q.trim().toLowerCase();
-    const escapedQ = escapeLikeWildcards(normalizedQ);
-    const limit = dto.limit ?? 20;
+    const hasQuery = typeof dto.q === 'string' && dto.q.trim().length > 0;
+    const hasFilter = Boolean(dto.level || dto.partOfSpeech || dto.topicId || dto.page);
 
-    const rows = await this.dataSource.query(
-      `
+    if (!hasQuery && !hasFilter) {
+      throw new BadRequestException({
+        code: 'VALIDATION_ERROR',
+        message: 'Dữ liệu gửi lên không hợp lệ',
+        details: ['q should not be empty'],
+      });
+    }
+
+    const normalizedQ = hasQuery ? dto.q!.trim().toLowerCase() : '';
+    const unaccentedQ = hasQuery ? stripVietnameseAccents(normalizedQ) : '';
+    const escapedQ = escapeLikeWildcards(normalizedQ);
+    const escapedUnaccentedQ = escapeLikeWildcards(unaccentedQ);
+    const limit = dto.limit ?? 20;
+    const page = dto.page ?? 1;
+    const offset = (page - 1) * limit;
+
+    const filterClauses: string[] = [];
+    const filterParams: unknown[] = [];
+
+    if (dto.level) {
+      filterParams.push(dto.level);
+      filterClauses.push(`v.cefr_level = $${filterParams.length}`);
+    }
+
+    if (dto.partOfSpeech) {
+      const posClean = dto.partOfSpeech.trim().toLowerCase().replace(/\./g, '');
+      filterParams.push(posClean);
+      filterClauses.push(`REPLACE(LOWER(v.part_of_speech), '.', '') = $${filterParams.length}`);
+    }
+
+    if (dto.topicId) {
+      filterParams.push(dto.topicId);
+      filterClauses.push(`v.topic_id = $${filterParams.length}`);
+    }
+
+    const baseSelect = `
       SELECT
         v.id,
         v.word,
@@ -30,12 +71,103 @@ export class VocabularyService {
         v.topic_id AS "topicId",
         v.audio_url AS "audioUrl"
       FROM vocabularies v
-      WHERE LOWER(v.word) LIKE $1 ESCAPE '\\'
-      ORDER BY LENGTH(v.word) ASC, v.word ASC, v.cefr_level ASC, v.part_of_speech ASC, v.sense_number ASC
-      LIMIT $2;
-      `,
-      [`${escapedQ}%`, limit],
+    `;
+
+    // Case 1: Browse by filters without search query
+    if (!hasQuery) {
+      const whereSql = filterClauses.length ? `WHERE ${filterClauses.join(' AND ')}` : '';
+      const countRows = await this.dataSource.query(
+        `SELECT COUNT(*)::int AS total FROM vocabularies v ${whereSql};`,
+        filterParams,
+      );
+      const total = Number(countRows[0]?.total ?? 0);
+
+      const rows = await this.dataSource.query(
+        `
+        ${baseSelect}
+        ${whereSql}
+        ORDER BY v.cefr_level ASC, v.word ASC, v.part_of_speech ASC, v.sense_number ASC
+        LIMIT $${filterParams.length + 1} OFFSET $${filterParams.length + 2};
+        `,
+        [...filterParams, limit, offset],
+      );
+
+      if (dto.page !== undefined) {
+        return {
+          items: rows,
+          page,
+          limit,
+          total,
+          totalPages: Math.max(1, Math.ceil(total / limit)),
+        };
+      }
+      return rows;
+    }
+
+    // Case 2: Search with query q (1: English prefix OR Vietnamese unaccent meaning)
+    const params = [...filterParams];
+    const pPrefixIdx = params.push(`${escapedQ}%`);
+    const pViContainsIdx = params.push(`%${escapedUnaccentedQ}%`);
+
+    const searchPredicate = `(LOWER(v.word) LIKE $${pPrefixIdx} ESCAPE '\\' OR immutable_unaccent(LOWER(v.vietnamese_meaning)) LIKE $${pViContainsIdx} ESCAPE '\\')`;
+    const allClauses = [...filterClauses, searchPredicate];
+    const whereSql = `WHERE ${allClauses.join(' AND ')}`;
+
+    const countRows = await this.dataSource.query(
+      `SELECT COUNT(*)::int AS total FROM vocabularies v ${whereSql};`,
+      params,
     );
+    let total = Number(countRows[0]?.total ?? 0);
+
+    let rows = await this.dataSource.query(
+      `
+      ${baseSelect}
+      ${whereSql}
+      ORDER BY
+        CASE WHEN LOWER(v.word) LIKE $${pPrefixIdx} ESCAPE '\\' THEN 0 ELSE 1 END ASC,
+        LENGTH(v.word) ASC,
+        v.word ASC,
+        v.cefr_level ASC,
+        v.part_of_speech ASC,
+        v.sense_number ASC
+      LIMIT $${params.length + 1} OFFSET $${params.length + 2};
+      `,
+      [...params, limit, offset],
+    );
+
+    // Case 3: Gentle English spelling typo fallback via pg_trgm (only pure ASCII letters >= 4 chars)
+    if (rows.length === 0 && /^[a-z]{4,30}$/.test(normalizedQ)) {
+      const trgmParams = [...filterParams];
+      const pExactIdx = trgmParams.push(normalizedQ);
+      const trgmClauses = [...filterClauses, `similarity(LOWER(v.word), $${pExactIdx}) >= 0.45`];
+      const trgmWhere = `WHERE ${trgmClauses.join(' AND ')}`;
+
+      const trgmCount = await this.dataSource.query(
+        `SELECT COUNT(*)::int AS total FROM vocabularies v ${trgmWhere};`,
+        trgmParams,
+      );
+      total = Number(trgmCount[0]?.total ?? 0);
+
+      rows = await this.dataSource.query(
+        `
+        ${baseSelect}
+        ${trgmWhere}
+        ORDER BY similarity(LOWER(v.word), $${pExactIdx}) DESC, LENGTH(v.word) ASC, v.word ASC
+        LIMIT $${trgmParams.length + 1} OFFSET $${trgmParams.length + 2};
+        `,
+        [...trgmParams, limit, offset],
+      );
+    }
+
+    if (dto.page !== undefined) {
+      return {
+        items: rows,
+        page,
+        limit,
+        total,
+        totalPages: Math.max(1, Math.ceil(total / limit)),
+      };
+    }
 
     return rows;
   }

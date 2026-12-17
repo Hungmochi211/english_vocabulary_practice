@@ -11,10 +11,12 @@
     "typeorm:migration:run": "ts-node ./src/database/run-migrations.ts",
     "typeorm:migration:revert": "ts-node ./src/database/revert-migrations.ts",
     "seed:vocab": "ts-node src/database/seeds/run-seed.ts",
+    "seed:embeddings": "ts-node src/database/seeds/embedding.seeder.ts",
     "test": "jest --runInBand",
     "bench": "ts-node tests/benchmark/performance.bench.ts"
   },
   "dependencies": {
+    "@google/genai": "^3.9.0",
     "@nestjs/bullmq": "^10.2.3",
     "@nestjs/common": "^10.4.7",
     "@nestjs/config": "^3.3.0",

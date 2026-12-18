@@ -44,6 +44,9 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    env_file:
+      - path: ./back-end/.env
+        required: false
     environment:
       PORT: 3000
       DB_HOST: postgres

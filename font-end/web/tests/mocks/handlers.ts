@@ -376,7 +376,53 @@ export function resetMockDb(): void {
   nextNotifId = 1;
   nextSupportMsgId = 1;
   nextSupportTicketId = 1;
+  mockAiState.conversations = [];
+  mockAiState.nextConvId = 1;
+  mockAiState.nextMsgId = 1;
+  mockAiState.dailyUsed = 2;
+  mockAiState.minuteUsed = 0;
 }
+
+interface MockServerAiMessage {
+  id: number;
+  role: 'user' | 'assistant';
+  content: string;
+  feedbackType: string;
+  relatedVocabularyId: number | null;
+  detectedWords: Array<{
+    vocabularyId: number | null;
+    word: string;
+    partOfSpeech: string;
+    cefrLevel: string | null;
+    phonetic: string;
+    audioUrl: string | null;
+    vietnameseMeaning: string;
+    exampleEn: string | null;
+    exampleVi: string | null;
+  }>;
+  toolsUsed: string[];
+  createdAt: string;
+}
+
+const mockAiState: {
+  conversations: Array<{
+    id: number;
+    title: string;
+    createdAt: string;
+    updatedAt: string;
+    messages: MockServerAiMessage[];
+  }>;
+  nextConvId: number;
+  nextMsgId: number;
+  dailyUsed: number;
+  minuteUsed: number;
+} = {
+  conversations: [],
+  nextConvId: 1,
+  nextMsgId: 1,
+  dailyUsed: 2,
+  minuteUsed: 0,
+};
 
 let nextNotifId = 1;
 let nextSupportMsgId = 1;
@@ -1878,5 +1924,340 @@ export const handlers = [
       createdAt: new Date().toISOString(),
     });
     return HttpResponse.json({ success: true, data: found, error: null });
+  }),
+
+  // 003-ai-chatbot: Quota, Persistent AI Conversations & Vietnamese Phonetic AI Lookup
+  http.get(`${API_BASE}/ai-chat/quota`, () => {
+    return HttpResponse.json({
+      success: true,
+      data: {
+        dailyUsed: mockAiState.dailyUsed,
+        dailyLimit: 30,
+        dailyRemaining: Math.max(0, 30 - mockAiState.dailyUsed),
+        minuteUsed: mockAiState.minuteUsed,
+        minuteLimit: 5,
+        resetAtUtc7: '2026-12-17T23:59:59+07:00',
+      },
+      error: null,
+    });
+  }),
+
+  http.get(`${API_BASE}/ai-chat/conversations`, () => {
+    const summaries = mockAiState.conversations.map((c) => ({
+      id: c.id,
+      title: c.title,
+      messageCount: c.messages.length,
+      createdAt: c.createdAt,
+      updatedAt: c.updatedAt,
+    }));
+    return HttpResponse.json({ success: true, data: summaries, error: null });
+  }),
+
+  http.post(`${API_BASE}/ai-chat/conversations`, async ({ request }) => {
+    let title = 'Hội thoại từ vựng mới';
+    try {
+      const body = (await request.json()) as { title?: string };
+      if (body?.title?.trim()) title = body.title.trim();
+    } catch {
+      // empty body allowed
+    }
+    const now = new Date().toISOString();
+    const created = {
+      id: mockAiState.nextConvId++,
+      title,
+      createdAt: now,
+      updatedAt: now,
+      messages: [] as MockServerAiMessage[],
+    };
+    mockAiState.conversations.unshift(created);
+    return HttpResponse.json({ success: true, data: created, error: null }, { status: 201 });
+  }),
+
+  http.get(`${API_BASE}/ai-chat/conversations/:conversationId`, ({ params }) => {
+    const id = Number(params.conversationId);
+    const found = mockAiState.conversations.find((c) => c.id === id);
+    if (!found) {
+      return HttpResponse.json(
+        {
+          success: false,
+          data: null,
+          error: { code: 'CONVERSATION_NOT_FOUND', message: 'Không tìm thấy cuộc hội thoại AI.', details: null },
+        },
+        { status: 404 },
+      );
+    }
+    return HttpResponse.json({ success: true, data: found, error: null });
+  }),
+
+  http.delete(`${API_BASE}/ai-chat/conversations/:conversationId`, ({ params }) => {
+    const id = Number(params.conversationId);
+    const idx = mockAiState.conversations.findIndex((c) => c.id === id);
+    if (idx === -1) {
+      return HttpResponse.json(
+        {
+          success: false,
+          data: null,
+          error: { code: 'CONVERSATION_NOT_FOUND', message: 'Không tìm thấy cuộc hội thoại AI.', details: null },
+        },
+        { status: 404 },
+      );
+    }
+    mockAiState.conversations.splice(idx, 1);
+    return HttpResponse.json({ success: true, data: { deleted: true, id }, error: null });
+  }),
+
+  http.post(`${API_BASE}/ai-chat/conversations/:conversationId/messages`, async ({ params, request }) => {
+    const id = Number(params.conversationId);
+    const found = mockAiState.conversations.find((c) => c.id === id);
+    if (!found) {
+      return HttpResponse.json(
+        {
+          success: false,
+          data: null,
+          error: { code: 'CONVERSATION_NOT_FOUND', message: 'Không tìm thấy cuộc hội thoại AI.', details: null },
+        },
+        { status: 404 },
+      );
+    }
+    const body = (await request.json()) as { content?: string; relatedVocabularyId?: number | null };
+    const content = (body.content ?? '').trim();
+    const now = new Date().toISOString();
+
+    const matchedVocabs = mockVocabularies.filter((v) =>
+      content.toLowerCase().includes(v.word.toLowerCase()),
+    );
+    const wordCards = matchedVocabs.slice(0, 4).map((v) => ({
+      vocabularyId: v.id,
+      word: v.word,
+      partOfSpeech: v.partOfSpeech,
+      cefrLevel: v.cefrLevel,
+      phonetic: v.phonetic,
+      audioUrl: v.audioUrl,
+      vietnameseMeaning: v.vietnameseMeaning,
+      exampleEn: v.exampleEn,
+      exampleVi: v.exampleVi,
+    }));
+
+    const replyContent =
+      wordCards.length > 0
+        ? `Dưới đây là giải thích chuẩn Oxford 3000 cho ${wordCards
+            .map((c) => `"${c.word}" (${c.partOfSpeech}, ${c.cefrLevel})`)
+            .join(', ')}. Bạn có thể nghe phát âm hoặc lưu ngay vào Sổ từ ở thẻ bên dưới:`
+        : 'Mình đã tiếp nhận câu hỏi tiếng Anh của bạn và sẵn sàng hỗ trợ tra từ hoặc tạo Quick Quiz!';
+
+    const userMessage: MockServerAiMessage = {
+      id: mockAiState.nextMsgId++,
+      role: 'user',
+      content,
+      feedbackType: 'general',
+      relatedVocabularyId: body.relatedVocabularyId ?? null,
+      detectedWords: [],
+      toolsUsed: [],
+      createdAt: now,
+    };
+    const assistantMessage: MockServerAiMessage = {
+      id: mockAiState.nextMsgId++,
+      role: 'assistant',
+      content: replyContent,
+      feedbackType: wordCards.length > 0 ? 'explanation' : 'general',
+      relatedVocabularyId: body.relatedVocabularyId ?? null,
+      detectedWords: wordCards,
+      toolsUsed: wordCards.length > 0 ? ['lookup_vocabulary'] : [],
+      createdAt: now,
+    };
+
+    found.messages.push(userMessage, assistantMessage);
+    if (found.title === 'Hội thoại từ vựng mới') {
+      found.title = content.slice(0, 60);
+    }
+    found.updatedAt = now;
+    mockAiState.conversations = [
+      found,
+      ...mockAiState.conversations.filter((c) => c.id !== found.id),
+    ];
+    mockAiState.dailyUsed += 1;
+    mockAiState.minuteUsed += 1;
+
+    return HttpResponse.json({
+      success: true,
+      data: {
+        conversation: {
+          id: found.id,
+          title: found.title,
+          messageCount: found.messages.length,
+          createdAt: found.createdAt,
+          updatedAt: found.updatedAt,
+        },
+        userMessage,
+        assistantMessage,
+        quota: {
+          dailyUsed: mockAiState.dailyUsed,
+          dailyLimit: 30,
+          dailyRemaining: Math.max(0, 30 - mockAiState.dailyUsed),
+          minuteUsed: mockAiState.minuteUsed,
+          minuteLimit: 5,
+          resetAtUtc7: '2026-12-17T23:59:59+07:00',
+        },
+      },
+      error: null,
+    });
+  }),
+
+  http.post(`${API_BASE}/ai-chat/phonetic-lookup`, async ({ request }) => {
+    const body = (await request.json()) as { query?: string };
+    const rawQuery = (body.query ?? '').trim();
+    const normalized = rawQuery.toLowerCase().replace(/\s+/g, ' ');
+
+    if (normalized === 'vi zít' || normalized === 'vi zit') {
+      return HttpResponse.json({
+        success: true,
+        data: {
+          query: rawQuery,
+          normalizedQuery: normalized,
+          matchStrategy: 'ai_phonetic',
+          cached: false,
+          quota: {
+            dailyUsed: 3,
+            dailyLimit: 30,
+            dailyRemaining: 27,
+            minuteUsed: 1,
+            minuteLimit: 5,
+            resetAtUtc7: '2026-12-15T23:59:59+07:00',
+          },
+          results: [
+            {
+              rank: 1,
+              word: 'visit',
+              inOxford3000: true,
+              phoneticSimilarity: 'high',
+              pronunciationHint: "Đọc /ˈvɪzɪt/ — khớp gần nhất với 'vi zít'",
+              entries: [
+                {
+                  vocabularyId: 1001,
+                  partOfSpeech: 'v.',
+                  cefrLevel: 'A1',
+                  phonetic: '/ˈvɪzɪt/',
+                  audioUrl: null,
+                  vietnameseMeaning: 'thăm, đến thăm',
+                  dbExample: {
+                    en: 'We plan to visit Hanoi next summer.',
+                    vi: 'Chúng tôi dự định thăm Hà Nội vào mùa hè tới.',
+                  },
+                  aiExamples: [
+                    {
+                      en: 'She likes to visit museums on weekends.',
+                      vi: 'Cô ấy thích ghé thăm bảo tàng vào cuối tuần.',
+                    },
+                  ],
+                },
+                {
+                  vocabularyId: 1002,
+                  partOfSpeech: 'n.',
+                  cefrLevel: 'A1',
+                  phonetic: '/ˈvɪzɪt/',
+                  audioUrl: null,
+                  vietnameseMeaning: 'chuyến thăm',
+                  dbExample: {
+                    en: 'Thank you for your visit today.',
+                    vi: 'Cảm ơn bạn đã ghé thăm hôm nay.',
+                  },
+                  aiExamples: [],
+                },
+              ],
+            },
+            {
+              rank: 2,
+              word: 'rigid',
+              inOxford3000: false,
+              phoneticSimilarity: 'low',
+              pronunciationHint: "Đọc /ˈrɪdʒɪd/ — gần âm đuôi '-ít'",
+              entries: [
+                {
+                  vocabularyId: null,
+                  partOfSpeech: 'adj.',
+                  cefrLevel: null,
+                  phonetic: '/ˈrɪdʒɪd/',
+                  audioUrl: null,
+                  vietnameseMeaning: 'cứng nhắc',
+                  dbExample: null,
+                  aiExamples: [
+                    {
+                      en: 'The schedule is too rigid.',
+                      vi: 'Lịch trình quá cứng nhắc.',
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+        error: null,
+      });
+    }
+
+    if (normalized === 'in vai rờ mần') {
+      return HttpResponse.json({
+        success: true,
+        data: {
+          query: rawQuery,
+          normalizedQuery: normalized,
+          matchStrategy: 'ai_phonetic',
+          cached: true,
+          quota: {
+            dailyUsed: 2,
+            dailyLimit: 30,
+            dailyRemaining: 28,
+            minuteUsed: 1,
+            minuteLimit: 5,
+            resetAtUtc7: '2026-12-15T23:59:59+07:00',
+          },
+          results: [
+            {
+              rank: 1,
+              word: 'environment',
+              inOxford3000: true,
+              phoneticSimilarity: 'high',
+              pronunciationHint: "Đọc /ɪnˈvaɪrənmənt/ — khớp gần nhất với 'in vai rờ mần'",
+              entries: [
+                {
+                  vocabularyId: 1,
+                  partOfSpeech: 'n.',
+                  cefrLevel: 'B1',
+                  phonetic: '/ɪnˈvaɪrənmənt/',
+                  audioUrl: null,
+                  vietnameseMeaning: 'môi trường',
+                  dbExample: {
+                    en: 'Everyone should help protect the environment.',
+                    vi: 'Mọi người đều nên góp phần bảo vệ môi trường.',
+                  },
+                  aiExamples: [],
+                },
+              ],
+            },
+          ],
+        },
+        error: null,
+      });
+    }
+
+    return HttpResponse.json({
+      success: true,
+      data: {
+        query: rawQuery,
+        normalizedQuery: normalized,
+        matchStrategy: 'ai_phonetic',
+        cached: false,
+        quota: {
+          dailyUsed: 3,
+          dailyLimit: 30,
+          dailyRemaining: 27,
+          minuteUsed: 1,
+          minuteLimit: 5,
+          resetAtUtc7: '2026-12-15T23:59:59+07:00',
+        },
+        results: [],
+      },
+      error: null,
+    });
   }),
 ];

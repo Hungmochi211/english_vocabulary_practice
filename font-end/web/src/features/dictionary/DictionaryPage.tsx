@@ -9,6 +9,8 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { vocabularyApi } from '@/services/api/vocabulary.api';
+import { aiChatApi } from '@/services/api/aiChat.api';
+import { ApiError } from '@/services/api/httpClient';
 import {
   SAVED_WORDS_EVENT,
   savedWordsAdapter,
@@ -21,7 +23,13 @@ import {
 import { AudioPlayerControls } from '@/components/common/AudioPlayerControls';
 import { EmptyState, ErrorRetryBox, Skeleton, useToast } from '@/components/common/CommonUi';
 import { CustomSelect } from '@/components/common/CustomSelect';
-import type { CefrLevel, SavedWordRecord, VocabularyItem } from '@/types/models';
+import { PhoneticResultsPanel } from '@/features/dictionary/PhoneticResultsPanel';
+import type {
+  CefrLevel,
+  PhoneticLookupResult,
+  SavedWordRecord,
+  VocabularyItem,
+} from '@/types/models';
 
 const CEFR_FILTERS: Array<{ value: CefrLevel | ''; label: string }> = [
   { value: '', label: 'Tất cả' },
@@ -57,6 +65,15 @@ export function DictionaryPage() {
   const [savedRecords, setSavedRecords] = useState<SavedWordRecord[]>(() =>
     savedWordsAdapter.list(),
   );
+
+  // 003-ai-chatbot (US1B): Advanced Vietnamese Phonetic Search state
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const [showAdvancedTooltip, setShowAdvancedTooltip] = useState(false);
+  const [advancedActive, setAdvancedActive] = useState(false);
+  const [advancedQuery, setAdvancedQuery] = useState('');
+  const [advancedLoading, setAdvancedLoading] = useState(false);
+  const [advancedError, setAdvancedError] = useState<string | null>(null);
+  const [advancedResult, setAdvancedResult] = useState<PhoneticLookupResult | null>(null);
 
   useEffect(() => {
     const urlQ = searchParams.get('q') ?? '';
@@ -192,12 +209,44 @@ export function DictionaryPage() {
 
   function handleQueryChange(nextVal: string) {
     setQueryText(nextVal);
+    if (advancedActive) {
+      setAdvancedActive(false);
+      setAdvancedError(null);
+    }
     const trimmed = nextVal.trim();
     lastUrlQRef.current = trimmed ? nextVal : '';
     if (trimmed) {
       setSearchParams({ q: nextVal }, { replace: true });
     } else {
       setSearchParams({}, { replace: true });
+    }
+  }
+
+  async function handleRunAdvancedSearch(rawTarget?: string) {
+    const target = (rawTarget ?? queryText).trim();
+    if (!target) {
+      showToast('Nhập âm đọc tiếng Việt (vd: "vi zít", "đì sai") để dùng Tìm kiếm nâng cao.', 'info');
+      searchInputRef.current?.focus();
+      return;
+    }
+
+    setAdvancedActive(true);
+    setAdvancedQuery(target);
+    setAdvancedLoading(true);
+    setAdvancedError(null);
+
+    try {
+      const data = await aiChatApi.phoneticLookup(target);
+      setAdvancedResult(data);
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setAdvancedError(err.message);
+      } else {
+        setAdvancedError('Trợ lý Tìm kiếm nâng cao đang tạm thời bận. Vui lòng thử lại sau ít phút.');
+      }
+      setAdvancedResult(null);
+    } finally {
+      setAdvancedLoading(false);
     }
   }
 
@@ -263,17 +312,80 @@ export function DictionaryPage() {
       <div className="space-y-5 px-5 pt-4 pb-6 sm:px-7">
         {/* Search & Multi-Criteria Filters */}
       <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
-        <div className="flex items-center gap-2.5 rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 focus-within:border-indigo-500 focus-within:bg-white">
+        <div className="flex items-center gap-2 rounded-xl border border-slate-300 bg-slate-50 py-1.5 pr-1.5 pl-3.5 focus-within:border-indigo-500 focus-within:bg-white">
           <Search className="h-4.5 w-4.5 shrink-0 text-slate-400" />
           <input
+            ref={searchInputRef}
             type="search"
             aria-label="Tìm kiếm từ điển"
             value={queryText}
             onChange={(e) => handleQueryChange(e.target.value)}
-            placeholder="Nhập từ tiếng Anh hoặc nghĩa tiếng Việt không dấu (vd: environment, moi truong)..."
-            className="w-full min-w-0 bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400"
+            placeholder="Nhập từ tiếng Anh, nghĩa tiếng Việt không dấu hoặc âm đọc (vd: vi zít)..."
+            className="w-full min-w-0 bg-transparent py-1 text-sm text-slate-900 outline-none placeholder:text-slate-400"
           />
+
+          {/* Special-colored Advanced Search Icon Button (US1B — FR-009) */}
+          <div className="relative shrink-0">
+            <button
+              type="button"
+              data-testid="advanced-search-trigger"
+              aria-label="Tìm kiếm nâng cao"
+              aria-describedby={showAdvancedTooltip ? 'advanced-search-tooltip' : undefined}
+              onMouseEnter={() => setShowAdvancedTooltip(true)}
+              onMouseLeave={() => setShowAdvancedTooltip(false)}
+              onFocus={() => setShowAdvancedTooltip(true)}
+              onBlur={() => setShowAdvancedTooltip(false)}
+              onClick={() => void handleRunAdvancedSearch()}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-violet-600 via-indigo-600 to-fuchsia-600 px-3 py-2 text-xs font-bold text-white shadow-sm transition hover:brightness-110 focus:ring-2 focus:ring-violet-400 focus:ring-offset-1 focus:outline-none"
+            >
+              <Sparkles className="h-4 w-4" />
+              <span className="sm:hidden">Nâng cao</span>
+            </button>
+
+            {showAdvancedTooltip && (
+              <div
+                id="advanced-search-tooltip"
+                role="tooltip"
+                className="pointer-events-none absolute right-0 bottom-full z-30 mb-2 w-60 rounded-xl border border-violet-200 bg-slate-900 px-3 py-2 text-left text-xs text-white shadow-lg"
+              >
+                <p className="font-bold text-violet-200">Tìm kiếm nâng cao</p>
+                <p className="mt-0.5 text-[11px] text-slate-300">
+                  Đoán từ tiếng Anh từ âm đọc Việt hóa (vd: &ldquo;vi zít&rdquo;, &ldquo;đì sai&rdquo;) bằng AI.
+                </p>
+              </div>
+            )}
+          </div>
         </div>
+
+        {/* Auto-expanding inline helper row when normal search returns 0 results (US1B-AS2) */}
+        {!onlySaved &&
+          !advancedActive &&
+          !searchQuery.isLoading &&
+          !searchQuery.isError &&
+          debouncedQuery.trim().length > 0 &&
+          displayedItems.length === 0 && (
+            <div
+              data-testid="advanced-search-fallback-row"
+              className="flex flex-col items-start justify-between gap-2.5 rounded-xl border border-violet-200 bg-gradient-to-r from-violet-50 via-indigo-50/70 to-fuchsia-50/60 px-3.5 py-2.5 sm:flex-row sm:items-center"
+            >
+              <div className="flex items-start gap-2 text-xs text-slate-700">
+                <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-violet-600" />
+                <span>
+                  Không tìm thấy kết quả khớp trực tiếp cho{' '}
+                  <strong className="text-violet-900">&ldquo;{debouncedQuery.trim()}&rdquo;</strong>.
+                  Bạn đang gõ theo âm đọc tiếng Việt? Hãy dùng <strong>Tìm kiếm nâng cao</strong> bằng AI.
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => void handleRunAdvancedSearch(debouncedQuery)}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-gradient-to-r from-violet-600 to-fuchsia-600 px-3 py-1.5 text-xs font-bold text-white shadow-2xs transition hover:brightness-110"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>Thử Tìm kiếm nâng cao</span>
+              </button>
+            </div>
+          )}
 
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Lọc theo trình độ">
@@ -323,8 +435,22 @@ export function DictionaryPage() {
         </div>
       </section>
 
-      {/* Main Split View */}
-      {searchQuery.isError ? (
+      {/* Advanced AI Phonetic Search Results OR Normal Split View */}
+      {advancedActive ? (
+        <PhoneticResultsPanel
+          query={advancedQuery}
+          loading={advancedLoading}
+          errorMessage={advancedError}
+          result={advancedResult}
+          savedIdSet={savedIdSet}
+          onToggleBookmark={handleToggleBookmark}
+          onRetry={() => void handleRunAdvancedSearch(advancedQuery)}
+          onClose={() => {
+            setAdvancedActive(false);
+            setAdvancedError(null);
+          }}
+        />
+      ) : searchQuery.isError ? (
         <ErrorRetryBox
           message="Không thể tải dữ liệu từ điển lúc này. Vui lòng thử lại."
           onRetry={() => void searchQuery.refetch()}

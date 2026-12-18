@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400" role="img" aria-labelledby="title">
+<title id="title">Mimi · Tốt nghiệp</title><style>#back,#digit1,#digit2{transform:scaleX(0)}#paw{transform-origin:0px 0px;animation:kpaw 3s ease-in-out infinite}@keyframes kpaw{0%{transform:translateY(0px)}50%{transform:translateY(3px)}100%{transform:translateY(0px)}}#tassel{transform-origin:318px 74px;animation:ktassel 3s ease-in-out infinite}@keyframes ktassel{0%{transform:rotate(0deg)}25%{transform:rotate(-30deg)}50%{transform:rotate(0deg)}75%{transform:rotate(-18deg)}100%{transform:rotate(0deg)}}#diploma{transform-origin:0px 0px;animation:kdiploma 3s ease-in-out infinite}@keyframes kdiploma{0%{transform:translateY(7px)}25%{transform:translateY(-10px)}50%{transform:translateY(7px)}75%{transform:translateY(-5px)}100%{transform:translateY(7px)}}#swish{transform-origin:253px 305px;animation:kswish 3s ease-in-out infinite}@keyframes kswish{0%{transform:rotate(0deg)}25%{transform:rotate(-8deg)}50%{transform:rotate(0deg)}75%{transform:rotate(1deg)}100%{transform:rotate(0deg)}}#pose{transform-origin:200px 340px;animation:kpose 3s ease-in-out infinite}@keyframes kpose{0%{transform:translateY(0px)}25%{transform:translateY(-17px)}50%{transform:translateY(0px)}75%{transform:translateY(-8px)}100%{transform:translateY(0px)}}</style>
+<g transform="translate(26 47) scale(.9)"><g id="pose"><g transform="rotate(0 200 205)" fill="#FF9F43">
+ <g id="swish"><g id="tail" fill="none" stroke-width="36" stroke-linecap="round">
+  <path stroke="#E67E22" d="M245 299Q326 363 343 287"/>
+  <path stroke="#FFF5E4" d="M343 287Q345 278 343 264"/>
+ </g></g>
+ <g fill="#FFF5E4" id="feet">
+  <rect x="98" y="313" width="72" height="42" rx="21" transform="rotate(9 134 334)"/>
+  <rect x="218" y="314" width="74" height="42" rx="21" transform="rotate(-13 255 335)"/>
+ </g>
+ 
+ <path id="body" d="M67 156L68 67Q69 32 97 48L151 80Q192 72 233 80L284 48Q312 31 314 65L317 162L315 239Q312 337 211 340H168Q65 338 65 244Z"/>
+ <path fill="#E67E22" d="M88 111L88 74Q88 65 97 70L128 91Q104 97 88 111M256 91L285 70Q294 64 294 74L295 111Q276 96 256 91"/>
+ <path fill="#E67E22" d="M164 78Q191 75 218 78L210 94Q203 106 197 93L191 82L185 94Q178 106 171 93Z"/>
+ <path fill="#FFF5E4" d="M118 326Q112 225 190 227Q269 224 263 329Q240 342 186 340Q146 341 118 326"/>
+ <g id="glasses" stroke="#1E293B" stroke-width="10" fill="#FFFCF1">
+  <path fill="none" d="M67 157H89M293 157H316M178 157Q191 141 205 157"/>
+  <circle cx="136" cy="155" r="48"/><circle cx="247" cy="155" r="48"/>
+ </g>
+ <path d="M116 162Q136 126 156 162 M227 162Q247 126 267 162" fill="none" stroke="#252348" stroke-width="10" stroke-linecap="round"/>
+ <g id="smile">
+  <path fill="#302464" d="M170 203H213Q211 234 191 234Q172 234 170 203"/>
+  <path fill="#FF8494" d="M176 225Q191 211 207 225Q191 244 176 225"/>
+  <rect x="155" y="182" width="38" height="29" rx="15" fill="#FFFCF1"/><rect x="190" y="182" width="38" height="29" rx="15" fill="#FFFCF1"/>
+  <path fill="#38296E" d="M185 181H198Q204 181 200 187L195 192Q191 196 187 192L182 187Q178 181 185 181"/>
+ </g>
+ <path d="M85 200L105 207M85 217L101 219M298 200L278 207M298 217L282 219" fill="none" stroke="#E67E22" stroke-width="7" stroke-linecap="round"/>
+ <path fill="#292854" d="M100 26H282V88Q191 65 100 88Z"/><path fill="#414181" d="M37 26L191 -23L345 26L191 69Z"/><path d="M191 24L318 39V74" fill="none" stroke="#FFBE22" stroke-width="8" stroke-linejoin="round"/><circle cx="191" cy="24" r="10" fill="#FFDA64"/><g id="tassel"><path fill="#FFB21A" d="M313 73H323L333 121Q318 129 303 121Z"/><circle cx="318" cy="75" r="10" fill="#FFDA64"/></g><g id="diploma"><g transform="rotate(-9 191 290)"><rect x="79" y="264" width="226" height="54" rx="12" fill="#EAC793"/><rect x="81" y="261" width="224" height="48" rx="12" fill="#FFFDF4"/><ellipse cx="301" cy="289" rx="10" ry="26" fill="#D2A46E"/><path fill="#F24E62" d="M172 260H209V313L222 352L194 342L183 357L175 313Z"/><circle cx="191" cy="290" r="25" fill="#FFB91C"/><path fill="#FFF8D3" d="M191 272L197 283L209 285L200 294L202 306L191 300L180 306L182 294L173 285L185 283Z"/><ellipse cx="98" cy="297" rx="29" ry="24" fill="#FFF5E4"/><ellipse cx="284" cy="297" rx="29" ry="24" fill="#FFF5E4"/></g></g><path fill="#FFB518" d="M27 123Q30 151 50 154Q30 157 27 182Q23 157 3 154Q24 151 27 123M362 145Q365 170 384 173Q365 177 362 200Q359 177 339 173Q359 170 362 145"/></g></g></g></svg>

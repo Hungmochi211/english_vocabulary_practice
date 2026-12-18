@@ -3,14 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowRight,
-  Award,
   Bookmark,
-  BookOpen,
-  Clock,
-  Headphones,
-  Keyboard,
-  Layers,
-  ListChecks,
   RefreshCw,
   Search,
   Shuffle,
@@ -23,6 +16,8 @@ import { invalidateLearningCaches } from '@/app/queryClient';
 import { clampResponseTimeMs } from '@/utils/formatters';
 import { getGradingFeedbackMeta, gradeLocalAnswer } from '@/utils/gradingFeedback';
 import { ErrorRetryBox, Skeleton, useToast } from '@/components/common/CommonUi';
+import { DuoBoltIcon, DuoBookIcon, DuoClockIcon } from '@/components/common/DuoIcons';
+import { MimiMascot } from '@/components/common/MimiMascot';
 import { LeitnerBoxesBar } from '@/features/review/LeitnerBoxesBar';
 import { SrsFlashcardStage } from '@/features/review/modes/SrsFlashcardStage';
 import { QuizQuestionStage } from '@/features/review/modes/QuizQuestionStage';
@@ -128,12 +123,37 @@ const MODE_CARDS: Array<{
   id: ReviewUiMode;
   label: string;
   desc: string;
-  icon: typeof Layers;
+  iconSrc: string;
+  activeBorder: string;
 }> = [
-  { id: 'srs', label: 'Thẻ ghi nhớ', desc: 'Lật thẻ & tự đánh giá 4 mức nhớ', icon: Layers },
-  { id: 'quiz', label: 'Trắc nghiệm', desc: 'Chọn nhanh 1 trong 4 đáp án (phím 1–4)', icon: ListChecks },
-  { id: 'typing', label: 'Gõ từ', desc: 'Gõ chính xác từ tiếng Anh theo nghĩa', icon: Keyboard },
-  { id: 'dictation', label: 'Nghe chép', desc: 'Nghe US/UK 1.0× / 0.7× và chép lại', icon: Headphones },
+  {
+    id: 'srs',
+    label: 'Thẻ ghi nhớ',
+    desc: 'Lật thẻ & tự đánh giá 4 mức nhớ',
+    iconSrc: '/icons/review-modes/cards.svg',
+    activeBorder: 'border-[#FF9600] bg-amber-50/70 ring-2 ring-[#FF9600]/30',
+  },
+  {
+    id: 'quiz',
+    label: 'Trắc nghiệm',
+    desc: 'Chọn nhanh 1 trong 4 đáp án (phím 1–4)',
+    iconSrc: '/icons/review-modes/quiz.svg',
+    activeBorder: 'border-[#1CB0F6] bg-[#DDF4FF]/70 ring-2 ring-[#1CB0F6]/30',
+  },
+  {
+    id: 'typing',
+    label: 'Gõ từ',
+    desc: 'Gõ chính xác từ tiếng Anh theo nghĩa',
+    iconSrc: '/icons/review-modes/type.svg',
+    activeBorder: 'border-[#58CC02] bg-[#F2FFE5] ring-2 ring-[#58CC02]/30',
+  },
+  {
+    id: 'dictation',
+    label: 'Nghe chép',
+    desc: 'Nghe US/UK 1.0× / 0.7× và chép lại',
+    iconSrc: '/icons/review-modes/listen.svg',
+    activeBorder: 'border-[#A560E8] bg-purple-50/70 ring-2 ring-[#CE82FF]/40',
+  },
 ];
 
 function formatElapsed(seconds: number): string {
@@ -543,41 +563,48 @@ export function ReviewCenterPage() {
   if (summary && session) {
     const missedResults = summary.results.filter((item) => item.gradingStatus !== 'exact');
     return (
-      <div className="mx-auto max-w-3xl space-y-6 px-4 py-6 sm:px-6">
-        <section className="rounded-3xl border border-indigo-100 bg-white p-6 text-center shadow-xs sm:p-8">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-600 text-white">
-            <Award className="h-7 w-7" />
+      <div className="mx-auto max-w-4xl space-y-6 px-4 py-6 sm:px-6">
+        <section className="rounded-3xl border-2 border-[#E5E5E5] border-b-4 bg-white p-7 text-center sm:p-9">
+          <div className="duo-hero-float mx-auto w-fit">
+            <MimiMascot
+              mood={summary.scorePercent >= 80 ? 'trophy' : 'cheer'}
+              size={108}
+              alt="Mèo Mimi chúc mừng hoàn thành phiên ôn tập"
+            />
           </div>
-          <h1 className="mt-4 font-heading text-2xl font-extrabold text-slate-900">
+          <h1 className="mt-4 font-heading text-3xl font-extrabold text-slate-900 sm:text-4xl">
             Tổng kết phiên ôn tập
           </h1>
-          <p className="mt-1 font-heading text-4xl font-extrabold text-indigo-700">
+          <p className="mt-2 font-heading text-5xl font-extrabold text-[#FF9600]">
             {summary.scorePercent}%
           </p>
-          <p className="mt-2 text-sm text-slate-600">
-            Đúng hoàn toàn {summary.correctCount}/{summary.totalQuestions} câu • Thời gian {formatElapsed(elapsedSeconds)}
+          <p className="mt-3 inline-flex flex-wrap items-center justify-center gap-2 text-base font-bold text-slate-700">
+            <span>
+              Đúng hoàn toàn {summary.correctCount}/{summary.totalQuestions} câu • Thời gian{' '}
+              {formatElapsed(elapsedSeconds)}
+            </span>
             {summary.origin === 'server_official' && (
-              <>
-                {' '}
-                • <strong className="text-emerald-700">+{summary.xpEarned} XP</strong>
-              </>
+              <span className="inline-flex items-center gap-1 rounded-xl border-2 border-yellow-300 bg-yellow-50 px-3 py-1 text-sm font-extrabold text-amber-900">
+                <DuoBoltIcon size={16} />
+                <span>+{summary.xpEarned} XP</span>
+              </span>
             )}
           </p>
 
           {summary.origin === 'client_custom_practice' && (
-            <p className="mx-auto mt-3 max-w-lg rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-800">
+            <p className="mx-auto mt-3 max-w-lg rounded-2xl border-2 border-amber-200 bg-amber-50 px-4 py-2.5 text-sm font-bold text-amber-800">
               Phiên luyện tập tự chọn — không ảnh hưởng lịch ôn tập hay chuỗi ngày học chính thức.
             </p>
           )}
 
-          <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <div className="mt-7 flex flex-wrap justify-center gap-3">
             {missedResults.length > 0 && (
               <button
                 type="button"
                 onClick={() => handleRetryMissedWords(missedResults)}
-                className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-slate-800"
+                className="duo-btn-orange inline-flex items-center gap-2 rounded-2xl px-6 py-3.5 text-base font-extrabold"
               >
-                <RefreshCw className="h-4 w-4" />
+                <RefreshCw className="h-4.5 w-4.5" />
                 <span>Ôn lại các từ sai ({missedResults.length})</span>
               </button>
             )}
@@ -588,15 +615,15 @@ export function ReviewCenterPage() {
                 setSummary(null);
                 void dueQuery.refetch();
               }}
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-800 transition hover:bg-slate-50"
+              className="duo-btn-ghost inline-flex items-center gap-2 rounded-2xl px-6 py-3.5 text-base font-extrabold"
             >
               <span>Về Trung tâm Ôn tập</span>
             </button>
           </div>
         </section>
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-6">
-          <h2 className="font-heading text-lg font-extrabold text-slate-900">Chi tiết từng từ</h2>
+        <section className="rounded-3xl border-2 border-[#E5E5E5] border-b-4 bg-white p-6 sm:p-7">
+          <h2 className="font-heading text-xl font-extrabold text-slate-900">Chi tiết từng từ</h2>
           <div className="mt-4 divide-y divide-slate-100">
             {summary.results.map((item) => {
               const meta = getGradingFeedbackMeta(item.gradingStatus);
@@ -659,31 +686,55 @@ export function ReviewCenterPage() {
       currentDueItem?.word ||
       '';
 
+    const sessionProgressPct =
+      session.questions.length > 0
+        ? Math.round(((currentIndex + 1) / session.questions.length) * 100)
+        : 0;
+
     return (
-      <div className="mx-auto max-w-2xl space-y-5 px-4 py-6 sm:px-6">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4">
+      <div className="mx-auto max-w-4xl space-y-6 px-4 py-6 sm:px-6">
+        {/* Top Duolingo Progress Bar */}
+        <div className="flex items-center gap-4">
+          <button
+            type="button"
+            onClick={() => {
+              setSession(null);
+              setSubmitError(null);
+            }}
+            className="duo-btn-ghost shrink-0 rounded-xl px-4 py-2 text-sm font-extrabold"
+          >
+            Thoát
+          </button>
+
+          <div className="flex-1">
+            <div className="h-4 overflow-hidden rounded-full bg-[#E5E5E5]">
+              <div
+                className="duo-progress-bar h-full rounded-full bg-[#58CC02] transition-all duration-300"
+                style={{ width: `${Math.max(sessionProgressPct, 5)}%` }}
+              />
+            </div>
+          </div>
+
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-2xl border-2 border-slate-200 bg-white px-3.5 py-1.5 text-sm font-extrabold text-slate-700">
+            <DuoClockIcon size={18} />
+            <span>{formatElapsed(elapsedSeconds)}</span>
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border-2 border-[#E5E5E5] bg-white px-6 py-4">
           <div>
-            <h1 className="font-heading text-lg font-extrabold text-slate-900">{session.title}</h1>
-            <p className="text-xs font-semibold text-slate-500">
+            <h1 className="font-heading text-xl font-extrabold text-slate-900">{session.title}</h1>
+            <p className="text-sm font-bold text-slate-500">
               Câu {currentIndex + 1} / {session.questions.length}
               {session.origin === 'client_custom_practice' && ' • Phiên tự chọn'}
             </p>
           </div>
-          <div className="flex items-center gap-3">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-bold text-slate-700">
-              <Clock className="h-3.5 w-3.5" />
-              <span>{formatElapsed(elapsedSeconds)}</span>
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                setSession(null);
-                setSubmitError(null);
-              }}
-              className="text-xs font-bold text-slate-500 hover:text-slate-900"
-            >
-              Thoát
-            </button>
+          <div className="duo-hero-float shrink-0">
+            <MimiMascot
+              mood={effectiveMode === 'dictation' ? 'listen' : effectiveMode === 'quiz' ? 'think' : 'type'}
+              size={60}
+              alt="Mèo Mimi đồng hành ôn tập"
+            />
           </div>
         </div>
 
@@ -721,7 +772,10 @@ export function ReviewCenterPage() {
           </div>
         )}
 
-        <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+        <section
+          key={`${currentQuestion.vocabularyId}-${currentIndex}`}
+          className="duo-scene-pop rounded-3xl border-2 border-[#E5E5E5] border-b-4 bg-white p-6 sm:p-8"
+        >
           {effectiveMode === 'srs' && currentDueItem ? (
             <SrsFlashcardStage
               key={`${currentQuestion.vocabularyId}-${currentIndex}`}
@@ -790,22 +844,22 @@ export function ReviewCenterPage() {
           )}
 
           {effectiveMode !== 'srs' && (
-            <div className="mt-6 flex justify-end gap-3 border-t border-slate-100 pt-5">
+            <div className="mt-7 flex justify-end gap-3 border-t-2 border-slate-100 pt-5">
               {!isLast ? (
                 <button
                   type="button"
                   onClick={handleNextQuestion}
-                  className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-slate-800"
+                  className="duo-btn-orange inline-flex items-center gap-2 rounded-2xl px-7 py-3.5 text-base font-extrabold"
                 >
                   <span>Câu tiếp theo</span>
-                  <ArrowRight className="h-4 w-4" />
+                  <ArrowRight className="h-5 w-5" />
                 </button>
               ) : (
                 <button
                   type="button"
                   disabled={submitting || alreadySubmitted}
                   onClick={() => void submitSession(answers)}
-                  className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-700 disabled:opacity-50"
+                  className="duo-btn-green inline-flex items-center gap-2 rounded-2xl px-7 py-3.5 text-base font-extrabold disabled:opacity-50"
                 >
                   <span>{submitting ? 'Đang chấm điểm...' : 'Nộp bài & Chấm điểm'}</span>
                 </button>
@@ -819,145 +873,173 @@ export function ReviewCenterPage() {
 
   // Review Center Landing Screen
   return (
-    <div className="min-h-[calc(100vh-4rem)] w-full bg-[#f8fafc]">
-      <header className="flex flex-col justify-between gap-4 px-5 pt-6 pb-2 sm:flex-row sm:items-center sm:px-7 sm:pt-7">
-        <div>
-          <h1 className="font-heading text-2xl font-extrabold text-slate-900">Trung tâm Ôn tập</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Củng cố trí nhớ dài hạn với 5 Hộp ghi nhớ, 4 chế độ luyện tập và chấm điểm thông minh.
-          </p>
-        </div>
+    <div className="min-h-screen w-full bg-white pb-12">
+      <div className="mx-auto max-w-[1360px] space-y-6 px-4 pt-6 sm:px-6 lg:px-8">
+        {/* Vibrant Duolingo Sky-Blue Review Header Banner */}
+        <header className="flex flex-col justify-between gap-5 rounded-3xl border-2 border-[#1899D6] border-b-[6px] bg-gradient-to-r from-[#1CB0F6] via-[#0EA5E9] to-[#0284C7] p-6 text-white shadow-md lg:flex-row lg:items-center lg:px-8">
+          <div className="flex items-center gap-4">
+            <div className="duo-hero-float shrink-0 rounded-2xl bg-white/95 p-2 shadow-inner">
+              <img
+                src="/mascot/study/review.svg"
+                width={92}
+                height={92}
+                alt="Mèo Mimi nhắc ôn tập từ vựng"
+                draggable={false}
+                className="h-[92px] w-[92px] select-none object-contain"
+              />
+            </div>
+            <div>
+              <span className="inline-flex min-h-[32px] items-center gap-1.5 rounded-[11px] bg-white px-3 text-sm font-extrabold text-[#223054] shadow-xs">
+                <img
+                  src="/icons/badges/cards.svg"
+                  width={20}
+                  height={20}
+                  alt=""
+                  aria-hidden="true"
+                  draggable={false}
+                  className="h-5 w-5 shrink-0 select-none"
+                />
+                <span>{dueCount} từ đến hạn</span>
+              </span>
+              <h1 className="mt-2 font-heading text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+                Trung tâm Ôn tập
+              </h1>
+              <p className="mt-1 text-sm font-semibold text-white/95 sm:text-base">
+                Ôn nhẹ mỗi ngày với 4 chế độ luyện tập vui mắt để nhớ từ cực lâu.
+              </p>
+            </div>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-3.5 py-1.5 text-xs font-bold text-amber-800">
-            {dueCount} từ đến hạn
-          </span>
-          {savedWords.length > 0 && (
+          <div className="flex flex-wrap items-center gap-3">
+            {savedWords.length > 0 && (
+              <button
+                type="button"
+                onClick={handleStartSavedWordsPractice}
+                className="duo-btn-orange inline-flex items-center gap-2 rounded-2xl px-5 py-3 text-sm font-extrabold"
+              >
+                <Bookmark className="h-4.5 w-4.5 fill-white/30" />
+                <span>Ôn Sổ từ đã lưu ({savedWords.length})</span>
+              </button>
+            )}
             <button
               type="button"
-              onClick={handleStartSavedWordsPractice}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-xs font-bold text-amber-900 transition hover:bg-amber-100"
+              disabled={starting}
+              onClick={() => void handleStartMixedQuiz()}
+              className="duo-btn-white inline-flex items-center gap-2 rounded-2xl px-5 py-3 text-sm font-extrabold !text-[#0284C7] disabled:opacity-60"
             >
-              <Bookmark className="h-4 w-4" />
-              <span>Ôn Sổ từ đã lưu ({savedWords.length})</span>
+              <Shuffle className="h-4.5 w-4.5" />
+              <span>Bài kiểm tra tổng hợp</span>
             </button>
-          )}
-          <button
-            type="button"
-            disabled={starting}
-            onClick={() => void handleStartMixedQuiz()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2 text-xs font-bold text-indigo-700 transition hover:bg-indigo-100 disabled:opacity-60"
-          >
-            <Shuffle className="h-4 w-4" />
-            <span>Bài kiểm tra tổng hợp</span>
-          </button>
-        </div>
-      </header>
+          </div>
+        </header>
 
-      <div className="space-y-5 px-5 pt-4 pb-6 sm:px-7">
-
-      {dueQuery.isError ? (
-        <ErrorRetryBox
-          message="Không thể tải danh sách từ cần ôn hôm nay. Vui lòng thử lại."
-          onRetry={() => void dueQuery.refetch()}
-        />
-      ) : dueQuery.isLoading ? (
-        <div className="space-y-4">
-          <Skeleton className="h-32 w-full rounded-2xl" />
-          <Skeleton className="h-40 w-full rounded-2xl" />
-        </div>
-      ) : (
-        <>
-          <LeitnerBoxesBar
-            distribution={distribution}
-            selectedBox={selectedBox}
-            onSelectBox={setSelectedBox}
+        {dueQuery.isError ? (
+          <ErrorRetryBox
+            message="Không thể tải danh sách từ cần ôn hôm nay. Vui lòng thử lại."
+            onRetry={() => void dueQuery.refetch()}
           />
+        ) : dueQuery.isLoading ? (
+          <div className="space-y-4">
+            <Skeleton className="h-32 w-full rounded-3xl" />
+            <Skeleton className="h-48 w-full rounded-3xl" />
+          </div>
+        ) : (
+          <>
+            <LeitnerBoxesBar
+              distribution={distribution}
+              selectedBox={selectedBox}
+              onSelectBox={setSelectedBox}
+            />
 
-          {dueCount === 0 ? (
-            <section className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-8 text-center">
-              <h2 className="font-heading text-xl font-extrabold text-slate-900">
-                Hôm nay bạn không còn từ nào cần ôn tập!
-              </h2>
-              <p className="mx-auto mt-2 max-w-lg text-sm text-slate-600">
-                Tuyệt vời! Bạn đã hoàn thành sạch lịch nhắc hôm nay. Hãy học thêm bài mới trên Lộ trình học hoặc tra cứu kho Oxford 3000.
-              </p>
-              <div className="mt-5 flex flex-wrap justify-center gap-3">
-                <Link
-                  to="/courses"
-                  className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white hover:bg-slate-800"
-                >
-                  <BookOpen className="h-4 w-4" />
-                  <span>Học bài mới</span>
-                </Link>
-                <Link
-                  to="/dictionary"
-                  className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 hover:bg-slate-50"
-                >
-                  <Search className="h-4 w-4" />
-                  <span>Tra từ Oxford 3000</span>
-                </Link>
-              </div>
-            </section>
-          ) : (
-            <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
-              <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-                <div>
-                  <h2 className="font-heading text-lg font-extrabold text-slate-900">
-                    Chọn chế độ ôn tập
-                  </h2>
-                  <p className="text-xs text-slate-500">
-                    {selectedBox !== null
-                      ? `Đang lọc xem ${filteredDuePreview.length} từ ở Hộp ${selectedBox}`
-                      : `Sẵn sàng ôn tập ${dueCount} từ đến hạn hôm nay`}
-                  </p>
+            {dueCount === 0 ? (
+              <section className="rounded-3xl border-2 border-[#58CC02]/40 border-b-4 bg-[#F2FFE5] p-8 text-center">
+                <div className="duo-hero-float mx-auto w-fit">
+                  <MimiMascot mood="cheer" size={96} alt="Mèo Mimi ăn mừng sạch lịch ôn" />
+                </div>
+                <h2 className="mt-3 font-heading text-2xl font-extrabold text-slate-900">
+                  Hôm nay bạn không còn từ nào cần ôn tập!
+                </h2>
+                <p className="mx-auto mt-2 max-w-lg text-base font-medium text-slate-600">
+                  Tuyệt vời! Bạn đã hoàn thành sạch lịch nhắc hôm nay. Học thêm bài mới hoặc tra từ điển nhé.
+                </p>
+                <div className="mt-6 flex flex-wrap justify-center gap-3">
+                  <Link
+                    to="/courses"
+                    className="duo-btn-orange inline-flex items-center gap-2 rounded-2xl px-6 py-3.5 text-base font-extrabold"
+                  >
+                    <DuoBookIcon size={20} />
+                    <span>Học bài mới</span>
+                  </Link>
+                  <Link
+                    to="/dictionary"
+                    className="duo-btn-blue inline-flex items-center gap-2 rounded-2xl px-6 py-3.5 text-base font-extrabold"
+                  >
+                    <Search className="h-4.5 w-4.5" />
+                    <span>Tra từ Oxford 3000</span>
+                  </Link>
+                </div>
+              </section>
+            ) : (
+              <section className="rounded-3xl border-2 border-[#E5E5E5] border-b-4 bg-white p-6 sm:p-7">
+                <div className="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                  <div>
+                    <h2 className="font-heading text-xl font-extrabold text-slate-900 sm:text-2xl">
+                      Chọn chế độ ôn tập
+                    </h2>
+                    <p className="mt-0.5 text-sm font-medium text-slate-500">
+                      {selectedBox !== null
+                        ? `Đang lọc xem ${filteredDuePreview.length} từ ở Hộp ${selectedBox}`
+                        : `Sẵn sàng ôn tập ${dueCount} từ đến hạn hôm nay`}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={starting}
+                    onClick={() => void handleStartOfficialSm2()}
+                    className="duo-btn-green inline-flex items-center justify-center gap-2 rounded-2xl px-7 py-3.5 text-base font-extrabold disabled:opacity-60"
+                  >
+                    <span>{starting ? 'Đang khởi tạo...' : 'Bắt đầu ôn tập'}</span>
+                    <ArrowRight className="h-5 w-5" />
+                  </button>
                 </div>
 
-                <button
-                  type="button"
-                  disabled={starting}
-                  onClick={() => void handleStartOfficialSm2()}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-slate-800 disabled:opacity-60"
-                >
-                  <span>{starting ? 'Đang khởi tạo...' : 'Bắt đầu ôn tập'}</span>
-                  <ArrowRight className="h-4 w-4" />
-                </button>
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                {MODE_CARDS.map(({ id, label, desc, icon: Icon }) => {
-                  const active = selectedMode === id;
-                  return (
-                    <button
-                      key={id}
-                      type="button"
-                      onClick={() => setSelectedMode(id)}
-                      aria-pressed={active}
-                      className={`flex flex-col items-start rounded-2xl border p-4 text-left transition ${
-                        active
-                          ? 'border-indigo-500 bg-indigo-50/70 ring-2 ring-indigo-100'
-                          : 'border-slate-200 bg-slate-50/50 hover:bg-slate-50'
-                      }`}
-                    >
-                      <span
-                        className={`flex h-9 w-9 items-center justify-center rounded-xl ${
-                          active ? 'bg-indigo-600 text-white' : 'bg-white text-slate-700'
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  {MODE_CARDS.map(({ id, label, desc, iconSrc, activeBorder }) => {
+                    const active = selectedMode === id;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => setSelectedMode(id)}
+                        aria-pressed={active}
+                        className={`group flex cursor-pointer flex-col items-start rounded-2xl border-2 border-b-4 p-5 text-left transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0.5 active:border-b-2 ${
+                          active
+                            ? activeBorder
+                            : 'border-[#E5E5E5] bg-white hover:border-slate-300 hover:bg-slate-50'
                         }`}
                       >
-                        <Icon className="h-4.5 w-4.5" />
-                      </span>
-                      <strong className="mt-3 font-heading text-sm font-extrabold text-slate-900">
-                        {label}
-                      </strong>
-                      <span className="mt-1 text-xs text-slate-600">{desc}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-          )}
-        </>
-      )}
+                        <img
+                          src={iconSrc}
+                          alt=""
+                          aria-hidden="true"
+                          width={56}
+                          height={56}
+                          draggable={false}
+                          className="h-14 w-14 select-none object-contain transition-transform duration-150 group-hover:scale-110"
+                        />
+                        <strong className="mt-3.5 font-heading text-base font-extrabold text-slate-900">
+                          {label}
+                        </strong>
+                        <span className="mt-1 text-sm font-medium text-slate-600">{desc}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+          </>
+        )}
       </div>
     </div>
   );

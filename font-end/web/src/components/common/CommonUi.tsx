@@ -7,7 +7,9 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { AlertCircle, Inbox, RefreshCw, X } from 'lucide-react';
+import { AlertCircle, RefreshCw } from 'lucide-react';
+import { DuoCloseIcon } from '@/components/common/DuoIcons';
+import { MimiMascot } from '@/components/common/MimiMascot';
 
 export function Skeleton({ className = 'h-5 w-full' }: { className?: string }) {
   return <div aria-hidden="true" className={`animate-pulse rounded-lg bg-slate-200/80 ${className}`} />;
@@ -17,19 +19,39 @@ export function EmptyState({
   title,
   description,
   action,
+  bare = false,
 }: {
   title: string;
   description: string;
   action?: ReactNode;
+  bare?: boolean;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white px-6 py-12 text-center">
-      <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-400">
-        <Inbox className="h-6 w-6" />
+    <div
+      className={`flex flex-col items-center justify-center text-center ${
+        bare
+          ? 'px-4 py-10'
+          : 'rounded-3xl border-2 border-[#E5E5E5] border-b-4 bg-white px-6 py-12'
+      }`}
+    >
+      <div className="mb-3.5 flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-50">
+        <img
+          src="/icons/ui/word-count.svg"
+          width={36}
+          height={36}
+          alt=""
+          aria-hidden="true"
+          draggable={false}
+          className="h-9 w-9 select-none object-contain"
+        />
       </div>
-      <h3 className="font-heading text-base font-bold text-slate-800">{title}</h3>
-      <p className="mt-1 max-w-md text-sm text-slate-500">{description}</p>
-      {action ? <div className="mt-4">{action}</div> : null}
+      <h3 className="font-heading text-xl font-extrabold tracking-tight text-slate-900">
+        {title}
+      </h3>
+      <p className="mt-2 max-w-md text-sm font-semibold leading-relaxed text-slate-500">
+        {description}
+      </p>
+      {action ? <div className="mt-5">{action}</div> : null}
     </div>
   );
 }
@@ -95,28 +117,37 @@ export function ConfirmModal({
         if (e.target === e.currentTarget && !loading) onCancel();
       }}
     >
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+      <div className="duo-scene-pop w-full max-w-md rounded-3xl border-2 border-[#E5E5E5] border-b-4 bg-white p-6 shadow-2xl">
         <div className="flex items-start justify-between gap-3">
-          <h3 id="confirm-modal-title" className="font-heading text-lg font-bold text-slate-900">
-            {title}
-          </h3>
+          <div className="flex items-center gap-3.5">
+            <div className="duo-hero-float shrink-0 rounded-2xl bg-[#FFF7E6] p-1.5">
+              <MimiMascot
+                mood={danger ? 'retry' : 'cheer'}
+                size={54}
+                alt="Mèo Mimi"
+              />
+            </div>
+            <h3 id="confirm-modal-title" className="font-heading text-xl font-extrabold text-slate-900">
+              {title}
+            </h3>
+          </div>
           <button
             type="button"
             onClick={onCancel}
             disabled={loading}
             aria-label="Đóng hộp thoại"
-            className="rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl transition-transform duration-100 hover:scale-105 active:scale-95"
           >
-            <X className="h-5 w-5" />
+            <DuoCloseIcon size={30} />
           </button>
         </div>
-        <p className="mt-2 text-sm leading-relaxed text-slate-600">{description}</p>
+        <p className="mt-3 text-sm font-medium leading-relaxed text-slate-600">{description}</p>
         <div className="mt-6 flex justify-end gap-2.5">
           <button
             type="button"
             onClick={onCancel}
             disabled={loading}
-            className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            className="duo-btn-ghost rounded-2xl px-5 py-2.5 text-sm font-extrabold"
           >
             {cancelLabel}
           </button>
@@ -124,9 +155,11 @@ export function ConfirmModal({
             type="button"
             onClick={onConfirm}
             disabled={loading}
-            className={`rounded-xl px-4 py-2 text-sm font-semibold text-white transition ${
-              danger ? 'bg-rose-600 hover:bg-rose-700' : 'bg-slate-900 hover:bg-slate-800'
-            } disabled:opacity-60`}
+            className={`cursor-pointer rounded-2xl px-5 py-2.5 text-sm font-extrabold text-white transition active:translate-y-0.5 disabled:opacity-60 ${
+              danger
+                ? 'border-b-4 border-[#DC2626] bg-[#FF4B4B] hover:brightness-105 active:border-b-2'
+                : 'duo-btn-orange'
+            }`}
           >
             {loading ? 'Đang xử lý...' : confirmLabel}
           </button>

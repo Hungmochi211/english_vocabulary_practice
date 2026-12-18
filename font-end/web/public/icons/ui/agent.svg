@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><title>Trợ lý tra từ</title><path d="M26 19L22 11" stroke="#fff" stroke-width="3.8" stroke-linecap="round"/>
+<circle cx="21" cy="10" r="4" fill="#FFDB54"/>
+<rect x="6" y="26" width="47" height="13" rx="5" fill="#D2C9FF"/>
+<rect x="10" y="16" width="39" height="32" rx="13" fill="#D7D0FF"/>
+<rect x="10" y="15" width="39" height="30" rx="12" fill="white"/>
+<rect x="14" y="20" width="31" height="21" rx="9" fill="#24214C"/>
+<rect x="21" y="25" width="4.8" height="8" rx="2.4" fill="#68F9E2"/>
+<rect x="32" y="25" width="4.8" height="8" rx="2.4" fill="#68F9E2"/>
+<path d="M26 35Q29 38 32 35" fill="none" stroke="white" stroke-width="2" stroke-linecap="round"/>
+<path fill="#FFF2A6" d="M48 7Q49 13 54 14Q49 15 48 21Q47 15 42 14Q47 13 48 7Z"/><path d="M49 47L56 54" stroke="#423587" stroke-width="8" stroke-linecap="round"/>
+<path d="M49 46L56 53" stroke="#FFB826" stroke-width="6" stroke-linecap="round"/>
+<circle cx="43" cy="41" r="11.5" fill="#493395"/>
+<circle cx="43" cy="40" r="10.7" fill="#FFDA4E"/>
+<circle cx="43" cy="40" r="7.5" fill="#CCFCF7"/>
+<path d="M39.6 44L43 36L46.4 44M41 41H45" stroke="#155473" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>

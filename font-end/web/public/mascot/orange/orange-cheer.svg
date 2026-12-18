@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400" role="img" aria-labelledby="title">
+<title id="title">Mimi · Cổ vũ</title><style>#back{transform:scaleX(0)}#blink{transform-origin:191px 155px;animation:kblink 2.4s ease-in-out infinite}@keyframes kblink{0%{transform:scaleY(1)}6.25%{transform:scaleY(1)}12.5%{transform:scaleY(1)}18.75%{transform:scaleY(1)}25%{transform:scaleY(1)}31.25%{transform:scaleY(1)}37.5%{transform:scaleY(1)}43.75%{transform:scaleY(0.06)}50%{transform:scaleY(1)}56.25%{transform:scaleY(1)}62.5%{transform:scaleY(1)}68.75%{transform:scaleY(1)}75%{transform:scaleY(1)}81.25%{transform:scaleY(1)}87.5%{transform:scaleY(1)}93.75%{transform:scaleY(1)}100%{transform:scaleY(1)}}#paw{transform-origin:0px 0px;animation:kpaw 2.4s ease-in-out infinite}@keyframes kpaw{0%{transform:translateY(0px)}50%{transform:translateY(3px)}100%{transform:translateY(0px)}}#horn{transform-origin:202px 233px;animation:khorn 2.4s ease-in-out infinite}@keyframes khorn{0%{transform:rotate(0deg)}25%{transform:rotate(-7deg)}50%{transform:rotate(0deg)}75%{transform:rotate(-7deg)}100%{transform:rotate(0deg)}}#rays{transform-origin:393px 210px;animation:krays 2.4s ease-in-out infinite}@keyframes krays{0%{transform:scaleX(1)}12.5%{transform:scaleX(0.25)}25%{transform:scaleX(1)}37.5%{transform:scaleX(0.25)}50%{transform:scaleX(1)}62.5%{transform:scaleX(0.25)}75%{transform:scaleX(1)}87.5%{transform:scaleX(0.25)}100%{transform:scaleX(1)}}#fist{transform-origin:0px 0px;animation:kfist 2.4s ease-in-out infinite}@keyframes kfist{0%{transform:translateY(0px)}25%{transform:translateY(-29px)}50%{transform:translateY(0px)}75%{transform:translateY(-29px)}100%{transform:translateY(0px)}}#swish{transform-origin:253px 305px;animation:kswish 2.4s ease-in-out infinite}@keyframes kswish{0%{transform:rotate(0deg)}25%{transform:rotate(-8deg)}50%{transform:rotate(0deg)}75%{transform:rotate(1deg)}100%{transform:rotate(0deg)}}#pose{transform-origin:200px 340px;animation:kpose 2.4s ease-in-out infinite}@keyframes kpose{0%{transform:translateY(0px)}25%{transform:translateY(-9px)}50%{transform:translateY(0px)}75%{transform:translateY(-9px)}100%{transform:translateY(0px)}}</style>
+<g id="pose"><g transform="translate(-25 35) scale(.89)" fill="#FF9F43">
+ <g id="swish"><g id="tail" transform="translate(25 130) scale(.85 .65)" fill="none" stroke-width="36" stroke-linecap="round">
+  <path stroke="#E67E22" d="M245 299Q326 363 343 287"/>
+  <path stroke="#FFF5E4" d="M343 287Q345 278 343 264"/>
+ </g></g>
+ <g fill="#FFF5E4" id="feet">
+  <rect x="98" y="313" width="72" height="42" rx="21" transform="rotate(9 134 334)"/>
+  <rect x="218" y="314" width="74" height="42" rx="21" transform="rotate(-13 255 335)"/>
+ </g>
+ 
+ <path id="body" d="M67 156L68 67Q69 32 97 48L151 80Q192 72 233 80L284 48Q312 31 314 65L317 162L315 239Q312 337 211 340H168Q65 338 65 244Z"/>
+ <path fill="#E67E22" d="M88 111L88 74Q88 65 97 70L128 91Q104 97 88 111M256 91L285 70Q294 64 294 74L295 111Q276 96 256 91"/>
+ <path fill="#E67E22" d="M164 78Q191 75 218 78L210 94Q203 106 197 93L191 82L185 94Q178 106 171 93Z"/>
+ <path fill="#FFF5E4" d="M118 326Q112 225 190 227Q269 224 263 329Q240 342 186 340Q146 341 118 326"/>
+ <g id="glasses" stroke="#1E293B" stroke-width="10" fill="#FFFCF1">
+  <path fill="none" d="M67 157H89M293 157H316M178 157Q191 141 205 157"/>
+  <circle cx="136" cy="155" r="48"/><circle cx="247" cy="155" r="48"/>
+ </g>
+ <g id="blink"><g fill="#1E293B" id="eyes">
+  <rect x="130" y="128" width="34" height="54" rx="17"/><rect x="229" y="128" width="34" height="54" rx="17"/>
+  <g fill="#FFFCF1"><circle cx="138" cy="139" r="7"/><circle cx="237" cy="139" r="7"/></g>
+ </g></g>
+ <g id="smile">
+  <path fill="#302464" d="M170 203H213Q211 234 191 234Q172 234 170 203"/>
+  <path fill="#FF8494" d="M176 225Q191 211 207 225Q191 244 176 225"/>
+  <rect x="155" y="182" width="38" height="29" rx="15" fill="#FFFCF1"/><rect x="190" y="182" width="38" height="29" rx="15" fill="#FFFCF1"/>
+  <path fill="#38296E" d="M185 181H198Q204 181 200 187L195 192Q191 196 187 192L182 187Q178 181 185 181"/>
+ </g>
+ 
+ <g id="horn"><rect x="253" y="236" width="25" height="78" rx="10" fill="#252348"/><rect x="202" y="210" width="80" height="45" rx="16" fill="#2352CA"/><path fill="#3B82F6" d="M258 210Q306 207 358 167V298Q307 259 258 255Z"/><ellipse cx="358" cy="233" rx="25" ry="68" fill="#FFD366"/><ellipse cx="359" cy="233" rx="16" ry="54" fill="#252348"/><ellipse cx="266" cy="283" rx="29" ry="24" fill="#FFF5E4"/></g><g id="rays"><path d="M400 212L421 207M393 180L406 164M398 244L418 254" stroke="#FF9142" stroke-width="12" stroke-linecap="round"/></g><g id="fist"><ellipse cx="76" cy="235" rx="29" ry="24" fill="#FFF5E4"/></g></g></g></svg>

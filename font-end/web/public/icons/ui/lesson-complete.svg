@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96" role="img" aria-label="Đã hoàn thành bài học">
+<circle cx="48" cy="48" r="47" fill="#58CC02"/>
+<circle cx="48" cy="48" r="41" fill="#FFFFFF"/>
+<rect x="14" y="13" width="68" height="70" rx="33" fill="#46A302"/>
+<ellipse cx="48" cy="44" rx="34" ry="31" fill="#58CC02"/>
+<path d="M23 33Q28 22 40 20" fill="none" stroke="#86E536" stroke-width="4" stroke-linecap="round"/>
+<path d="M31 44L43 55L65 33" stroke="#FFFFFF" fill="none" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

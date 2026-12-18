@@ -48,6 +48,7 @@ export const dataSourceOptions: DataSourceOptions = {
     CreateVocabularyCoreTables1700000000001,
     CreateCoreLearningTables1700000000002,
     CreateUserSyncAndSupportTables1700000000003,
+    CreateAiChatAndSearchIndexTables1700000000004,
   ],
   synchronize: false,
   logging: false,

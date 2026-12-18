@@ -49,11 +49,40 @@ function pickMatchingVoice(
   );
 }
 
+function pickLocalFallbackVoice(
+  cachedVoices: SpeechSynthesisVoice[],
+): SpeechSynthesisVoice | null {
+  const liveVoices =
+    typeof window !== 'undefined' && window.speechSynthesis?.getVoices
+      ? window.speechSynthesis.getVoices()
+      : [];
+  const voices = liveVoices.length > 0 ? liveVoices : cachedVoices;
+  if (!voices || voices.length === 0) return null;
+
+  const englishLocal = voices.filter(
+    (v) => v.localService && v.lang.replace('_', '-').toLowerCase().startsWith('en'),
+  );
+  return (
+    englishLocal.find((v) => !isRemoteOrNeuralVoice(v)) ??
+    englishLocal[0] ??
+    voices.find((v) => v.localService) ??
+    null
+  );
+}
+
 export function useVocabularyAudio() {
   const [isPlaying, setIsPlaying] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const voicesRef = useRef<SpeechSynthesisVoice[]>([]);
+  const watchdogRef = useRef<number | null>(null);
+
+  const clearWatchdog = useCallback(() => {
+    if (watchdogRef.current !== null && typeof window !== 'undefined') {
+      window.clearTimeout(watchdogRef.current);
+      watchdogRef.current = null;
+    }
+  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined' || !window.speechSynthesis?.getVoices) return undefined;
@@ -72,6 +101,7 @@ export function useVocabularyAudio() {
 
   useEffect(() => {
     return () => {
+      clearWatchdog();
       if (audioRef.current) {
         audioRef.current.pause();
         audioRef.current = null;
@@ -80,38 +110,89 @@ export function useVocabularyAudio() {
         window.speechSynthesis?.cancel?.();
       }
     };
-  }, []);
+  }, [clearWatchdog]);
 
-  const speakFallback = useCallback((word: string, rate: number, accent: AccentCode): boolean => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
-      setError('Trình duyệt hiện tại không hỗ trợ phát âm tự động.');
-      setIsPlaying(false);
-      return false;
-    }
-    try {
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(word);
-      const selectedVoice = pickMatchingVoice(accent, voicesRef.current);
-      if (selectedVoice) {
-        utterance.voice = selectedVoice;
-        utterance.lang = selectedVoice.lang;
-      } else {
-        utterance.lang = accent;
+  const speakFallback = useCallback(
+    (word: string, rate: number, accent: AccentCode, forceLocal = false): boolean => {
+      if (
+        typeof window === 'undefined' ||
+        !('speechSynthesis' in window) ||
+        typeof SpeechSynthesisUtterance === 'undefined'
+      ) {
+        setError('Trình duyệt hiện tại không hỗ trợ phát âm tự động.');
+        setIsPlaying(false);
+        return false;
       }
-      // Windows SAPI5 & Chrome cloud voices compress playback rate near 0.7 on single words;
-      // use 0.5 for Web Speech API slow mode so both US and UK voices slow down audibly.
-      utterance.rate = rate < 1 ? 0.5 : rate;
-      utterance.onstart = () => setIsPlaying(true);
-      utterance.onend = () => setIsPlaying(false);
-      utterance.onerror = () => setIsPlaying(false);
-      window.speechSynthesis.speak(utterance);
-      return true;
-    } catch {
-      setError('Không thể phát âm thanh lúc này.');
-      setIsPlaying(false);
-      return false;
-    }
-  }, []);
+      try {
+        clearWatchdog();
+        window.speechSynthesis.cancel();
+        window.speechSynthesis.resume?.();
+
+        const utterance = new SpeechSynthesisUtterance(word);
+        const selectedVoice = forceLocal
+          ? pickLocalFallbackVoice(voicesRef.current)
+          : pickMatchingVoice(accent, voicesRef.current);
+
+        if (selectedVoice) {
+          utterance.voice = selectedVoice;
+          utterance.lang = selectedVoice.lang;
+        } else {
+          utterance.lang = accent;
+        }
+
+        // Windows SAPI5 & Chrome cloud voices compress playback rate near 0.7 on single words;
+        // use 0.5 for Web Speech API slow mode so both US and UK voices slow down audibly.
+        utterance.rate = rate < 1 ? 0.5 : rate;
+
+        let started = false;
+        let retried = false;
+
+        const retryWithLocalVoice = () => {
+          if (retried || forceLocal) return;
+          const localFallback = pickLocalFallbackVoice(voicesRef.current);
+          if (localFallback && localFallback !== selectedVoice) {
+            retried = true;
+            speakFallback(word, rate, accent, true);
+          } else {
+            setIsPlaying(false);
+          }
+        };
+
+        utterance.onstart = () => {
+          started = true;
+          clearWatchdog();
+          setIsPlaying(true);
+        };
+        utterance.onend = () => {
+          clearWatchdog();
+          setIsPlaying(false);
+        };
+        utterance.onerror = () => {
+          clearWatchdog();
+          retryWithLocalVoice();
+        };
+
+        // Cloud voices (e.g., Google UK English on Cốc Cốc/Chromium) can silently stall with no audio.
+        // If a remote voice doesn't start within 700ms, immediately retry with a guaranteed local OS voice.
+        if (!forceLocal && selectedVoice && isRemoteOrNeuralVoice(selectedVoice)) {
+          watchdogRef.current = window.setTimeout(() => {
+            if (!started) {
+              retryWithLocalVoice();
+            }
+          }, 700);
+        }
+
+        window.speechSynthesis.speak(utterance);
+        return true;
+      } catch {
+        clearWatchdog();
+        setError('Không thể phát âm thanh lúc này.');
+        setIsPlaying(false);
+        return false;
+      }
+    },
+    [clearWatchdog],
+  );
 
   const play = useCallback(
     async ({ word, audioUrl, rate = 1, accent = 'en-US' }: PlayAudioOptions): Promise<void> => {

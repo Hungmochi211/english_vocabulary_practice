@@ -1,16 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  ArrowLeft,
-  ArrowRight,
-  CheckCircle2,
-  Lock,
-  RotateCcw,
-} from 'lucide-react';
+import { ArrowLeft, ArrowRight, RotateCcw } from 'lucide-react';
 import { vocabularyApi } from '@/services/api/vocabulary.api';
 import { learningApi } from '@/services/api/learning.api';
 import { AudioPlayerControls } from '@/components/common/AudioPlayerControls';
+import {
+  DuoCheckCircleIcon,
+  DuoLockIcon,
+  DuoPlayIcon,
+} from '@/components/common/DuoIcons';
+import { MimiMascot } from '@/components/common/MimiMascot';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
 import { ErrorRetryBox, Skeleton, useToast } from '@/components/common/CommonUi';
 import { ApiError } from '@/services/api/httpClient';
@@ -28,7 +28,7 @@ function HighlightedSentence({ sentence, word }: { sentence: string; word: strin
         part.toLowerCase() === word.toLowerCase() ? (
           <mark
             key={idx}
-            className="rounded bg-indigo-100 px-1 py-0.5 font-bold text-indigo-900"
+            className="rounded-md bg-amber-200/80 px-1.5 py-0.5 font-extrabold text-amber-950"
           >
             {part}
           </mark>
@@ -99,7 +99,7 @@ export function LessonStudyPage() {
         !serverLessonProgress?.acquisitionCompleted
       ) {
         completedRecordedRef.current = true;
-        showToast('Bạn đã mở đủ 100% thẻ từ! Có thể chuyển sang Thực hành Bước 2.', 'success');
+        showToast('Bạn đã mở đủ 100% thẻ từ! Sẵn sàng làm bài thực hành nhé.', 'success');
         historyAdapter.record({
           type: 'study',
           title: `Bước 1: ${detailQuery.data?.title ?? `Bài #${lessonId}`}`,
@@ -117,8 +117,8 @@ export function LessonStudyPage() {
           })),
         });
         notificationsAdapter.push({
-          title: 'Hoàn tất Bước 1 — Học thẻ',
-          body: `Bạn đã mở đủ 100% thẻ của bài "${detailQuery.data?.title ?? `#${lessonId}`}". Sẵn sàng Thực hành Bước 2!`,
+          title: 'Hoàn tất Học thẻ',
+          body: `Bạn đã mở đủ 100% thẻ của bài "${detailQuery.data?.title ?? `#${lessonId}`}". Sẵn sàng Thực hành!`,
           icon: 'book',
           tone: 'blue',
           targetRoute: `/courses/${lessonId}/practice`,
@@ -176,79 +176,94 @@ export function LessonStudyPage() {
 
   if (detailQuery.isLoading) {
     return (
-      <div className="space-y-4">
-        <Skeleton className="h-8 w-64" />
-        <Skeleton className="h-80 w-full rounded-3xl" />
+      <div className="mx-auto max-w-4xl space-y-5 px-4 py-6">
+        <Skeleton className="h-10 w-72 rounded-2xl" />
+        <Skeleton className="h-96 w-full rounded-3xl" />
       </div>
     );
   }
 
   if (detailQuery.isError || !detailQuery.data) {
     return (
-      <ErrorRetryBox
-        message="Không thể tải nội dung thẻ từ vựng cho bài học này."
-        onRetry={() => void detailQuery.refetch()}
-      />
+      <div className="mx-auto max-w-4xl px-4 py-6">
+        <ErrorRetryBox
+          message="Không thể tải nội dung thẻ từ vựng cho bài học này."
+          onRetry={() => void detailQuery.refetch()}
+        />
+      </div>
     );
   }
 
   const progressPercent = wordCount > 0 ? Math.round((openedCount / wordCount) * 100) : 0;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      {/* Header & Step Progress */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <Link
-            to="/courses"
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-900"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            <span>Quay lại Lộ trình</span>
-          </Link>
-          <h1 className="mt-1 font-heading text-2xl font-extrabold text-slate-900">
-            Bước 1 — Học nạp Flashcard: {detailQuery.data.title}
-          </h1>
+    <div className="mx-auto max-w-4xl space-y-6 px-4 py-6 sm:px-6">
+      {/* Top Duolingo Lesson Progress Bar */}
+      <div className="flex items-center gap-4">
+        <Link
+          to="/courses"
+          className="duo-btn-ghost inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-extrabold"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          <span className="hidden sm:inline">Lộ trình</span>
+        </Link>
+
+        <div className="flex-1">
+          <div className="h-4 overflow-hidden rounded-full bg-[#E5E5E5]">
+            <div
+              className={`duo-progress-bar h-full rounded-full transition-all duration-300 ${
+                acquisitionCompleted ? 'bg-[#58CC02]' : 'bg-[#FF9600]'
+              }`}
+              style={{ width: `${Math.max(progressPercent, 4)}%` }}
+            />
+          </div>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-right">
-          <span className="block text-[11px] font-bold uppercase tracking-wide text-slate-400">
-            Thẻ đã mở
-          </span>
-          <strong data-testid="study-progress" className="font-heading text-lg font-extrabold text-indigo-700">
+        <div className="inline-flex shrink-0 items-center gap-2 rounded-2xl border-2 border-amber-200 bg-amber-50 px-3.5 py-1.5">
+          <span className="text-xs font-extrabold uppercase text-amber-700">Đã mở</span>
+          <strong
+            data-testid="study-progress"
+            className="font-heading text-base font-extrabold text-[#D97706]"
+          >
             {openedCount} / {wordCount}
           </strong>
         </div>
       </div>
 
-      {/* Progress Bar */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-4">
-        <div className="mb-2 flex items-center justify-between text-xs font-semibold text-slate-600">
-          <span>
-            Thẻ {currentIndex + 1} / {vocabularies.length}
-          </span>
-          <span>{progressPercent}% hoàn tất Bước 1</span>
+      {/* Friendly Title + Companion Mimi */}
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border-2 border-slate-200 bg-white px-6 py-4">
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-extrabold uppercase tracking-wider text-[#FF9600]">
+            Học thẻ từ vựng · Thẻ {currentIndex + 1} / {vocabularies.length}
+          </p>
+          <h1 className="mt-0.5 truncate font-heading text-2xl font-extrabold text-slate-900 sm:text-3xl">
+            {detailQuery.data.title.replace(/^lesson\s+(\d+)\s*[:–—-]?\s*/i, (_, n: string) => `Bài ${n}: `).replace(/:\s*$/, '')}
+          </h1>
         </div>
-        <div className="h-2.5 overflow-hidden rounded-full bg-slate-100">
-          <div
-            className="h-full rounded-full bg-indigo-600 transition-all"
-            style={{ width: `${progressPercent}%` }}
+        <div className="duo-hero-float shrink-0">
+          <MimiMascot
+            mood={acquisitionCompleted ? 'cheer' : isFlipped ? 'read' : 'flashcard'}
+            size={68}
+            alt="Mèo Mimi cùng bạn học thẻ từ"
           />
         </div>
       </div>
 
-      {/* 3D Flip Flashcard */}
+      {/* Main Tactile Duolingo Flashcard */}
       {currentVocab && (
-        <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+        <section
+          key={currentVocab.id}
+          className="duo-scene-pop rounded-3xl border-2 border-slate-200 border-b-4 bg-white p-6 sm:p-9"
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-md bg-indigo-100 px-2.5 py-1 text-xs font-bold text-indigo-700">
+              <span className="rounded-xl bg-[#FF9600]/15 px-3 py-1 text-sm font-extrabold text-[#D97706]">
                 {currentVocab.cefrLevel}
               </span>
               {posBadges.map((pos) => (
                 <span
                   key={pos}
-                  className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700"
+                  className="rounded-xl border-2 border-slate-200 bg-slate-50 px-3 py-1 text-sm font-bold text-slate-700"
                 >
                   {pos}
                 </span>
@@ -256,70 +271,80 @@ export function LessonStudyPage() {
             </div>
 
             {openedIds.includes(currentVocab.id) ? (
-              <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700">
-                <CheckCircle2 className="h-4 w-4" />
-                <span>Đã ghi nhận mở thẻ</span>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-sm font-extrabold text-emerald-700">
+                <DuoCheckCircleIcon size={18} />
+                <span>Đã học thẻ này</span>
               </span>
             ) : (
-              <span className="text-xs font-medium text-slate-400">Nhấn Lật thẻ hoặc Space để xem nghĩa</span>
+              <span className="text-sm font-bold text-slate-400">
+                Nhấn Lật thẻ hoặc phím Space
+              </span>
             )}
           </div>
 
-          <div className="my-8 text-center">
-            <h2 className="font-heading text-4xl font-extrabold tracking-tight text-slate-900 sm:text-5xl">
+          <div className="my-8 text-center sm:my-10">
+            <h2 className="font-heading text-5xl font-extrabold tracking-tight text-slate-900 sm:text-6xl">
               {currentVocab.word}
             </h2>
-            <p className="mt-2 font-mono text-base text-slate-500">{currentVocab.phonetic}</p>
+            <p className="mt-3 font-mono text-lg font-medium text-slate-500 sm:text-xl">
+              {currentVocab.phonetic}
+            </p>
 
             {/* 2-Speed Audio Controls */}
             <AudioPlayerControls
               word={currentVocab.word}
               audioUrl={currentVocab.audioUrl}
               align="center"
-              className="mt-5"
+              className="mt-6"
             />
           </div>
 
-          {/* Back of Card */}
+          {/* Card Back / Meaning */}
           {isFlipped ? (
-            <div className="rounded-2xl border border-indigo-100 bg-indigo-50/50 p-5 text-left">
-              <p className="text-xs font-bold uppercase tracking-wide text-indigo-700">Nghĩa tiếng Việt</p>
-              <p className="mt-1 font-heading text-xl font-bold text-slate-900">
+            <div className="duo-scene-pop rounded-2xl border-2 border-amber-200 bg-amber-50/60 p-6 text-left">
+              <p className="text-xs font-extrabold uppercase tracking-wider text-[#D97706]">
+                Nghĩa tiếng Việt
+              </p>
+              <p className="mt-1.5 font-heading text-2xl font-extrabold text-slate-900 sm:text-3xl">
                 {currentVocab.vietnameseMeaning}
               </p>
 
-              <div className="mt-4 border-t border-indigo-100 pt-3">
-                <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Ví dụ ngữ cảnh</p>
-                <p className="mt-1 text-sm font-medium text-slate-800">
+              <div className="mt-5 border-t-2 border-amber-200/70 pt-4">
+                <p className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                  Ví dụ trong câu
+                </p>
+                <p className="mt-1.5 text-base font-semibold leading-relaxed text-slate-900 sm:text-lg">
                   <HighlightedSentence sentence={currentVocab.exampleEn} word={currentVocab.word} />
                 </p>
-                <p className="mt-1 text-xs text-slate-600">{currentVocab.exampleVi}</p>
+                <p className="mt-1 text-sm font-medium text-slate-600 sm:text-base">
+                  {currentVocab.exampleVi}
+                </p>
               </div>
             </div>
           ) : (
-            <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 p-6 text-center text-sm text-slate-500">
-              Lật thẻ để xem nghĩa tiếng Việt, câu ví dụ song ngữ và đánh dấu hoàn thành thẻ này.
+            <div className="rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/70 p-7 text-center text-base font-medium text-slate-500">
+              Lật thẻ để xem nghĩa tiếng Việt và câu ví dụ song ngữ.
             </div>
           )}
 
           {/* Flip & Prev/Next Controls */}
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+          <div className="mt-7 flex flex-wrap items-center justify-between gap-3">
             <button
               type="button"
               onClick={() => handleSelectIndex(currentIndex - 1)}
               disabled={currentIndex === 0}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+              className="duo-btn-ghost inline-flex items-center gap-2 rounded-2xl px-5 py-3 text-sm font-extrabold disabled:cursor-not-allowed disabled:opacity-40"
             >
-              <ArrowLeft className="h-4 w-4" />
+              <ArrowLeft className="h-4.5 w-4.5" />
               <span>Thẻ trước</span>
             </button>
 
             <button
               type="button"
               onClick={handleFlipCard}
-              className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-indigo-700"
+              className="duo-btn-orange inline-flex items-center gap-2 rounded-2xl px-7 py-3.5 text-base font-extrabold"
             >
-              <RotateCcw className="h-4 w-4" />
+              <RotateCcw className="h-5 w-5" />
               <span>{isFlipped ? 'Úp thẻ lại' : 'Lật thẻ / Xem nghĩa'}</span>
             </button>
 
@@ -327,25 +352,25 @@ export function LessonStudyPage() {
               type="button"
               onClick={() => handleSelectIndex(currentIndex + 1)}
               disabled={currentIndex >= vocabularies.length - 1}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+              className="duo-btn-ghost inline-flex items-center gap-2 rounded-2xl px-5 py-3 text-sm font-extrabold disabled:cursor-not-allowed disabled:opacity-40"
             >
               <span>Thẻ tiếp theo</span>
-              <ArrowRight className="h-4 w-4" />
+              <ArrowRight className="h-4.5 w-4.5" />
             </button>
           </div>
         </section>
       )}
 
-      {/* Step 2 Gate Footer */}
-      <section className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 sm:flex-row sm:items-center">
+      {/* Ready for Practice Footer */}
+      <section className="flex flex-col justify-between gap-4 rounded-3xl border-2 border-slate-200 border-b-4 bg-white p-6 sm:flex-row sm:items-center">
         <div>
-          <h3 className="font-heading text-base font-bold text-slate-900">
-            Cổng chuyển sang Bước 2 (Thực hành)
+          <h3 className="font-heading text-lg font-extrabold text-slate-900 sm:text-xl">
+            {acquisitionCompleted ? 'Sẵn sàng thực hành rồi!' : 'Mở hết thẻ để vào Thực hành'}
           </h3>
-          <p className="mt-0.5 text-xs text-slate-600">
+          <p className="mt-1 text-sm font-medium text-slate-600">
             {acquisitionCompleted
-              ? 'Tuyệt vời! Bạn đã mở đủ 100% thẻ từ và sẵn sàng làm bài kiểm tra đạt ≥ 80%.'
-              : `Còn ${remainingCards} thẻ chưa mở. Hãy mở hết tất cả thẻ để kích hoạt nút Thực hành.`}
+              ? 'Bạn đã xem đủ toàn bộ thẻ từ. Làm bài thực hành để mở khóa bài tiếp theo nhé!'
+              : `Còn ${remainingCards} thẻ nữa. Mở hết các thẻ để bắt đầu bài thực hành.`}
           </p>
         </div>
 
@@ -353,14 +378,14 @@ export function LessonStudyPage() {
           type="button"
           disabled={!acquisitionCompleted}
           onClick={() => navigate(`/courses/${lessonId}/practice`)}
-          className={`inline-flex shrink-0 items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-bold transition ${
+          className={`inline-flex shrink-0 items-center justify-center gap-2 rounded-2xl px-6 py-3.5 text-base font-extrabold ${
             acquisitionCompleted
-              ? 'bg-emerald-600 text-white hover:bg-emerald-700'
-              : 'cursor-not-allowed bg-slate-200 text-slate-500'
+              ? 'duo-btn-green'
+              : 'cursor-not-allowed border-2 border-slate-200 bg-slate-100 text-slate-400'
           }`}
         >
-          {!acquisitionCompleted && <Lock className="h-4 w-4" />}
-          <span>Chuyển sang Thực hành (Bước 2)</span>
+          {acquisitionCompleted ? <DuoPlayIcon size={20} /> : <DuoLockIcon size={18} />}
+          <span>Chuyển sang Thực hành</span>
         </button>
       </section>
     </div>

@@ -8,7 +8,6 @@ import {
   MessageSquarePlus,
   Search,
   Send,
-  Sparkles,
   Trash2,
   Volume2,
   X,
@@ -21,6 +20,8 @@ import {
 import { ApiError } from '@/services/api/httpClient';
 import { useVocabularyAudio } from '@/hooks/useVocabularyAudio';
 import { Skeleton, useToast } from '@/components/common/CommonUi';
+import { DuoAiIcon, DuoSpeakerIcon } from '@/components/common/DuoIcons';
+import { MimiMascot } from '@/components/common/MimiMascot';
 import type {
   AiConversation,
   AiQuotaStatus,
@@ -205,53 +206,59 @@ export function AiChatPage() {
   }
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] w-full bg-[#f8fafc]">
-      <header className="flex flex-col justify-between gap-3 px-5 pt-6 pb-2 sm:flex-row sm:items-center sm:px-7 sm:pt-7">
-        <div>
-          <h1 className="font-heading text-2xl font-extrabold text-slate-900">
-            Trợ lý AI Học Từ Vựng
-          </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Hỏi đáp ngữ cảnh Oxford 3000, tra âm Việt hóa, xem tiến độ ôn tập cá nhân và luyện Quick Quiz.
-          </p>
-        </div>
+    <div className="min-h-screen w-full bg-white pb-12">
+      <div className="mx-auto max-w-[1360px] space-y-6 px-4 pt-6 sm:px-6 lg:px-8">
+        {/* Vibrant Duolingo Violet AI Tutor Banner */}
+        <header className="flex flex-col justify-between gap-4 rounded-3xl border-2 border-[#A560E8] border-b-[6px] bg-gradient-to-r from-[#CE82FF] via-[#A855F7] to-[#8B5CF6] p-6 text-white shadow-md sm:flex-row sm:items-center sm:px-8">
+          <div className="flex items-center gap-4">
+            <div className="duo-hero-float shrink-0 rounded-2xl bg-white/95 p-2 shadow-inner">
+              <MimiMascot mood="teach" size={82} alt="Mèo Mimi trợ lý AI" />
+            </div>
+            <div>
+              <h1 className="font-heading text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+                Trợ lý AI Học Từ Vựng
+              </h1>
+              <p className="mt-1 text-sm font-semibold text-white/95 sm:text-base">
+                Hỏi ngữ cảnh Oxford 3000, tra âm Việt hóa, xem tiến độ và tạo Quick Quiz.
+              </p>
+            </div>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-          {quota && (
-            <span
-              data-testid="ai-chat-quota-badge"
-              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700"
-            >
-              <span>
-                Còn {quota.dailyRemaining}/{quota.dailyLimit} lượt hôm nay
+          <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
+            {quota && (
+              <span
+                data-testid="ai-chat-quota-badge"
+                className="inline-flex items-center gap-1.5 rounded-2xl border-2 border-white/80 bg-white px-4 py-2 text-xs font-extrabold text-slate-800 shadow-xs"
+              >
+                <span>
+                  Còn {quota.dailyRemaining}/{quota.dailyLimit} lượt hôm nay
+                </span>
               </span>
+            )}
+            <span className="inline-flex min-h-[32px] shrink-0 items-center gap-1.5 rounded-[11px] bg-white px-3.5 py-1.5 text-xs font-extrabold text-[#223054] shadow-xs">
+              <DuoAiIcon size={18} />
+              <span>Trợ lý Oxford 3000</span>
             </span>
-          )}
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-indigo-100 bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-700">
-            <Sparkles className="h-3.5 w-3.5" />
-            <span>Trợ lý Oxford 3000</span>
-          </span>
-        </div>
-      </header>
+          </div>
+        </header>
 
-      <div className="px-5 pt-4 pb-6 sm:px-7">
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* Left: Persistent Conversation List */}
-          <aside className="flex flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs lg:col-span-4">
+          <aside className="flex flex-col rounded-3xl border-2 border-[#E5E5E5] border-b-4 bg-white p-5 lg:col-span-4">
             <button
               type="button"
               onClick={() => void handleNewConversation()}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-slate-800"
+              className="duo-btn-orange inline-flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-extrabold"
             >
-              <MessageSquarePlus className="h-4 w-4" />
+              <MessageSquarePlus className="h-4.5 w-4.5" />
               <span>Hội thoại mới</span>
             </button>
 
-            <div className="mt-3 max-h-[500px] space-y-1.5 overflow-y-auto">
+            <div className="mt-4 max-h-[540px] space-y-2 overflow-y-auto">
               {loading ? (
                 <>
-                  <Skeleton className="h-12 w-full" />
-                  <Skeleton className="h-12 w-full" />
+                  <Skeleton className="h-14 w-full rounded-2xl" />
+                  <Skeleton className="h-14 w-full rounded-2xl" />
                 </>
               ) : (
                 conversations.map((conv) => {
@@ -261,27 +268,27 @@ export function AiChatPage() {
                     <div
                       key={conv.id}
                       data-testid="ai-conversation-item"
-                      className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 transition ${
+                      className={`flex items-center justify-between gap-2 rounded-2xl border-2 px-3.5 py-3 transition ${
                         isActive
-                          ? 'border-indigo-300 bg-indigo-50/70'
-                          : 'border-slate-100 bg-white hover:bg-slate-50'
+                          ? 'border-[#1CB0F6] bg-[#DDF4FF]/70'
+                          : 'border-slate-100 bg-white hover:border-slate-200 hover:bg-slate-50'
                       }`}
                     >
                       <button
                         type="button"
                         onClick={() => void handleSelectConversation(conv.id)}
-                        className="min-w-0 flex-1 text-left"
+                        className="min-w-0 flex-1 cursor-pointer text-left"
                       >
-                        <p className="truncate text-xs font-bold text-slate-900">{conv.title}</p>
-                        <p className="text-[11px] text-slate-500">{count} tin nhắn</p>
+                        <p className="truncate text-sm font-extrabold text-slate-900">{conv.title}</p>
+                        <p className="text-xs font-bold text-slate-500">{count} tin nhắn</p>
                       </button>
                       <button
                         type="button"
                         aria-label={`Xóa hội thoại ${conv.title}`}
                         onClick={() => void handleDeleteConversation(conv.id)}
-                        className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-rose-600"
+                        className="cursor-pointer rounded-xl p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <Trash2 className="h-4 w-4" />
                       </button>
                     </div>
                   );
@@ -291,7 +298,7 @@ export function AiChatPage() {
           </aside>
 
           {/* Right: Chat Pane */}
-          <section className="flex min-h-[520px] flex-col rounded-2xl border border-slate-200 bg-white shadow-2xs lg:col-span-8">
+          <section className="flex min-h-[560px] flex-col rounded-3xl border-2 border-[#E5E5E5] border-b-4 bg-white lg:col-span-8">
             {errorBanner && (
               <div
                 role="alert"
@@ -331,15 +338,15 @@ export function AiChatPage() {
                       className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}
                     >
                       <div
-                        className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
+                        className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm font-medium leading-relaxed ${
                           isUser
-                            ? 'bg-slate-900 text-white'
-                            : 'border border-slate-200 bg-slate-50 text-slate-800'
+                            ? 'bg-[#1CB0F6] font-bold text-white'
+                            : 'border-2 border-[#E5E5E5] bg-slate-50 text-slate-800'
                         }`}
                       >
                         {!isUser && (
-                          <div className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-indigo-700">
-                            <Bot className="h-3.5 w-3.5" />
+                          <div className="mb-1.5 flex items-center gap-1.5 text-xs font-extrabold text-[#EA580C]">
+                            <Bot className="h-4 w-4" />
                             <span>Trợ lý AI LexiTag</span>
                           </div>
                         )}
@@ -393,9 +400,9 @@ export function AiChatPage() {
                                           accent: 'en-US',
                                         })
                                       }
-                                      className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50/50 px-2.5 py-1 text-xs font-bold text-indigo-700 hover:bg-indigo-100"
+                                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border-2 border-sky-200 bg-sky-50 px-3 py-1 text-xs font-extrabold text-[#0284C7] hover:bg-sky-100"
                                     >
-                                      <Volume2 className="h-3.5 w-3.5" />
+                                      <DuoSpeakerIcon size={14} />
                                       <span>Nghe &quot;{card.word}&quot;</span>
                                     </button>
                                     <button
@@ -472,14 +479,14 @@ export function AiChatPage() {
             </div>
 
             {/* Quick Prompt Chips */}
-            <div className="flex flex-wrap gap-1.5 border-t border-slate-100 px-4 py-2.5">
+            <div className="flex flex-wrap gap-2 border-t-2 border-slate-100 px-5 py-3">
               {QUICK_PROMPTS.map((chip) => (
                 <button
                   key={chip}
                   type="button"
                   disabled={sending}
                   onClick={() => void submitPrompt(chip)}
-                  className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"
+                  className="duo-btn-ghost rounded-full px-3.5 py-1.5 text-xs font-extrabold"
                 >
                   {chip}
                 </button>
@@ -489,7 +496,7 @@ export function AiChatPage() {
             {/* Input Bar */}
             <form
               onSubmit={handleFormSubmit}
-              className="flex items-center gap-2 border-t border-slate-100 p-4"
+              className="flex items-center gap-2.5 border-t-2 border-slate-100 p-4"
             >
               <input
                 type="text"
@@ -498,13 +505,13 @@ export function AiChatPage() {
                 onChange={(e) => setInputText(e.target.value)}
                 maxLength={1000}
                 placeholder="Hỏi nghĩa từ Oxford 3000, tra âm Việt hóa, tiến độ hoặc tạo Quick Quiz..."
-                className="w-full min-w-0 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 outline-none focus:border-indigo-500"
+                className="w-full min-w-0 rounded-2xl border-2 border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-900 outline-none transition focus:border-[#1CB0F6] focus:bg-white"
               />
               <button
                 type="submit"
                 disabled={sending || !inputText.trim()}
                 aria-label="Gửi câu hỏi"
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-indigo-700 disabled:opacity-50"
+                className="duo-btn-orange inline-flex shrink-0 items-center gap-2 rounded-2xl px-5 py-3 text-sm font-extrabold disabled:opacity-50"
               >
                 <Send className="h-4 w-4" />
                 <span>{sending ? 'Đang gửi...' : 'Gửi'}</span>

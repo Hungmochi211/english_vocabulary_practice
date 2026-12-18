@@ -1,12 +1,23 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { z } from 'zod';
-import { ArrowLeft, BookOpen, CheckCircle2, KeyRound, Lock, Mail, RefreshCw, Send } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, RefreshCw } from 'lucide-react';
 import { useAuth } from '@/app/AuthProvider';
 import { authApi } from '@/services/api/auth.api';
 import { useTheme } from '@/app/ThemeProvider';
 import { ApiError } from '@/services/api/httpClient';
 import { loadGoogleIdentityApi } from '@/utils/googleIdentity';
+
+function GoogleLogoIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" className="shrink-0">
+      <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47a5.53 5.53 0 0 1-2.4 3.63v3h3.88c2.27-2.09 3.54-5.17 3.54-8.87Z" />
+      <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.09A12 12 0 0 0 12 24Z" />
+      <path fill="#FBBC05" d="M5.28 14.29a7.2 7.2 0 0 1 0-4.58V6.62H1.29a12 12 0 0 0 0 10.76l3.99-3.09Z" />
+      <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.29 6.62l3.99 3.09c.95-2.85 3.6-4.96 6.72-4.96Z" />
+    </svg>
+  );
+}
 
 const forgotSchema = z.object({
   email: z.string().trim().email('Vui lòng nhập địa chỉ email hợp lệ.').max(255, 'Email tối đa 255 ký tự.'),
@@ -228,198 +239,227 @@ export function ForgotPasswordPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#f8fafc] px-4 py-10">
-      <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-7 shadow-sm sm:p-8">
-        <div className="mb-6 flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-indigo-100 bg-indigo-50 text-indigo-700">
-            <BookOpen className="h-5 w-5" />
-          </div>
-          <div>
-            <h1 className="font-heading text-xl font-extrabold text-slate-900">Quên mật khẩu</h1>
-            <p className="text-xs font-medium text-slate-500">
-              {step === 'request'
-                ? 'Nhập email tài khoản để nhận mã OTP 6 chữ số khôi phục'
-                : `Nhập mã OTP gửi tới ${email} và tạo mật khẩu mới`}
+    <div className="flex min-h-screen flex-col bg-white">
+      {/* Minimalist Top Brand Header */}
+      <header className="mx-auto flex h-20 w-full max-w-6xl items-center px-5 sm:px-8">
+        <Link to="/login" className="inline-flex items-center">
+          <img
+            src="/icons/logo/lexitag.svg"
+            alt="LexiTag"
+            draggable={false}
+            className="h-11 w-auto select-none object-contain"
+          />
+        </Link>
+      </header>
+
+      {/* Main Centered Duolingo 2-Column Stage */}
+      <main className="mx-auto flex w-full max-w-5xl flex-1 items-center justify-center px-5 pb-12 sm:px-8">
+        <div className="grid w-full grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
+          {/* Left: Hero Forgot Password Illustration */}
+          <div className="hidden flex-col items-center text-center lg:col-span-6 lg:flex">
+            <div className="duo-hero-float w-full max-w-[440px]">
+              <img
+                src="/mascot/lexitag-forgot-password.png"
+                alt="Mèo Mimi hỗ trợ khôi phục mật khẩu"
+                draggable={false}
+                className="h-auto w-full select-none object-contain"
+              />
+            </div>
+            <p className="mt-3 max-w-sm font-heading text-2xl font-extrabold leading-snug tracking-tight text-slate-800">
+              Đừng lo, Mimi giúp bạn lấy lại tài khoản ngay!
             </p>
           </div>
-        </div>
 
-        {infoMessage && !fieldError && !serverError && (
-          <div
-            role="status"
-            className="mb-4 flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm font-medium text-emerald-800"
-          >
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-            <span>{infoMessage}</span>
-          </div>
-        )}
-
-        {(fieldError || serverError) && (
-          <div
-            role="alert"
-            className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm font-medium text-rose-700"
-          >
-            {fieldError || serverError}
-          </div>
-        )}
-
-        {step === 'request' ? (
-          <form onSubmit={(e) => void handleRequestOtp(e)} className="space-y-4" noValidate>
-            <div>
-              <label htmlFor="forgot-email" className="mb-1.5 block text-xs font-semibold text-slate-700">
-                Email tài khoản đã đăng ký
-              </label>
-              <div className="relative">
-                <Mail className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input
-                  id="forgot-email"
-                  type="email"
-                  autoComplete="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="ban@vnua.edu.vn"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pr-3.5 pl-10 text-sm text-slate-900 outline-none transition focus:border-indigo-500 focus:bg-white"
-                />
-              </div>
+          {/* Right: Clean Frameless Duolingo Recovery Form */}
+          <div className="duo-scene-pop mx-auto w-full max-w-[400px] lg:col-span-6">
+            <div className="mb-4 flex justify-center lg:hidden">
+              <img
+                src="/mascot/lexitag-forgot-password.png"
+                alt="Mèo Mimi hỗ trợ khôi phục mật khẩu"
+                draggable={false}
+                className="h-44 w-auto select-none object-contain"
+              />
             </div>
+            <h1 className="text-center font-heading text-3xl font-extrabold tracking-tight text-slate-900">
+              Quên mật khẩu
+            </h1>
+            <p className="mt-2 mb-6 text-center text-sm font-semibold text-slate-500">
+              {step === 'request'
+                ? 'Nhập email để nhận mã OTP 6 chữ số'
+                : `Nhập mã OTP gửi tới ${email}`}
+            </p>
 
-            <button
-              type="submit"
-              disabled={submitting || submittingGoogle}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60"
-            >
-              <Send className="h-4 w-4" />
-              <span>{submitting ? 'Đang gửi mã OTP...' : 'Gửi mã OTP khôi phục'}</span>
-            </button>
-          </form>
-        ) : (
-          <form onSubmit={(e) => void handleResetPassword(e)} className="space-y-4" noValidate>
-            <div>
-              <div className="mb-1.5 flex items-center justify-between">
-                <label htmlFor="reset-otp" className="text-xs font-semibold text-slate-700">
-                  Mã OTP 6 chữ số
-                </label>
+            {infoMessage && !fieldError && !serverError && (
+              <div
+                role="status"
+                className="mb-4 flex items-start gap-2 rounded-2xl border-2 border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-800"
+              >
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                <span>{infoMessage}</span>
+              </div>
+            )}
+
+            {(fieldError || serverError) && (
+              <div
+                role="alert"
+                className="mb-4 rounded-2xl border-2 border-rose-200 bg-rose-50 px-4 py-3 text-sm font-bold text-rose-700"
+              >
+                {fieldError || serverError}
+              </div>
+            )}
+
+            {step === 'request' ? (
+              <form onSubmit={(e) => void handleRequestOtp(e)} className="space-y-3.5" noValidate>
+                <div>
+                  <label htmlFor="forgot-email" className="sr-only">
+                    Email tài khoản đã đăng ký
+                  </label>
+                  <input
+                    id="forgot-email"
+                    type="email"
+                    autoComplete="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="Email tài khoản đã đăng ký"
+                    className="w-full rounded-2xl border-2 border-[#E5E5E5] bg-[#F7F7F7] px-4 py-3.5 text-base font-semibold text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#1CB0F6] focus:bg-white"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={submitting || submittingGoogle}
+                  className="duo-btn-orange mt-2 flex w-full items-center justify-center rounded-2xl px-4 py-3.5 text-sm font-extrabold uppercase tracking-wider disabled:opacity-60"
+                >
+                  <span>{submitting ? 'Đang gửi mã OTP...' : 'Gửi mã OTP khôi phục'}</span>
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={(e) => void handleResetPassword(e)} className="space-y-3.5" noValidate>
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <label htmlFor="reset-otp" className="text-xs font-extrabold text-slate-700">
+                      Mã OTP 6 chữ số
+                    </label>
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => void handleResendOtp()}
+                      className="inline-flex cursor-pointer items-center gap-1 text-xs font-extrabold text-[#1CB0F6] hover:underline disabled:opacity-50"
+                    >
+                      <RefreshCw className="h-3 w-3" />
+                      <span>Gửi lại mã</span>
+                    </button>
+                  </div>
+                  <input
+                    id="reset-otp"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={6}
+                    value={otp}
+                    onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    placeholder="Nhập 6 chữ số (VD: 482910)"
+                    className="w-full rounded-2xl border-2 border-[#E5E5E5] bg-[#F7F7F7] px-4 py-3.5 font-mono text-base font-bold tracking-widest text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#1CB0F6] focus:bg-white"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="reset-new-password" className="sr-only">
+                    Mật khẩu mới
+                  </label>
+                  <input
+                    id="reset-new-password"
+                    type="password"
+                    autoComplete="new-password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="Mật khẩu mới (tối thiểu 8 ký tự)"
+                    className="w-full rounded-2xl border-2 border-[#E5E5E5] bg-[#F7F7F7] px-4 py-3.5 text-base font-semibold text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#1CB0F6] focus:bg-white"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="reset-confirm-password" className="sr-only">
+                    Xác nhận mật khẩu mới
+                  </label>
+                  <input
+                    id="reset-confirm-password"
+                    type="password"
+                    autoComplete="new-password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Xác nhận mật khẩu mới"
+                    className="w-full rounded-2xl border-2 border-[#E5E5E5] bg-[#F7F7F7] px-4 py-3.5 text-base font-semibold text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#1CB0F6] focus:bg-white"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="duo-btn-blue mt-2 flex w-full items-center justify-center rounded-2xl px-4 py-3.5 text-sm font-extrabold uppercase tracking-wider disabled:opacity-60"
+                >
+                  <span>{submitting ? 'Đang cập nhật mật khẩu...' : 'Xác nhận đặt lại mật khẩu'}</span>
+                </button>
+
                 <button
                   type="button"
                   disabled={submitting}
-                  onClick={() => void handleResendOtp()}
-                  className="inline-flex items-center gap-1 text-xs font-bold text-indigo-700 hover:underline disabled:opacity-50"
+                  onClick={() => {
+                    setStep('request');
+                    setOtp('');
+                    setFieldError(null);
+                    setServerError(null);
+                    setInfoMessage(null);
+                  }}
+                  className="w-full cursor-pointer text-center text-xs font-bold text-slate-500 hover:text-slate-800"
                 >
-                  <RefreshCw className="h-3 w-3" />
-                  <span>Gửi lại mã</span>
+                  Nhập lại địa chỉ email khác
                 </button>
-              </div>
-              <div className="relative">
-                <KeyRound className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input
-                  id="reset-otp"
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  maxLength={6}
-                  value={otp}
-                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                  placeholder="Nhập 6 chữ số (VD: 482910)"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pr-3.5 pl-10 font-mono text-sm tracking-widest text-slate-900 outline-none transition focus:border-indigo-500 focus:bg-white"
-                />
-              </div>
+              </form>
+            )}
+
+            <div className="my-5 flex items-center gap-3 text-xs font-extrabold tracking-wider text-slate-400">
+              <div className="h-0.5 flex-1 bg-[#E5E5E5]" />
+              <span>HOẶC</span>
+              <div className="h-0.5 flex-1 bg-[#E5E5E5]" />
             </div>
 
-            <div>
-              <label htmlFor="reset-new-password" className="mb-1.5 block text-xs font-semibold text-slate-700">
-                Mật khẩu mới
-              </label>
-              <div className="relative">
-                <Lock className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input
-                  id="reset-new-password"
-                  type="password"
-                  autoComplete="new-password"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="Tối thiểu 8 ký tự, gồm chữ và số"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pr-3.5 pl-10 text-sm text-slate-900 outline-none transition focus:border-indigo-500 focus:bg-white"
+            <div className="relative overflow-hidden rounded-2xl">
+              <button
+                type="button"
+                onClick={() => void handleGoogleLogin()}
+                disabled={submitting || submittingGoogle}
+                className="duo-btn-ghost flex w-full items-center justify-center gap-2.5 rounded-2xl px-4 py-3.5 text-sm font-extrabold uppercase tracking-wide disabled:opacity-60"
+              >
+                <GoogleLogoIcon />
+                <span>{submittingGoogle ? 'Đang đăng nhập...' : 'Đăng nhập bằng Google'}</span>
+              </button>
+
+              {googleClientId && (
+                <div
+                  ref={googleButtonContainerRef}
+                  aria-hidden="true"
+                  className={
+                    gisReady
+                      ? 'absolute inset-0 flex cursor-pointer items-center justify-center opacity-[0.001]'
+                      : 'pointer-events-none absolute inset-0 opacity-0'
+                  }
                 />
-              </div>
+              )}
             </div>
 
-            <div>
-              <label htmlFor="reset-confirm-password" className="mb-1.5 block text-xs font-semibold text-slate-700">
-                Xác nhận mật khẩu mới
-              </label>
-              <div className="relative">
-                <Lock className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input
-                  id="reset-confirm-password"
-                  type="password"
-                  autoComplete="new-password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="Nhập lại mật khẩu mới"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pr-3.5 pl-10 text-sm text-slate-900 outline-none transition focus:border-indigo-500 focus:bg-white"
-                />
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={submitting}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60"
-            >
-              <span>{submitting ? 'Đang cập nhật mật khẩu...' : 'Xác nhận đặt lại mật khẩu'}</span>
-            </button>
-
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={() => {
-                setStep('request');
-                setOtp('');
-                setFieldError(null);
-                setServerError(null);
-                setInfoMessage(null);
-              }}
-              className="w-full text-center text-xs font-semibold text-slate-500 hover:text-slate-800"
-            >
-              Nhập lại địa chỉ email khác
-            </button>
-          </form>
-        )}
-
-        <div className="my-5 flex items-center gap-3 text-xs text-slate-400">
-          <div className="h-px flex-1 bg-slate-200" />
-          <span>hoặc</span>
-          <div className="h-px flex-1 bg-slate-200" />
+            <p className="mt-6 text-center text-sm font-semibold text-slate-500">
+              <Link
+                to="/login"
+                className="inline-flex items-center gap-1.5 font-extrabold text-[#1CB0F6] hover:underline"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                <span>Quay lại đăng nhập</span>
+              </Link>
+            </p>
+          </div>
         </div>
-
-        {googleClientId && (
-          <div
-            ref={googleButtonContainerRef}
-            className={gisReady ? 'flex max-w-full justify-center overflow-hidden' : 'hidden'}
-          />
-        )}
-
-        {(!googleClientId || !gisReady) && (
-          <button
-            type="button"
-            onClick={() => void handleGoogleLogin()}
-            disabled={submitting || submittingGoogle}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
-          >
-            <span>{submittingGoogle ? 'Đang đăng nhập...' : 'Đăng nhập bằng Google'}</span>
-          </button>
-        )}
-
-        <p className="mt-5 text-center text-sm text-slate-500">
-          <Link
-            to="/login"
-            className="inline-flex items-center gap-1.5 font-semibold text-indigo-700 hover:underline"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            <span>Quay lại đăng nhập</span>
-          </Link>
-        </p>
-      </div>
+      </main>
     </div>
   );
 }

@@ -1,23 +1,11 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  BookOpen,
-  Bot,
-  Flame,
-  GraduationCap,
-  History,
-  Home,
-  LogOut,
+  ChevronUp,
   Menu,
-  Moon,
-  Search,
-  Settings,
   Shield,
-  Sun,
-  User,
   X,
-  Zap,
 } from 'lucide-react';
 import { useAuth } from '@/app/AuthProvider';
 import { useTheme } from '@/app/ThemeProvider';
@@ -26,20 +14,29 @@ import { formatXp, getInitials } from '@/utils/formatters';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
 import { LogoutModal } from '@/features/auth/LogoutModal';
 import { NotificationBell } from '@/components/layout/NotificationBell';
-import { AccountMenu } from '@/components/layout/AccountMenu';
+import { OPEN_SUPPORT_WIDGET_EVENT } from '@/components/layout/AccountMenu';
 import { FloatingSupportWidget } from '@/components/support/FloatingSupportWidget';
+import { DuoBoltIcon, DuoFlameIcon } from '@/components/common/DuoIcons';
 
 const NAV_ITEMS = [
-  { to: '/', label: 'Trang chủ', icon: Home, end: true },
-  { to: '/courses', label: 'Khóa học', icon: BookOpen },
-  { to: '/review', label: 'Ôn tập', icon: GraduationCap },
-  { to: '/dictionary', label: 'Tra từ', icon: Search },
-  { to: '/ai-chat', label: 'Trợ lý AI', icon: Bot },
-  { to: '/history', label: 'Lịch sử', icon: History },
-  { to: '/profile', label: 'Trang cá nhân', icon: User },
+  { to: '/', label: 'Trang chủ', iconSrc: '/icons/nav/home.svg', end: true },
+  { to: '/courses', label: 'Khóa học', iconSrc: '/icons/nav/courses.svg' },
+  { to: '/review', label: 'Ôn tập', iconSrc: '/icons/nav/review.svg' },
+  { to: '/leaderboard', label: 'Bảng xếp hạng', iconSrc: '/icons/nav/ranking.svg' },
+  { to: '/dictionary', label: 'Tra từ', iconSrc: '/icons/nav/dictionary.svg' },
+  { to: '/ai-chat', label: 'Trợ lý AI', iconSrc: '/icons/nav/assistant.svg' },
+  { to: '/history', label: 'Lịch sử', iconSrc: '/icons/nav/history.svg' },
 ];
 
-const FULL_BLEED_PATHS = new Set(['/', '/courses', '/review', '/dictionary', '/ai-chat', '/history']);
+const FULL_BLEED_PATHS = new Set([
+  '/',
+  '/courses',
+  '/review',
+  '/leaderboard',
+  '/dictionary',
+  '/ai-chat',
+  '/history',
+]);
 
 export function AppShell() {
   const { user, isAdmin, logout } = useAuth();
@@ -48,10 +45,23 @@ export function AppShell() {
   const location = useLocation();
   const isFullBleedPage = FULL_BLEED_PATHS.has(location.pathname);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const accountMenuRef = useRef<HTMLDivElement | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [searchText, setSearchText] = useState('');
+
+  useEffect(() => {
+    if (!accountOpen) return undefined;
+    const handleOutside = (e: MouseEvent) => {
+      if (accountMenuRef.current && !accountMenuRef.current.contains(e.target as Node)) {
+        setAccountOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [accountOpen]);
 
   const { data: overview } = useQuery({
     queryKey: ['stats', 'overview'],
@@ -65,6 +75,7 @@ export function AppShell() {
     },
     onEscape: () => {
       setDrawerOpen(false);
+      setAccountOpen(false);
       setLogoutOpen(false);
     },
   });
@@ -92,7 +103,7 @@ export function AppShell() {
   const totalXp = overview?.totalXp ?? 0;
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] text-slate-900">
+    <div className="min-h-screen bg-white text-slate-900">
       {/* Mobile Drawer Backdrop */}
       {drawerOpen && (
         <div
@@ -104,30 +115,30 @@ export function AppShell() {
 
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-slate-200 bg-white px-4 py-5 transition-transform lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r-2 border-[#E5E5E5] bg-white px-4 py-5 transition-transform lg:translate-x-0 ${
           drawerOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="mb-6 flex items-center justify-between border-b border-slate-100 pb-4">
+        <div className="mb-6 flex items-center justify-between border-b-2 border-slate-100 pb-4">
           <button
             type="button"
             onClick={() => {
               navigate('/');
               setDrawerOpen(false);
             }}
-            className="flex items-center gap-3 text-left"
+            className="flex cursor-pointer items-center gap-2.5 text-left"
           >
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-indigo-100 bg-indigo-50 text-indigo-700">
-              <BookOpen className="h-5 w-5" />
-            </span>
-            <span>
-              <strong className="font-heading block text-lg font-extrabold leading-tight text-slate-900">
-                LexiTag
-              </strong>
-              <small className="block text-[10px] font-bold tracking-widest text-slate-500">
-                LEARNING LAB
-              </small>
-            </span>
+            <img
+              src="/mascot/orange/orange-logo.svg"
+              width={44}
+              height={44}
+              alt="Logo Mèo Mimi LexiTag"
+              draggable={false}
+              className="h-11 w-11 shrink-0 select-none object-contain"
+            />
+            <strong className="font-heading text-2xl font-extrabold leading-none tracking-tight text-[#FF9600]">
+              LexiTag
+            </strong>
           </button>
           <button
             type="button"
@@ -139,25 +150,53 @@ export function AppShell() {
           </button>
         </div>
 
-        <nav aria-label="Điều hướng chính" className="flex flex-1 flex-col gap-1">
-          {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
+        <nav aria-label="Điều hướng chính" className="flex flex-1 flex-col gap-1.5">
+          {NAV_ITEMS.map(({ to, label, iconSrc, end }) => (
             <NavLink
               key={to}
               to={to}
               end={end}
               onClick={() => setDrawerOpen(false)}
               className={({ isActive }) =>
-                `flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
+                `group flex items-center gap-3.5 rounded-2xl px-3.5 py-2.5 text-[15px] font-extrabold transition ${
                   isActive
-                    ? 'border border-indigo-100 bg-indigo-50 text-indigo-700'
-                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                    ? 'border-2 border-[#84D8FF] bg-[#DDF4FF] text-[#1899D6]'
+                    : 'border-2 border-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                 }`
               }
             >
-              <Icon className="h-4.5 w-4.5" />
+              <img
+                src={iconSrc}
+                alt=""
+                aria-hidden="true"
+                width={28}
+                height={28}
+                draggable={false}
+                className="h-7 w-7 shrink-0 select-none object-contain transition-transform duration-150 group-hover:scale-110"
+              />
               <span>{label}</span>
             </NavLink>
           ))}
+
+          <button
+            type="button"
+            onClick={() => {
+              setDrawerOpen(false);
+              window.dispatchEvent(new CustomEvent(OPEN_SUPPORT_WIDGET_EVENT));
+            }}
+            className="group flex w-full cursor-pointer items-center gap-3.5 rounded-2xl border-2 border-transparent px-3.5 py-2.5 text-left text-[15px] font-extrabold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+          >
+            <img
+              src={isDark ? '/icons/nav/support-dark.svg' : '/icons/nav/support.svg'}
+              alt=""
+              aria-hidden="true"
+              width={28}
+              height={28}
+              draggable={false}
+              className="h-7 w-7 shrink-0 select-none object-contain transition-transform duration-150 group-hover:scale-110"
+            />
+            <span>Hỗ trợ</span>
+          </button>
 
           {isAdmin && (
             <NavLink
@@ -177,129 +216,189 @@ export function AppShell() {
           )}
         </nav>
 
-        <div className="mt-auto border-t border-slate-100 pt-4">
-          <div className="mb-3 flex items-center justify-between px-1">
-            <button
-              type="button"
-              onClick={() => {
-                navigate('/profile');
-                setDrawerOpen(false);
-              }}
-              className="inline-flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+        {/* Compact 90px Integrated Profile + Stats + Notification Footer */}
+        <div ref={accountMenuRef} className="relative mt-auto border-t-2 border-slate-100 pt-3">
+          {/* Upward Popover Menu when clicking user name/avatar */}
+          {accountOpen && (
+            <div
+              role="menu"
+              aria-label="Menu tài khoản"
+              className="duo-scene-pop absolute right-0 bottom-full left-0 z-50 mb-2 overflow-hidden rounded-2xl border-2 border-[#E5E5E5] bg-white p-2 shadow-xl"
             >
-              <Settings className="h-4 w-4" />
-              <span>Cài đặt</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setLogoutOpen(true)}
-              aria-label="Đăng xuất"
-              title="Đăng xuất"
-              className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50"
-            >
-              <LogOut className="h-4 w-4" />
-              <span>Đăng xuất</span>
-            </button>
-          </div>
+              {user?.email && (
+                <p className="truncate border-b border-slate-100 px-3.5 pt-1 pb-2 text-[11px] font-bold text-slate-400">
+                  {user.email}
+                </p>
+              )}
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setAccountOpen(false);
+                  setDrawerOpen(false);
+                  navigate('/profile');
+                }}
+                className="flex w-full cursor-pointer items-center rounded-xl px-3.5 py-2.5 text-left text-sm font-extrabold text-slate-800 transition hover:bg-slate-100"
+              >
+                Trang cá nhân
+              </button>
 
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setAccountOpen(false);
+                  window.dispatchEvent(new CustomEvent(OPEN_SUPPORT_WIDGET_EVENT));
+                }}
+                className="sr-only"
+              >
+                Hỗ trợ &amp; Góp ý
+              </button>
+
+              {isAdmin && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setAccountOpen(false);
+                    setDrawerOpen(false);
+                    navigate('/admin');
+                  }}
+                  className="flex w-full cursor-pointer items-center rounded-xl px-3.5 py-2.5 text-left text-sm font-extrabold text-amber-700 transition hover:bg-amber-50"
+                >
+                  Quản trị hệ thống
+                </button>
+              )}
+
+              <div role="separator" className="my-1.5 border-t border-slate-100" />
+
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setAccountOpen(false);
+                  setLogoutOpen(true);
+                }}
+                className="flex w-full cursor-pointer items-center rounded-xl px-3.5 py-2.5 text-left text-sm font-extrabold text-rose-600 transition hover:bg-rose-50"
+              >
+                Đăng xuất
+              </button>
+            </div>
+          )}
+
+          {/* Row 1: Avatar + Name + Level + Chevron Trigger */}
           <button
             type="button"
-            onClick={() => {
-              navigate('/profile');
-              setDrawerOpen(false);
-            }}
-            className="flex w-full items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-2.5 text-left transition hover:border-indigo-200 hover:bg-indigo-50/60"
+            aria-label="Mở menu tài khoản"
+            aria-haspopup="menu"
+            aria-expanded={accountOpen}
+            onClick={() => setAccountOpen((prev) => !prev)}
+            className="flex w-full cursor-pointer items-center gap-3 rounded-2xl px-1.5 py-1.5 text-left transition hover:bg-slate-100/80"
           >
-            <div className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-slate-800 text-xs font-bold text-white">
-              {user?.avatarUrl ? (
-                <img src={user.avatarUrl} alt={displayName} className="h-full w-full object-cover" />
-              ) : (
-                <span>{initials}</span>
-              )}
+            <div className="relative shrink-0">
+              <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-[#1E293B] font-heading text-sm font-extrabold text-white">
+                {user?.avatarUrl ? (
+                  <img src={user.avatarUrl} alt={displayName} className="h-full w-full object-cover" />
+                ) : (
+                  <span>{initials}</span>
+                )}
+              </div>
+              <span
+                aria-hidden="true"
+                className="absolute right-0 bottom-0 h-3 w-3 rounded-full border-2 border-white bg-[#10B981]"
+              />
             </div>
+
             <div className="min-w-0 flex-1">
-              <strong className="block truncate text-sm font-bold text-slate-900">{displayName}</strong>
-              <span className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500">
-                <b className="rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700">
-                  {user?.targetLevel || 'B2'}
-                </b>
-                <span>{isAdmin ? 'Admin' : 'Học viên'}</span>
+              <strong className="block truncate text-sm font-extrabold text-slate-900">
+                {displayName}
+              </strong>
+              <span className="block truncate text-xs font-bold text-slate-500">
+                {isAdmin ? 'Admin' : 'Học viên'} · {user?.targetLevel || 'B2'}
               </span>
             </div>
+
+            <ChevronUp
+              className={`h-4.5 w-4.5 shrink-0 text-slate-400 transition-transform duration-200 ${
+                accountOpen ? 'rotate-180 text-slate-700' : ''
+              }`}
+              aria-hidden="true"
+            />
           </button>
-        </div>
-      </aside>
 
-      {/* Main Column */}
-      <div className="lg:pl-64">
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6">
-          <div className="flex min-w-0 flex-1 items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => setDrawerOpen(true)}
-              aria-label="Mở menu"
-              className="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-50 lg:hidden"
-            >
-              <Menu className="h-5 w-5" />
-            </button>
+          {/* Row 2: Always-visible Streak, XP, and Notification Bell */}
+          <div className="mt-1.5 flex items-center justify-between gap-2 px-1.5">
+            <div className="flex items-center gap-3">
+              <span
+                title="Chuỗi ngày học liên tiếp"
+                className="inline-flex items-center gap-1 text-xs font-extrabold text-[#B45309]"
+              >
+                <DuoFlameIcon size={17} />
+                <span>{streakDays} ngày</span>
+              </span>
 
-            <form
-              onSubmit={handleQuickSearch}
-              role="search"
-              className="flex w-full max-w-md items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 focus-within:border-indigo-400 focus-within:bg-white"
-            >
-              <Search className="h-4 w-4 shrink-0 text-slate-400" />
-              <input
-                ref={searchInputRef}
-                type="search"
-                value={searchText}
-                onChange={(e) => setSearchText(e.target.value)}
-                placeholder="Tra nhanh từ vựng, chủ đề... (Ctrl+K)"
-                aria-label="Tra nhanh từ vựng"
-                className="w-full min-w-0 bg-transparent text-sm text-slate-800 outline-none placeholder:text-slate-400"
-              />
-            </form>
+              <span
+                title="Tổng điểm XP tích lũy"
+                data-testid="topbar-xp"
+                className="inline-flex items-center gap-1 text-xs font-extrabold text-slate-800"
+              >
+                <DuoBoltIcon size={17} />
+                <span>{formatXp(totalXp)} XP</span>
+              </span>
+            </div>
+
+            <NotificationBell placement="up" />
           </div>
 
-          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-            <span
-              title="Chuỗi ngày học liên tiếp"
-              className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800"
-            >
-              <Flame className="h-4 w-4 text-amber-600" />
-              <span>{streakDays} ngày</span>
-            </span>
-
-            <span
-              title="Tổng điểm XP tích lũy"
-              data-testid="topbar-xp"
-              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-800"
-            >
-              <Zap className="h-4 w-4 text-slate-700" />
-              <span>{formatXp(totalXp)} XP</span>
-            </span>
-
+          {/* Screen-reader / keyboard quick actions */}
+          <div className="sr-only">
             <button
               type="button"
               onClick={toggleTheme}
               aria-label={isDark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
-              title={isDark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50"
             >
-              {isDark ? <Sun className="h-4.5 w-4.5 text-amber-400" /> : <Moon className="h-4.5 w-4.5" />}
+              {isDark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
             </button>
-
-            <NotificationBell />
-
-            <AccountMenu onRequestLogout={() => setLogoutOpen(true)} />
+            <button type="button" onClick={() => setLogoutOpen(true)}>
+              Đăng xuất
+            </button>
           </div>
+        </div>
+      </aside>
+
+      {/* Keyboard-accessible Quick Search (Ctrl+K) without redundant topbar clutter */}
+      <form onSubmit={handleQuickSearch} role="search" className="sr-only">
+        <input
+          ref={searchInputRef}
+          type="search"
+          value={searchText}
+          onChange={(e) => setSearchText(e.target.value)}
+          placeholder="Tra nhanh từ vựng, chủ đề... (Ctrl+K)"
+          aria-label="Tra nhanh từ vựng"
+        />
+      </form>
+
+      {/* Main Column — Full-Height Duolingo Canvas (No Desktop Topbar) */}
+      <div className="lg:pl-64">
+        {/* Mobile-only compact header for opening Sidebar drawer */}
+        <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b-2 border-slate-200 bg-white/95 px-4 backdrop-blur lg:hidden">
+          <button
+            type="button"
+            onClick={() => setDrawerOpen(true)}
+            aria-label="Mở menu"
+            className="rounded-xl border-2 border-slate-200 p-2 text-slate-600 hover:bg-slate-50"
+          >
+            <Menu className="h-5 w-5" />
+          </button>
+          <strong className="font-heading text-lg font-extrabold text-slate-900">LexiTag</strong>
+          <div className="w-9" aria-hidden="true" />
         </header>
 
         <main
           className={
             isFullBleedPage
-              ? 'min-h-[calc(100vh-4rem)] w-full'
-              : 'mx-auto max-w-6xl px-4 py-6 sm:px-6'
+              ? 'min-h-screen w-full'
+              : 'mx-auto max-w-[1360px] px-4 py-6 sm:px-6 lg:px-8'
           }
         >
           <Outlet />

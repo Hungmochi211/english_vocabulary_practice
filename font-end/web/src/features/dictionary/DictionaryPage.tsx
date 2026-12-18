@@ -6,7 +6,6 @@ import {
   BookmarkCheck,
   Copy,
   Search,
-  Sparkles,
 } from 'lucide-react';
 import { vocabularyApi } from '@/services/api/vocabulary.api';
 import { aiChatApi } from '@/services/api/aiChat.api';
@@ -23,6 +22,8 @@ import {
 import { AudioPlayerControls } from '@/components/common/AudioPlayerControls';
 import { EmptyState, ErrorRetryBox, Skeleton, useToast } from '@/components/common/CommonUi';
 import { CustomSelect } from '@/components/common/CustomSelect';
+import { DuoSparkleIcon } from '@/components/common/DuoIcons';
+import { MimiMascot } from '@/components/common/MimiMascot';
 import { PhoneticResultsPanel } from '@/features/dictionary/PhoneticResultsPanel';
 import type {
   CefrLevel,
@@ -110,6 +111,14 @@ export function DictionaryPage() {
     staleTime: 5 * 60_000,
   });
 
+  const hasActiveCriteria =
+    onlySaved ||
+    queryText.trim().length > 0 ||
+    debouncedQuery.trim().length > 0 ||
+    Boolean(selectedLevel) ||
+    Boolean(selectedPos) ||
+    selectedTopicId !== null;
+
   const searchQuery = useQuery({
     queryKey: [
       'vocabularies',
@@ -129,6 +138,7 @@ export function DictionaryPage() {
         page: 1,
         limit,
       }),
+    enabled: hasActiveCriteria && !onlySaved,
   });
 
   const savedIdSet = useMemo(
@@ -195,10 +205,10 @@ export function DictionaryPage() {
   }, [displayedItems, selectedWordId]);
 
   const spellingSuggestions = useMemo(() => {
-    if (displayedItems.length > 0 || !debouncedQuery.trim()) return [];
+    if (displayedItems.length > 0 || !queryText.trim() || !debouncedQuery.trim()) return [];
     const pool = (baselineQuery.data?.items ?? []).map((item) => item.word);
     return computeSpellingSuggestions(debouncedQuery, pool, 4);
-  }, [baselineQuery.data?.items, debouncedQuery, displayedItems.length]);
+  }, [baselineQuery.data?.items, debouncedQuery, displayedItems.length, queryText]);
 
   const relatedWords = useMemo(() => {
     if (!selectedVocab) return [];
@@ -209,11 +219,16 @@ export function DictionaryPage() {
 
   function handleQueryChange(nextVal: string) {
     setQueryText(nextVal);
-    if (advancedActive) {
+    const trimmed = nextVal.trim();
+    if (!trimmed) {
+      setDebouncedQuery('');
+      setAdvancedActive(false);
+      setAdvancedError(null);
+      setAdvancedResult(null);
+    } else if (advancedActive) {
       setAdvancedActive(false);
       setAdvancedError(null);
     }
-    const trimmed = nextVal.trim();
     lastUrlQRef.current = trimmed ? nextVal : '';
     if (trimmed) {
       setSearchParams({ q: nextVal }, { replace: true });
@@ -225,7 +240,6 @@ export function DictionaryPage() {
   async function handleRunAdvancedSearch(rawTarget?: string) {
     const target = (rawTarget ?? queryText).trim();
     if (!target) {
-      showToast('Nhập âm đọc tiếng Việt (vd: "vi zít", "đì sai") để dùng Tìm kiếm nâng cao.', 'info');
       searchInputRef.current?.focus();
       return;
     }
@@ -274,140 +288,160 @@ export function DictionaryPage() {
   const hasMore = !onlySaved && displayedItems.length < totalCount;
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] w-full bg-[#f8fafc]">
-      <header className="flex flex-col justify-between gap-4 px-5 pt-6 pb-2 sm:flex-row sm:items-center sm:px-7 sm:pt-7">
-        <div>
-          <h1 className="font-heading text-2xl font-extrabold text-slate-900">
-            Từ điển Oxford 3000
-          </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Tra cứu nhanh tiếng Anh & tiếng Việt không dấu, lọc theo Trình độ / Loại từ / Chủ đề và lưu vào Sổ từ.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => {
-            const next = !onlySaved;
-            setOnlySaved(next);
-            if (next) {
-              handleQueryChange('');
-              setSelectedLevel('');
-              setSelectedPos('');
-              setSelectedTopicId(null);
-            }
-          }}
-          aria-pressed={onlySaved}
-          className={`inline-flex shrink-0 items-center gap-2 self-start rounded-xl border px-4 py-2 text-xs font-bold transition sm:self-auto ${
-            onlySaved
-              ? 'border-amber-300 bg-amber-50 text-amber-900'
-              : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
-          }`}
-        >
-          <Bookmark className="h-4 w-4" />
-          <span>Sổ từ đã lưu ({savedRecords.length})</span>
-        </button>
-      </header>
-
-      <div className="space-y-5 px-5 pt-4 pb-6 sm:px-7">
-        {/* Search & Multi-Criteria Filters */}
-      <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
-        <div className="flex items-center gap-2 rounded-xl border border-slate-300 bg-slate-50 py-1.5 pr-1.5 pl-3.5 focus-within:border-indigo-500 focus-within:bg-white">
-          <Search className="h-4.5 w-4.5 shrink-0 text-slate-400" />
-          <input
-            ref={searchInputRef}
-            type="search"
-            aria-label="Tìm kiếm từ điển"
-            value={queryText}
-            onChange={(e) => handleQueryChange(e.target.value)}
-            placeholder="Nhập từ tiếng Anh, nghĩa tiếng Việt không dấu hoặc âm đọc (vd: vi zít)..."
-            className="w-full min-w-0 bg-transparent py-1 text-sm text-slate-900 outline-none placeholder:text-slate-400"
-          />
-
-          {/* Special-colored Advanced Search Icon Button (US1B — FR-009) */}
-          <div className="relative shrink-0">
-            <button
-              type="button"
-              data-testid="advanced-search-trigger"
-              aria-label="Tìm kiếm nâng cao"
-              aria-describedby={showAdvancedTooltip ? 'advanced-search-tooltip' : undefined}
-              onMouseEnter={() => setShowAdvancedTooltip(true)}
-              onMouseLeave={() => setShowAdvancedTooltip(false)}
-              onFocus={() => setShowAdvancedTooltip(true)}
-              onBlur={() => setShowAdvancedTooltip(false)}
-              onClick={() => void handleRunAdvancedSearch()}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-violet-600 via-indigo-600 to-fuchsia-600 px-3 py-2 text-xs font-bold text-white shadow-sm transition hover:brightness-110 focus:ring-2 focus:ring-violet-400 focus:ring-offset-1 focus:outline-none"
-            >
-              <Sparkles className="h-4 w-4" />
-              <span className="sm:hidden">Nâng cao</span>
-            </button>
-
-            {showAdvancedTooltip && (
-              <div
-                id="advanced-search-tooltip"
-                role="tooltip"
-                className="pointer-events-none absolute right-0 bottom-full z-30 mb-2 w-60 rounded-xl border border-violet-200 bg-slate-900 px-3 py-2 text-left text-xs text-white shadow-lg"
-              >
-                <p className="font-bold text-violet-200">Tìm kiếm nâng cao</p>
-                <p className="mt-0.5 text-[11px] text-slate-300">
-                  Đoán từ tiếng Anh từ âm đọc Việt hóa (vd: &ldquo;vi zít&rdquo;, &ldquo;đì sai&rdquo;) bằng AI.
-                </p>
-              </div>
-            )}
+    <div className="min-h-screen w-full bg-white pb-12">
+      <div className="mx-auto max-w-[1360px] space-y-6 px-4 pt-6 sm:px-6 lg:px-8">
+        {/* Vibrant Duolingo Green Dictionary Banner */}
+        <header className="flex flex-col justify-between gap-5 rounded-3xl border-2 border-[#46A302] border-b-[6px] bg-gradient-to-r from-[#58CC02] to-[#46A302] p-6 text-white shadow-md sm:flex-row sm:items-center sm:px-8">
+          <div className="flex items-center gap-4">
+            <div className="duo-hero-float shrink-0 rounded-2xl bg-white/95 p-2 shadow-inner">
+              <MimiMascot mood="dictionary" size={82} alt="Mèo Mimi tra từ điển" />
+            </div>
+            <div>
+              <h1 className="font-heading text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+                Từ điển Oxford 3000
+              </h1>
+              <p className="mt-1 text-sm font-semibold text-white/95 sm:text-base">
+                Tra từ Anh – Việt hoặc gõ theo âm đọc.
+              </p>
+            </div>
           </div>
-        </div>
 
-        {/* Auto-expanding inline helper row when normal search returns 0 results (US1B-AS2) */}
-        {!onlySaved &&
-          !advancedActive &&
-          !searchQuery.isLoading &&
-          !searchQuery.isError &&
-          debouncedQuery.trim().length > 0 &&
-          displayedItems.length === 0 && (
-            <div
-              data-testid="advanced-search-fallback-row"
-              className="flex flex-col items-start justify-between gap-2.5 rounded-xl border border-violet-200 bg-gradient-to-r from-violet-50 via-indigo-50/70 to-fuchsia-50/60 px-3.5 py-2.5 sm:flex-row sm:items-center"
-            >
-              <div className="flex items-start gap-2 text-xs text-slate-700">
-                <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-violet-600" />
-                <span>
-                  Không tìm thấy kết quả khớp trực tiếp cho{' '}
-                  <strong className="text-violet-900">&ldquo;{debouncedQuery.trim()}&rdquo;</strong>.
-                  Bạn đang gõ theo âm đọc tiếng Việt? Hãy dùng <strong>Tìm kiếm nâng cao</strong> bằng AI.
-                </span>
-              </div>
+          <button
+            type="button"
+            onClick={() => {
+              const next = !onlySaved;
+              setOnlySaved(next);
+              if (next) {
+                handleQueryChange('');
+                setSelectedLevel('');
+                setSelectedPos('');
+                setSelectedTopicId(null);
+              }
+            }}
+            aria-pressed={onlySaved}
+            className={`inline-flex shrink-0 items-center gap-2 self-start rounded-2xl px-5 py-3 text-sm font-extrabold sm:self-auto ${
+              onlySaved ? 'duo-btn-orange' : 'duo-btn-white !text-[#46A302]'
+            }`}
+          >
+            <Bookmark className="h-4.5 w-4.5 fill-current/20" />
+            <span>Sổ từ đã lưu ({savedRecords.length})</span>
+          </button>
+        </header>
+
+        {/* Search & Multi-Criteria Filters */}
+        <section className="space-y-4 rounded-3xl border-2 border-[#E5E5E5] border-b-4 bg-white p-5">
+          <div className="flex items-center gap-2.5 rounded-2xl border-2 border-slate-200 bg-slate-50 py-2 pr-2 pl-4 transition focus-within:border-[#1CB0F6] focus-within:bg-white focus-within:ring-4 focus-within:ring-sky-100">
+            <Search className="h-5 w-5 shrink-0 text-slate-400" />
+            <input
+              ref={searchInputRef}
+              type="search"
+              aria-label="Tìm kiếm từ điển"
+              value={queryText}
+              onChange={(e) => handleQueryChange(e.target.value)}
+              placeholder="Nhập từ tiếng Anh, nghĩa Việt hoặc âm đọc..."
+              className="w-full min-w-0 bg-transparent py-1 text-base font-semibold text-slate-900 outline-none placeholder:text-slate-400"
+            />
+
+            {/* Full Animated Lookup Agent Button (US1B — FR-009) */}
+            <div className="relative shrink-0">
               <button
                 type="button"
-                onClick={() => void handleRunAdvancedSearch(debouncedQuery)}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-gradient-to-r from-violet-600 to-fuchsia-600 px-3 py-1.5 text-xs font-bold text-white shadow-2xs transition hover:brightness-110"
+                data-testid="advanced-search-trigger"
+                aria-label="Tìm kiếm nâng cao"
+                aria-describedby={showAdvancedTooltip ? 'advanced-search-tooltip' : undefined}
+                onMouseEnter={() => setShowAdvancedTooltip(true)}
+                onMouseLeave={() => setShowAdvancedTooltip(false)}
+                onFocus={() => setShowAdvancedTooltip(true)}
+                onBlur={() => setShowAdvancedTooltip(false)}
+                onClick={() => void handleRunAdvancedSearch()}
+                className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-2xl transition-transform duration-100 hover:-translate-y-0.5 active:translate-y-0.5 active:scale-95 focus:ring-2 focus:ring-[#CE82FF] focus:ring-offset-1 focus:outline-none"
               >
-                <Sparkles className="h-3.5 w-3.5" />
-                <span>Thử Tìm kiếm nâng cao</span>
+                <img
+                  src="/icons/ui/agent-motion.svg?v=2"
+                  width={44}
+                  height={44}
+                  alt=""
+                  aria-hidden="true"
+                  draggable={false}
+                  className="h-11 w-11 select-none object-contain"
+                />
               </button>
-            </div>
-          )}
 
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Lọc theo trình độ">
-            {CEFR_FILTERS.map((opt) => {
-              const active = selectedLevel === opt.value;
-              return (
-                <button
-                  key={opt.label}
-                  type="button"
-                  onClick={() => setSelectedLevel(opt.value)}
-                  aria-pressed={active}
-                  className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${
-                    active
-                      ? 'bg-slate-900 text-white'
-                      : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
-                  }`}
+              {showAdvancedTooltip && (
+                <div
+                  id="advanced-search-tooltip"
+                  role="tooltip"
+                  className="pointer-events-none absolute right-0 bottom-full z-30 mb-2 w-56 rounded-2xl border-2 border-[#CE82FF] bg-slate-900 px-3.5 py-2.5 text-left text-xs text-white shadow-xl"
                 >
-                  {opt.label}
-                </button>
-              );
-            })}
+                  <p className="font-extrabold text-[#CE82FF]">Tìm kiếm nâng cao</p>
+                  <p className="mt-0.5 text-xs text-slate-200">
+                    Đoán từ từ âm đọc tiếng Việt (vd: &ldquo;vi zít&rdquo;).
+                  </p>
+                </div>
+              )}
+            </div>
           </div>
+
+          {/* Auto-expanding inline helper row when normal search returns 0 results (US1B-AS2) */}
+          {!onlySaved &&
+            !advancedActive &&
+            !searchQuery.isLoading &&
+            !searchQuery.isFetching &&
+            !searchQuery.isError &&
+            queryText.trim().length > 0 &&
+            debouncedQuery.trim().length > 0 &&
+            displayedItems.length === 0 && (
+              <div
+                data-testid="advanced-search-fallback-row"
+                className="flex items-center justify-between gap-3 rounded-2xl border-2 border-[#CE82FF]/50 bg-purple-50/60 px-4 py-2.5"
+              >
+                <div className="flex items-center gap-2.5 text-sm font-semibold text-slate-700">
+                  <DuoSparkleIcon size={20} className="shrink-0" />
+                  <span>
+                    Không thấy{' '}
+                    <strong className="font-extrabold text-slate-900">&ldquo;{debouncedQuery.trim()}&rdquo;</strong>?
+                    Thử <strong>Tìm kiếm nâng cao</strong>.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Thử Tìm kiếm nâng cao"
+                  title="Thử Tìm kiếm nâng cao"
+                  onClick={() => void handleRunAdvancedSearch(debouncedQuery)}
+                  className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl transition-transform duration-100 hover:scale-110 active:scale-95"
+                >
+                  <img
+                    src="/icons/ui/agent.svg"
+                    width={36}
+                    height={36}
+                    alt=""
+                    aria-hidden="true"
+                    draggable={false}
+                    className="h-9 w-9 select-none object-contain"
+                  />
+                </button>
+              </div>
+            )}
+
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Lọc theo trình độ">
+              {CEFR_FILTERS.map((opt) => {
+                const active = selectedLevel === opt.value;
+                return (
+                  <button
+                    key={opt.label}
+                    type="button"
+                    onClick={() => setSelectedLevel(opt.value)}
+                    aria-pressed={active}
+                    className={`rounded-xl px-4 py-2 text-sm font-extrabold ${
+                      active ? 'duo-btn-orange' : 'duo-btn-ghost'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <CustomSelect
@@ -450,7 +484,7 @@ export function DictionaryPage() {
             setAdvancedError(null);
           }}
         />
-      ) : searchQuery.isError ? (
+      ) : !hasActiveCriteria ? null : searchQuery.isError ? (
         <ErrorRetryBox
           message="Không thể tải dữ liệu từ điển lúc này. Vui lòng thử lại."
           onRetry={() => void searchQuery.refetch()}
@@ -458,33 +492,33 @@ export function DictionaryPage() {
       ) : (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* Left Results List */}
-          <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs lg:col-span-5">
-            <div className="mb-3 flex items-center justify-between px-1 text-xs font-semibold text-slate-500">
+          <section className="rounded-3xl border-2 border-[#E5E5E5] border-b-4 bg-white p-5 lg:col-span-5">
+            <div className="mb-3 flex items-center justify-between px-1 text-sm font-bold text-slate-500">
               <span>{displayedItems.length} kết quả hiển thị</span>
-              {onlySaved && <span className="text-amber-700">Đang xem Sổ từ đã lưu</span>}
+              {onlySaved && <span className="text-[#D97706]">Đang xem Sổ từ đã lưu</span>}
             </div>
 
             {searchQuery.isLoading ? (
               <div className="space-y-2.5">
                 {Array.from({ length: 5 }).map((_, i) => (
-                  <Skeleton key={i} className="h-16 w-full rounded-xl" />
+                  <Skeleton key={i} className="h-16 w-full rounded-2xl" />
                 ))}
               </div>
             ) : displayedItems.length === 0 ? (
               <div className="space-y-4">
                 {spellingSuggestions.length > 0 && (
-                  <div className="rounded-2xl border border-indigo-200 bg-indigo-50/70 p-4">
-                    <p className="flex items-center gap-1.5 text-xs font-bold text-indigo-800">
-                      <Sparkles className="h-4 w-4" />
+                  <div className="rounded-2xl border-2 border-amber-200 bg-amber-50/70 p-4">
+                    <p className="flex items-center gap-2 text-sm font-extrabold text-amber-900">
+                      <DuoSparkleIcon size={18} />
                       <span>Có phải bạn muốn tìm:</span>
                     </p>
-                    <div className="mt-2.5 flex flex-wrap gap-2">
+                    <div className="mt-3 flex flex-wrap gap-2">
                       {spellingSuggestions.map((word) => (
                         <button
                           key={word}
                           type="button"
                           onClick={() => handleQueryChange(word)}
-                          className="rounded-xl border border-indigo-200 bg-white px-3 py-1.5 text-xs font-bold text-indigo-700 transition hover:bg-indigo-600 hover:text-white"
+                          className="duo-btn-ghost rounded-xl px-3.5 py-1.5 text-sm font-extrabold"
                         >
                           {word}
                         </button>
@@ -494,41 +528,42 @@ export function DictionaryPage() {
                 )}
 
                 <EmptyState
+                  bare
                   title="Không tìm thấy từ vựng phù hợp"
                   description="Thử từ khóa khác, tìm tiếng Việt không dấu hoặc đặt lại bộ lọc Trình độ/Loại từ."
                 />
               </div>
             ) : (
-              <div className="max-h-[580px] space-y-2 overflow-y-auto pr-1">
+              <div className="max-h-[620px] space-y-2.5 overflow-y-auto pr-1">
                 {displayedItems.map((item) => {
                   const isSelected = selectedVocab?.id === item.id;
                   const isBookmarked = savedIdSet.has(item.id);
                   return (
                     <div
                       key={item.id}
-                      className={`flex w-full items-center justify-between gap-2 rounded-xl border pr-2.5 transition ${
+                      className={`flex w-full items-center justify-between gap-2 rounded-2xl border-2 border-b-[3px] pr-3 transition ${
                         isSelected
-                          ? 'border-indigo-400 bg-indigo-50/70'
-                          : 'border-slate-200 bg-white hover:bg-slate-50'
+                          ? 'border-[#1CB0F6] bg-[#DDF4FF]/70'
+                          : 'border-[#E5E5E5] bg-white hover:border-slate-300 hover:bg-slate-50'
                       }`}
                     >
                       <button
                         type="button"
                         onClick={() => setSelectedWordId(item.id)}
-                        className="min-w-0 flex-1 p-3.5 text-left"
+                        className="min-w-0 flex-1 cursor-pointer p-3.5 text-left"
                       >
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <strong className="font-heading text-sm font-extrabold text-slate-900">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <strong className="font-heading text-base font-extrabold text-slate-900">
                             {item.word}
                           </strong>
-                          <span className="rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700">
+                          <span className="rounded-lg bg-[#FF9600]/15 px-2 py-0.5 text-[11px] font-extrabold text-[#D97706]">
                             {item.cefrLevel}
                           </span>
-                          <span className="text-[11px] font-medium text-slate-500">
+                          <span className="text-xs font-bold text-slate-500">
                             ({item.partOfSpeech})
                           </span>
                         </div>
-                        <p className="mt-1 truncate text-xs text-slate-600">
+                        <p className="mt-1 truncate text-sm font-medium text-slate-600">
                           {item.vietnameseMeaning}
                         </p>
                       </button>
@@ -539,16 +574,16 @@ export function DictionaryPage() {
                         aria-label={isBookmarked ? 'Bỏ đánh dấu từ này' : 'Đánh dấu lưu nhanh'}
                         aria-pressed={isBookmarked}
                         title={isBookmarked ? 'Bỏ lưu khỏi Sổ từ' : 'Lưu vào Sổ từ'}
-                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition ${
+                        className={`flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border-2 transition ${
                           isBookmarked
-                            ? 'border-amber-200 bg-amber-50 text-amber-500 hover:bg-amber-100'
-                            : 'border-transparent text-slate-400 hover:border-amber-200 hover:bg-amber-50 hover:text-amber-600'
+                            ? 'border-[#FFC800] bg-amber-50 text-[#FF9600] hover:bg-amber-100'
+                            : 'border-transparent text-slate-400 hover:border-amber-200 hover:bg-amber-50 hover:text-[#FF9600]'
                         }`}
                       >
                         {isBookmarked ? (
-                          <BookmarkCheck className="h-4 w-4 fill-amber-400/30 text-amber-500" />
+                          <BookmarkCheck className="h-4.5 w-4.5 fill-amber-400/30 text-[#FF9600]" />
                         ) : (
-                          <Bookmark className="h-4 w-4" />
+                          <Bookmark className="h-4.5 w-4.5" />
                         )}
                       </button>
                     </div>
@@ -559,7 +594,7 @@ export function DictionaryPage() {
                   <button
                     type="button"
                     onClick={() => setLimit((prev) => prev + 20)}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-100"
+                    className="duo-btn-ghost w-full rounded-2xl py-3 text-sm font-extrabold"
                   >
                     Tải thêm kết quả
                   </button>
@@ -571,11 +606,14 @@ export function DictionaryPage() {
           {/* Right Sticky Detail Panel */}
           <section className="lg:col-span-7">
             {selectedVocab ? (
-              <article className="sticky top-20 space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
-                <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-5">
+              <article
+                key={selectedVocab.id}
+                className="duo-scene-pop sticky top-6 space-y-6 rounded-3xl border-2 border-[#E5E5E5] border-b-4 bg-white p-6 sm:p-8"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-slate-100 pb-5">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-md bg-indigo-100 px-2.5 py-0.5 text-xs font-bold text-indigo-700">
+                      <span className="rounded-xl bg-[#FF9600] px-3 py-1 text-xs font-extrabold text-white">
                         {selectedVocab.cefrLevel}
                       </span>
                       {selectedVocab.partOfSpeech
@@ -585,22 +623,22 @@ export function DictionaryPage() {
                         .map((pos) => (
                           <span
                             key={pos}
-                            className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-semibold text-slate-700"
+                            className="rounded-xl border-2 border-slate-200 bg-slate-50 px-3 py-0.5 text-xs font-extrabold text-slate-700"
                           >
                             {pos}
                           </span>
                         ))}
                       {selectedVocab.topicName && (
-                        <span className="rounded-md bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">
+                        <span className="rounded-xl bg-sky-50 px-3 py-1 text-xs font-extrabold text-[#0284C7]">
                           {selectedVocab.topicName}
                         </span>
                       )}
                     </div>
 
-                    <h2 className="mt-3 font-heading text-3xl font-extrabold text-slate-900">
+                    <h2 className="mt-3 font-heading text-4xl font-extrabold tracking-tight text-slate-900">
                       {selectedVocab.word}
                     </h2>
-                    <p className="mt-1 font-mono text-sm text-slate-500">
+                    <p className="mt-1 font-mono text-base font-medium text-slate-500">
                       {selectedVocab.phonetic}
                     </p>
                   </div>
@@ -609,20 +647,18 @@ export function DictionaryPage() {
                     <button
                       type="button"
                       onClick={() => handleToggleBookmark(selectedVocab)}
-                      className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
-                        savedIdSet.has(selectedVocab.id)
-                          ? 'border-amber-300 bg-amber-50 text-amber-800'
-                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                      className={`inline-flex items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-extrabold ${
+                        savedIdSet.has(selectedVocab.id) ? 'duo-btn-orange' : 'duo-btn-ghost'
                       }`}
                     >
                       {savedIdSet.has(selectedVocab.id) ? (
                         <>
-                          <BookmarkCheck className="h-4 w-4" />
+                          <BookmarkCheck className="h-4.5 w-4.5" />
                           <span>Đã lưu trong Sổ từ</span>
                         </>
                       ) : (
                         <>
-                          <Bookmark className="h-4 w-4" />
+                          <Bookmark className="h-4.5 w-4.5" />
                           <span>Lưu vào Sổ từ</span>
                         </>
                       )}
@@ -631,7 +667,7 @@ export function DictionaryPage() {
                     <button
                       type="button"
                       onClick={() => void handleCopyWord(selectedVocab.word)}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                      className="duo-btn-ghost inline-flex items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-extrabold"
                     >
                       <Copy className="h-4 w-4" />
                       <span>Sao chép</span>
@@ -646,25 +682,25 @@ export function DictionaryPage() {
                 />
 
                 {/* Meaning & Highlighted Example */}
-                <div className="rounded-2xl border border-slate-100 bg-slate-50/80 p-5">
-                  <p className="text-xs font-bold uppercase tracking-wide text-slate-400">
+                <div className="rounded-2xl border-2 border-amber-200 bg-amber-50/50 p-6">
+                  <p className="text-xs font-extrabold uppercase tracking-wider text-[#D97706]">
                     Nghĩa tiếng Việt
                   </p>
-                  <p className="mt-1 font-heading text-xl font-extrabold text-slate-900">
+                  <p className="mt-1.5 font-heading text-2xl font-extrabold text-slate-900">
                     {selectedVocab.vietnameseMeaning}
                   </p>
 
-                  <div className="mt-4 border-t border-slate-200/70 pt-4">
-                    <p className="text-xs font-bold uppercase tracking-wide text-slate-400">
+                  <div className="mt-5 border-t-2 border-amber-200/70 pt-4">
+                    <p className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
                       Câu ví dụ song ngữ
                     </p>
-                    <p className="mt-1.5 text-sm font-medium leading-relaxed text-slate-800">
+                    <p className="mt-1.5 text-base font-semibold leading-relaxed text-slate-900">
                       {highlightWordInExample(selectedVocab.exampleEn, selectedVocab.word).map(
                         (token, idx) =>
                           token.highlight ? (
                             <mark
                               key={idx}
-                              className="rounded bg-indigo-100 px-1 py-0.5 font-bold text-indigo-900"
+                              className="rounded-md bg-amber-200/90 px-1.5 py-0.5 font-extrabold text-amber-950"
                             >
                               {token.text}
                             </mark>
@@ -673,23 +709,23 @@ export function DictionaryPage() {
                           ),
                       )}
                     </p>
-                    <p className="mt-1 text-xs text-slate-600">{selectedVocab.exampleVi}</p>
+                    <p className="mt-1.5 text-sm font-medium text-slate-600">{selectedVocab.exampleVi}</p>
                   </div>
                 </div>
 
                 {/* Related words in same topic */}
                 {relatedWords.length > 0 && (
                   <div>
-                    <h3 className="text-xs font-bold uppercase tracking-wide text-slate-500">
+                    <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
                       Từ cùng chủ đề ({selectedVocab.topicName})
                     </h3>
-                    <div className="mt-2.5 flex flex-wrap gap-2">
+                    <div className="mt-3 flex flex-wrap gap-2">
                       {relatedWords.map((rel) => (
                         <button
                           key={rel.id}
                           type="button"
                           onClick={() => setSelectedWordId(rel.id)}
-                          className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-indigo-300 hover:text-indigo-700"
+                          className="duo-btn-ghost rounded-xl px-3.5 py-2 text-xs font-extrabold"
                         >
                           {rel.word} — {rel.vietnameseMeaning}
                         </button>

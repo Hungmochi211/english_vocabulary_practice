@@ -15,6 +15,9 @@ import { ReviewCenterPage } from '@/features/review/ReviewCenterPage';
 const DictionaryPage = lazy(() =>
   import('@/features/dictionary/DictionaryPage').then((m) => ({ default: m.DictionaryPage })),
 );
+const LeaderboardPage = lazy(() =>
+  import('@/features/leaderboard/LeaderboardPage').then((m) => ({ default: m.LeaderboardPage })),
+);
 const AiChatPage = lazy(() =>
   import('@/features/ai-chat/AiChatPage').then((m) => ({ default: m.AiChatPage })),
 );
@@ -101,6 +104,7 @@ export function AppRoutes() {
             <Route path="/courses/:lessonId/study" element={<LessonStudyPage />} />
             <Route path="/courses/:lessonId/practice" element={<LessonPracticePage />} />
             <Route path="/review" element={<ReviewCenterPage />} />
+            <Route path="/leaderboard" element={<LeaderboardPage />} />
             <Route path="/dictionary" element={<DictionaryPage />} />
             <Route path="/ai-chat" element={<AiChatPage />} />
             <Route path="/history" element={<HistoryPage />} />

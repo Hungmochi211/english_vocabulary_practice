@@ -32,38 +32,40 @@ export function QuizQuestionStage({
   });
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-500">
-        <span className="rounded-md bg-indigo-50 px-2.5 py-1 text-indigo-700">
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold text-slate-500">
+        <span className="rounded-xl bg-[#DDF4FF] px-3 py-1.5 text-xs font-extrabold uppercase tracking-wide text-[#1899D6]">
           Trắc nghiệm 4 đáp án
         </span>
         <span>Phím 1–4 để chọn nhanh • Enter để tiếp tục</span>
       </div>
 
-      <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-5 text-center">
+      <div className="rounded-3xl border-2 border-[#E5E5E5] bg-slate-50/70 p-6 text-center sm:p-8">
         {question.prompt.word ? (
           <>
-            <h3 className="font-heading text-3xl font-extrabold text-slate-900">
+            <h3 className="font-heading text-4xl font-extrabold tracking-tight text-slate-900 sm:text-5xl">
               {question.prompt.word}
             </h3>
             {question.prompt.phonetic && (
-              <p className="mt-1 font-mono text-sm text-slate-500">{question.prompt.phonetic}</p>
+              <p className="mt-2 font-mono text-base font-medium text-slate-500 sm:text-lg">
+                {question.prompt.phonetic}
+              </p>
             )}
             <AudioPlayerControls
               word={question.prompt.word ?? ''}
               audioUrl={question.prompt.audioUrl}
               align="center"
-              className="mt-3"
+              className="mt-5"
             />
           </>
         ) : (
-          <p className="font-heading text-xl font-extrabold text-slate-900">
+          <p className="font-heading text-2xl font-extrabold text-slate-900 sm:text-3xl">
             {question.prompt.vietnameseMeaning}
           </p>
         )}
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
         {options.map((opt, idx) => {
           const active = selectedAnswer === opt;
           return (
@@ -73,16 +75,22 @@ export function QuizQuestionStage({
               data-allow-enter-shortcut="true"
               onClick={() => onSelect(opt)}
               aria-pressed={active}
-              className={`flex items-start gap-2.5 rounded-xl border px-4 py-3.5 text-left text-sm font-semibold transition ${
+              className={`group flex cursor-pointer items-center gap-3.5 rounded-2xl border-2 border-b-4 px-5 py-4 text-left text-base font-extrabold transition-all duration-150 active:translate-y-0.5 active:border-b-2 sm:text-lg ${
                 active
-                  ? 'border-indigo-600 bg-indigo-50 text-indigo-900 ring-2 ring-indigo-200'
-                  : 'border-slate-200 bg-white text-slate-800 hover:border-slate-300 hover:bg-slate-50'
+                  ? 'border-[#1CB0F6] bg-[#DDF4FF] text-[#1899D6]'
+                  : 'border-[#E5E5E5] bg-white text-slate-800 hover:-translate-y-0.5 hover:border-slate-300 hover:bg-slate-50'
               }`}
             >
-              <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-slate-100 font-mono text-xs font-bold text-slate-600">
+              <span
+                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border-2 font-mono text-sm font-extrabold ${
+                  active
+                    ? 'border-[#1CB0F6] bg-[#1CB0F6] text-white'
+                    : 'border-slate-200 bg-slate-50 text-slate-500'
+                }`}
+              >
                 {idx + 1}
               </span>
-              <span>{opt}</span>
+              <span className="min-w-0 flex-1">{opt}</span>
             </button>
           );
         })}

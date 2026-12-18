@@ -49,7 +49,7 @@ export function highlightWordInExample(sentence: string, word: string): Highligh
   }
 
   const escaped = cleanWord.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const regex = new RegExp(`(${escaped})`, 'gi');
+  const regex = new RegExp(`\\b(${escaped})\\b`, 'gi');
   return sentence
     .split(regex)
     .filter((chunk) => chunk.length > 0)

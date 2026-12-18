@@ -3,13 +3,12 @@ import { Link } from 'react-router-dom';
 import {
   ArrowLeft,
   BookOpen,
-  Headphones,
   MessageCircle,
   MessageSquareWarning,
   Send,
   Users,
-  X,
 } from 'lucide-react';
+import { DuoCloseIcon } from '@/components/common/DuoIcons';
 import { useAuth } from '@/app/AuthProvider';
 import { OPEN_SUPPORT_WIDGET_EVENT } from '@/components/layout/AccountMenu';
 import { SUPPORT_EVENT, supportAdapter } from '@/services/adapters/support.adapter';
@@ -88,18 +87,19 @@ export function FloatingSupportWidget() {
     showToast(`Đã gửi góp ý thành công (${ticket.ticketId})`, 'success');
   }
 
+  if (!open) return null;
+
   return (
-    <div className="fixed right-4 bottom-4 z-40">
-      {open && (
-        <div
-          role="dialog"
-          aria-label="Hỗ trợ Quản trị viên"
-          className="mb-3 flex w-80 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:w-96"
-        >
+    <div className="fixed right-5 bottom-5 z-40">
+      <div
+        role="dialog"
+        aria-label="Hỗ trợ Quản trị viên"
+        className="duo-scene-pop flex w-80 flex-col overflow-hidden rounded-3xl border-2 border-[#E5E5E5] bg-white shadow-2xl sm:w-96"
+      >
           {/* Header */}
-          <div className="flex items-center justify-between bg-slate-900 px-4 py-3.5 text-white">
-            <div className="flex items-center gap-2">
-              {view !== 'menu' && (
+          <div className="flex items-center justify-between border-b-4 border-[#E07A00] bg-gradient-to-r from-[#FF9600] to-[#F97316] px-4 py-3.5 text-white">
+            <div className="flex items-center gap-2.5">
+              {view !== 'menu' ? (
                 <button
                   type="button"
                   aria-label="Quay lại menu hỗ trợ"
@@ -107,44 +107,59 @@ export function FloatingSupportWidget() {
                     setView('menu');
                     setTicketConfirmation(null);
                   }}
-                  className="rounded-lg p-1 text-slate-300 hover:bg-slate-800 hover:text-white"
+                  className="cursor-pointer rounded-xl bg-white/20 p-1.5 text-white transition hover:bg-white/30"
                 >
                   <ArrowLeft className="h-4 w-4" />
                 </button>
+              ) : (
+                <div className="rounded-xl bg-[#FFF7E6] p-1">
+                  <img
+                    src="/mascot/study/support.svg"
+                    width={42}
+                    height={42}
+                    alt="Mèo Mimi hỗ trợ"
+                    draggable={false}
+                    className="h-[42px] w-[42px] select-none object-contain"
+                  />
+                </div>
               )}
               <div>
-                <p className="text-[10px] font-extrabold uppercase tracking-wider text-indigo-300">
+                <p className="text-[10px] font-extrabold uppercase tracking-wider text-white/85">
                   HỖ TRỢ QTV
                 </p>
-                <h2 className="font-heading text-sm font-extrabold">Bạn cần hỗ trợ gì?</h2>
+                <h2 className="font-heading text-base font-extrabold text-white">
+                  Bạn cần hỗ trợ gì?
+                </h2>
               </div>
             </div>
             <button
               type="button"
               aria-label="Đóng hộp hỗ trợ"
               onClick={() => setOpen(false)}
-              className="rounded-lg p-1 text-slate-300 hover:bg-slate-800 hover:text-white"
+              className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-2xl transition-transform duration-100 hover:scale-105 active:scale-95"
             >
-              <X className="h-4 w-4" />
+              <DuoCloseIcon light size={34} />
             </button>
           </div>
 
           {/* Body */}
           <div className="max-h-96 overflow-y-auto p-4">
             {view === 'menu' && (
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 <button
                   type="button"
                   onClick={() => setView('chat')}
-                  className="flex w-full items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-left transition hover:border-indigo-300 hover:bg-indigo-50/50"
+                  className="group flex w-full cursor-pointer items-center gap-3.5 rounded-2xl border-2 border-[#E5E5E5] border-b-4 bg-white p-3.5 text-left transition hover:-translate-y-0.5 hover:border-[#1CB0F6] hover:bg-sky-50/40 active:translate-y-0.5 active:border-b-2"
                 >
-                  <MessageCircle className="h-5 w-5 shrink-0 text-indigo-600" />
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border-b-4 border-[#1899D6] bg-[#1CB0F6] text-white">
+                    <MessageCircle className="h-5 w-5 fill-white/25 stroke-[2.4]" />
+                  </span>
                   <div>
-                    <strong className="block text-xs font-bold text-slate-900">
+                    <strong className="block text-sm font-extrabold text-slate-900">
                       Chat trực tiếp QTV
                     </strong>
-                    <span className="text-[11px] text-slate-500">
-                      Giải đáp nhanh về tài khoản & học tập
+                    <span className="text-xs font-medium text-slate-500">
+                      Giải đáp nhanh về tài khoản &amp; học tập
                     </span>
                   </div>
                 </button>
@@ -152,14 +167,16 @@ export function FloatingSupportWidget() {
                 <button
                   type="button"
                   onClick={() => setView('feedback')}
-                  className="flex w-full items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-left transition hover:border-amber-300 hover:bg-amber-50/50"
+                  className="group flex w-full cursor-pointer items-center gap-3.5 rounded-2xl border-2 border-[#E5E5E5] border-b-4 bg-white p-3.5 text-left transition hover:-translate-y-0.5 hover:border-[#FF9600] hover:bg-amber-50/50 active:translate-y-0.5 active:border-b-2"
                 >
-                  <MessageSquareWarning className="h-5 w-5 shrink-0 text-amber-600" />
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border-b-4 border-[#E07A00] bg-[#FF9600] text-white">
+                    <MessageSquareWarning className="h-5 w-5 fill-white/25 stroke-[2.4]" />
+                  </span>
                   <div>
-                    <strong className="block text-xs font-bold text-slate-900">
+                    <strong className="block text-sm font-extrabold text-slate-900">
                       Góp ý / Báo lỗi
                     </strong>
-                    <span className="text-[11px] text-slate-500">
+                    <span className="text-xs font-medium text-slate-500">
                       Gửi đề xuất cải tiến hoặc báo lỗi hiển thị
                     </span>
                   </div>
@@ -168,14 +185,16 @@ export function FloatingSupportWidget() {
                 <button
                   type="button"
                   onClick={() => setView('courses')}
-                  className="flex w-full items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-left transition hover:border-emerald-300 hover:bg-emerald-50/50"
+                  className="group flex w-full cursor-pointer items-center gap-3.5 rounded-2xl border-2 border-[#E5E5E5] border-b-4 bg-white p-3.5 text-left transition hover:-translate-y-0.5 hover:border-[#58CC02] hover:bg-[#F2FFE5] active:translate-y-0.5 active:border-b-2"
                 >
-                  <BookOpen className="h-5 w-5 shrink-0 text-emerald-600" />
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border-b-4 border-[#46A302] bg-[#58CC02] text-white">
+                    <BookOpen className="h-5 w-5 fill-white/25 stroke-[2.4]" />
+                  </span>
                   <div>
-                    <strong className="block text-xs font-bold text-slate-900">
+                    <strong className="block text-sm font-extrabold text-slate-900">
                       Tư vấn khóa học
                     </strong>
-                    <span className="text-[11px] text-slate-500">
+                    <span className="text-xs font-medium text-slate-500">
                       Gợi ý lộ trình A1–B2 phù hợp mục tiêu
                     </span>
                   </div>
@@ -184,15 +203,17 @@ export function FloatingSupportWidget() {
                 <button
                   type="button"
                   onClick={() => setView('community')}
-                  className="flex w-full items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-left transition hover:border-sky-300 hover:bg-sky-50/50"
+                  className="group flex w-full cursor-pointer items-center gap-3.5 rounded-2xl border-2 border-[#E5E5E5] border-b-4 bg-white p-3.5 text-left transition hover:-translate-y-0.5 hover:border-[#CE82FF] hover:bg-purple-50/40 active:translate-y-0.5 active:border-b-2"
                 >
-                  <Users className="h-5 w-5 shrink-0 text-sky-600" />
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border-b-4 border-[#A560E8] bg-[#CE82FF] text-white">
+                    <Users className="h-5 w-5 fill-white/25 stroke-[2.4]" />
+                  </span>
                   <div>
-                    <strong className="block text-xs font-bold text-slate-900">
+                    <strong className="block text-sm font-extrabold text-slate-900">
                       Cộng đồng học tập
                     </strong>
-                    <span className="text-[11px] text-slate-500">
-                      Kết nối nhóm học Oxford 3000 & thi đua tuần
+                    <span className="text-xs font-medium text-slate-500">
+                      Kết nối nhóm học Oxford 3000 &amp; thi đua tuần
                     </span>
                   </div>
                 </button>
@@ -205,10 +226,10 @@ export function FloatingSupportWidget() {
                   {messages.map((m) => (
                     <div
                       key={m.id}
-                      className={`rounded-xl px-3 py-2 text-xs leading-relaxed ${
+                      className={`rounded-2xl px-3.5 py-2.5 text-xs font-medium leading-relaxed ${
                         m.sender === 'me'
-                          ? 'ml-8 bg-slate-900 text-white'
-                          : 'mr-8 border border-slate-200 bg-slate-50 text-slate-800'
+                          ? 'ml-8 bg-[#1CB0F6] font-bold text-white'
+                          : 'mr-8 border-2 border-[#E5E5E5] bg-slate-50 text-slate-800'
                       }`}
                     >
                       {m.text}
@@ -222,14 +243,14 @@ export function FloatingSupportWidget() {
                     value={chatInput}
                     onChange={(e) => setChatInput(e.target.value)}
                     placeholder="Nhập tin nhắn..."
-                    className="w-full min-w-0 rounded-xl border border-slate-300 px-3 py-2 text-xs outline-none focus:border-indigo-500"
+                    className="w-full min-w-0 rounded-xl border-2 border-slate-200 px-3.5 py-2 text-xs font-semibold outline-none focus:border-[#1CB0F6]"
                   />
                   <button
                     type="submit"
                     aria-label="Gửi tin nhắn hỗ trợ"
-                    className="rounded-xl bg-indigo-600 px-3 py-2 text-white hover:bg-indigo-700"
+                    className="duo-btn-orange rounded-xl px-3.5 py-2 text-white"
                   >
-                    <Send className="h-3.5 w-3.5" />
+                    <Send className="h-4 w-4" />
                   </button>
                 </form>
               </div>
@@ -281,7 +302,7 @@ export function FloatingSupportWidget() {
 
                 <button
                   type="submit"
-                  className="w-full rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800"
+                  className="duo-btn-orange w-full rounded-xl px-4 py-2.5 text-sm font-extrabold"
                 >
                   Gửi góp ý
                 </button>
@@ -302,7 +323,7 @@ export function FloatingSupportWidget() {
                 <Link
                   to="/courses"
                   onClick={() => setOpen(false)}
-                  className="inline-flex rounded-xl bg-indigo-600 px-3.5 py-2 font-bold text-white hover:bg-indigo-700"
+                  className="duo-btn-green inline-flex rounded-xl px-4 py-2 font-extrabold"
                 >
                   Xem Lộ trình Khóa học
                 </Link>
@@ -316,9 +337,9 @@ export function FloatingSupportWidget() {
                   Tham gia thi đua XP hằng tuần cùng nhóm học viên để duy trì chuỗi Streak và chia sẻ mẹo ghi nhớ Oxford 3000.
                 </p>
                 <Link
-                  to="/"
+                  to="/leaderboard"
                   onClick={() => setOpen(false)}
-                  className="inline-flex rounded-xl bg-slate-900 px-3.5 py-2 font-bold text-white hover:bg-slate-800"
+                  className="duo-btn-orange inline-flex rounded-xl px-4 py-2 font-extrabold"
                 >
                   Xem Bảng xếp hạng Tuần
                 </Link>
@@ -326,17 +347,6 @@ export function FloatingSupportWidget() {
             )}
           </div>
         </div>
-      )}
-
-      <button
-        type="button"
-        onClick={() => setOpen((prev) => !prev)}
-        aria-expanded={open}
-        className="inline-flex items-center gap-2 rounded-full bg-slate-900 px-4 py-3 text-xs font-extrabold text-white shadow-lg transition hover:bg-slate-800"
-      >
-        <Headphones className="h-4 w-4 text-indigo-300" />
-        <span>HỖ TRỢ</span>
-      </button>
     </div>
   );
 }

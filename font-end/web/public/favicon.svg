@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<title>LexiTag · Mimi</title>
+<path fill="#e4711e" d="M2 36V8Q2 0 9 3L23 10Q32 8 41 10L55 3Q62 0 62 8V38Q62 62 32 62T2 36"/>
+<path fill="#ffa534" d="M2 35V8Q2 0 9 3L23 10Q32 8 41 10L55 3Q62 0 62 8V35Q62 59 32 59T2 35"/>
+<path fill="#e36b22" d="M7 19V8L18 14Q12 15 7 19M57 19V8L46 14Q52 15 57 19M27 9.4Q32 8.6 37 9.4L34 16Q32 19 30 16Z"/>
+<path fill="#fff3d9" d="M12 43Q19 35 32 37Q45 35 52 43Q51 59 32 59T12 43"/>
+<g stroke="#202044" stroke-width="4.6" fill="white">
+<path d="M0 30H64"/>
+<circle cx="17.5" cy="31" r="12.6"/><circle cx="46.5" cy="31" r="12.6"/>
+</g>
+<g fill="#202044">
+<rect x="14" y="24" width="10" height="15" rx="5"/><rect x="40" y="24" width="10" height="15" rx="5"/>
+<path d="M26 48Q32 50 38 48C37 58 27 58 26 48"/>
+<path d="M28 42Q27 40 30 40H34Q37 40 36 42L33 45Q32 46 31 45Z"/>
+</g>
+<path fill="#ff7570" d="M28 53Q32 50 36 53Q32 58 28 53"/>
+<g fill="white"><circle cx="16" cy="27" r="2.3"/><circle cx="42" cy="27" r="2.3"/></g>
+</svg>

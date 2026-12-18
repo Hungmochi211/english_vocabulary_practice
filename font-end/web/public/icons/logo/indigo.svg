@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 114" width="440" height="114" color="#5145e5" role="img" aria-label="LexiTag"><title>LexiTag</title><defs><mask id="mimi" maskUnits="userSpaceOnUse" x="0" y="0" width="105" height="110"><rect width="105" height="110" fill="white"/><g transform="rotate(-10 53 52)">
+<path fill="white" d="M12 43L11 15Q11 7 18 10L37 21Q52 18 65 22L83 12Q90 8 90 16L89 48Q88 81 52 82Q15 82 12 43Z"/>
+<g fill="black"><circle cx="33" cy="47" r="15"/><circle cx="68" cy="47" r="15"/><rect x="43" y="42" width="16" height="6" rx="3"/></g>
+<path stroke="white" stroke-width="9" stroke-linecap="round" d="M35 44v7M66 44v7"/>
+<path fill="black" d="M46 63Q50 65 55 63Q58 62 57 65Q51 75 44 65Q43 62 46 63"/>
+<path d="M22 77L15 83M76 79L80 85" stroke="white" stroke-width="10" stroke-linecap="round"/>
+</g></mask></defs><g mask="url(#mimi)"><g transform="rotate(-10 53 52)">
+<path fill="currentColor" d="M12 43L11 15Q11 7 18 10L37 21Q52 18 65 22L83 12Q90 8 90 16L89 48Q88 81 52 82Q15 82 12 43Z"/>
+<g fill="#fff"><circle cx="33" cy="47" r="15"/><circle cx="68" cy="47" r="15"/><rect x="43" y="42" width="16" height="6" rx="3"/></g>
+<path stroke="currentColor" stroke-width="9" stroke-linecap="round" d="M35 44v7M66 44v7"/>
+<path fill="#fff" d="M46 63Q50 65 55 63Q58 62 57 65Q51 75 44 65Q43 62 46 63"/>
+<path d="M22 77L15 83M76 79L80 85" stroke="currentColor" stroke-width="10" stroke-linecap="round"/>
+</g></g><g fill="none" stroke="currentColor" stroke-width="13.5" stroke-linecap="round" stroke-linejoin="round">
+<path d="M117 18V69Q117 77 125 77"/>
+<path d="M143 57H182C182 29 142 28 142 57C142 78 165 82 178 72"/>
+<path d="M202 38L234 77M234 38L202 77M257 39V77"/>
+<path d="M285 23V62Q285 80 303 76M275 40H303"/>
+<circle cx="342" cy="57" r="20"/><path d="M362 38V77"/>
+<circle cx="402" cy="57" r="20"/><path d="M422 38V78C422 99 404 106 387 96"/>
+</g><circle cx="257" cy="17" r="8.4" fill="#5145e5"/></svg>

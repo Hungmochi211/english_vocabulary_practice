@@ -5,42 +5,60 @@ const BOX_META: Array<{
   key: keyof LeitnerDistribution;
   title: string;
   intervalLabel: string;
-  accentClass: string;
+  iconSrc: string;
+  cardClass: string;
+  activeClass: string;
+  countClass: string;
 }> = [
   {
     box: 1,
     key: 'box1',
     title: 'Hộp 1',
     intervalLabel: 'Mới / Cần ôn ngay',
-    accentClass: 'border-rose-200 bg-rose-50/70 text-rose-800',
+    iconSrc: '/mascot/study/box-1.svg',
+    cardClass: 'border-[#E5E5E5] border-b-[#FF4B4B]/70 bg-white hover:border-[#FF4B4B] hover:bg-rose-50/40',
+    activeClass: 'border-[#FF4B4B] bg-rose-50 ring-2 ring-[#FF4B4B]/30',
+    countClass: 'text-[#FF4B4B]',
   },
   {
     box: 2,
     key: 'box2',
     title: 'Hộp 2',
     intervalLabel: 'Nhắc lại sau 1 ngày',
-    accentClass: 'border-amber-200 bg-amber-50/70 text-amber-800',
+    iconSrc: '/mascot/study/box-2.svg',
+    cardClass: 'border-[#E5E5E5] border-b-[#FF9600]/75 bg-white hover:border-[#FF9600] hover:bg-amber-50/50',
+    activeClass: 'border-[#FF9600] bg-amber-50 ring-2 ring-[#FF9600]/30',
+    countClass: 'text-[#EA580C]',
   },
   {
     box: 3,
     key: 'box3',
     title: 'Hộp 3',
     intervalLabel: 'Nhắc lại sau 3 ngày',
-    accentClass: 'border-sky-200 bg-sky-50/70 text-sky-800',
+    iconSrc: '/mascot/study/box-3.svg',
+    cardClass: 'border-[#E5E5E5] border-b-[#1CB0F6]/75 bg-white hover:border-[#1CB0F6] hover:bg-sky-50/50',
+    activeClass: 'border-[#1CB0F6] bg-[#DDF4FF]/70 ring-2 ring-[#1CB0F6]/30',
+    countClass: 'text-[#1899D6]',
   },
   {
     box: 4,
     key: 'box4',
     title: 'Hộp 4',
     intervalLabel: 'Nhắc lại sau 7 ngày',
-    accentClass: 'border-indigo-200 bg-indigo-50/70 text-indigo-800',
+    iconSrc: '/mascot/study/box-4.svg',
+    cardClass: 'border-[#E5E5E5] border-b-[#CE82FF]/80 bg-white hover:border-[#CE82FF] hover:bg-purple-50/50',
+    activeClass: 'border-[#A560E8] bg-purple-50 ring-2 ring-[#CE82FF]/40',
+    countClass: 'text-[#9333EA]',
   },
   {
     box: 5,
     key: 'box5',
     title: 'Hộp 5',
     intervalLabel: 'Ghi nhớ dài hạn',
-    accentClass: 'border-emerald-200 bg-emerald-50/70 text-emerald-800',
+    iconSrc: '/mascot/study/box-5.svg',
+    cardClass: 'border-[#E5E5E5] border-b-[#58CC02]/80 bg-white hover:border-[#58CC02] hover:bg-[#F2FFE5]',
+    activeClass: 'border-[#58CC02] bg-[#F2FFE5] ring-2 ring-[#58CC02]/30',
+    countClass: 'text-[#46A302]',
   },
 ];
 
@@ -54,13 +72,16 @@ export function LeitnerBoxesBar({
   onSelectBox?: (box: number | null) => void;
 }) {
   return (
-    <section aria-label="Phân bổ 5 Hộp ghi nhớ" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+    <section
+      aria-label="Phân bổ 5 Hộp ghi nhớ"
+      className="rounded-3xl border-2 border-[#E5E5E5] border-b-4 bg-white p-6"
+    >
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-heading text-base font-extrabold text-slate-900">
+          <h2 className="font-heading text-xl font-extrabold text-slate-900">
             5 Hộp ghi nhớ từ vựng
           </h2>
-          <p className="text-xs text-slate-500">
+          <p className="mt-0.5 text-sm font-medium text-slate-500">
             Trả lời đúng đẩy từ lên hộp cao hơn; trả lời sai đưa về Hộp 1 để củng cố ngay.
           </p>
         </div>
@@ -68,14 +89,14 @@ export function LeitnerBoxesBar({
           <button
             type="button"
             onClick={() => onSelectBox(null)}
-            className="text-xs font-bold text-indigo-700 hover:underline"
+            className="duo-btn-ghost rounded-xl px-4 py-2 text-xs font-extrabold text-[#1899D6]"
           >
             Xem tất cả hộp
           </button>
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-5">
         {BOX_META.map((item) => {
           const count = distribution[item.key] ?? 0;
           const active = selectedBox === item.box;
@@ -85,19 +106,24 @@ export function LeitnerBoxesBar({
               type="button"
               onClick={() => onSelectBox?.(active ? null : item.box)}
               aria-pressed={active}
-              className={`flex flex-col items-start rounded-2xl border p-3.5 text-left transition ${
-                active
-                  ? 'border-slate-900 bg-slate-900 text-white shadow-sm'
-                  : `${item.accentClass} hover:brightness-97`
+              className={`group flex cursor-pointer flex-col items-center rounded-2xl border-2 border-b-4 px-4 py-4 text-center transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0.5 active:border-b-2 ${
+                active ? item.activeClass : item.cardClass
               }`}
             >
-              <span className={`text-xs font-extrabold ${active ? 'text-slate-200' : ''}`}>
-                {item.title}
-              </span>
-              <strong className="mt-1 font-heading text-2xl font-extrabold">{count}</strong>
-              <span className={`mt-0.5 text-[11px] font-medium ${active ? 'text-slate-300' : 'opacity-80'}`}>
-                {item.intervalLabel}
-              </span>
+              <img
+                src={item.iconSrc}
+                alt=""
+                aria-hidden="true"
+                width={56}
+                height={56}
+                draggable={false}
+                className="h-14 w-14 select-none object-contain transition-transform duration-150 group-hover:scale-110"
+              />
+              <span className="mt-2.5 text-sm font-extrabold text-slate-900">{item.title}</span>
+              <strong className={`mt-0.5 font-heading text-3xl font-extrabold ${item.countClass}`}>
+                {count}
+              </strong>
+              <span className="mt-1 text-xs font-bold text-slate-500">{item.intervalLabel}</span>
             </button>
           );
         })}

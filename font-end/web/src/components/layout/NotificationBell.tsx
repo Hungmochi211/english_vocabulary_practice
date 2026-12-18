@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bell, CheckCheck, Trash2 } from 'lucide-react';
+import { CheckCheck, Trash2 } from 'lucide-react';
+import { DuoBellIcon } from '@/components/common/DuoIcons';
 import {
   NOTIFICATIONS_EVENT,
   notificationsAdapter,
@@ -14,7 +15,7 @@ const TONE_DOT: Record<NotificationItem['tone'], string> = {
   purple: 'bg-indigo-500',
 };
 
-export function NotificationBell() {
+export function NotificationBell({ placement = 'down' }: { placement?: 'down' | 'up' }) {
   const navigate = useNavigate();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [open, setOpen] = useState(false);
@@ -71,14 +72,14 @@ export function NotificationBell() {
         title="Thông báo"
         aria-expanded={open}
         onClick={() => setOpen((prev) => !prev)}
-        className="relative flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50"
+        className="relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-2xl border-2 border-[#E5E5E5] border-b-[3px] bg-white transition hover:border-[#FFC800] hover:bg-amber-50 active:translate-y-0.5 active:border-b-2"
       >
-        <Bell className="h-4.5 w-4.5" />
+        <DuoBellIcon size={21} />
         {unreadCount > 0 && (
           <span
             data-testid="notif-unread-dot"
             aria-label={`${unreadCount} thông báo chưa đọc`}
-            className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-extrabold text-white"
+            className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-white bg-[#FF4B4B] px-1 text-[10px] font-extrabold text-white shadow-xs"
           >
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
@@ -89,17 +90,22 @@ export function NotificationBell() {
         <div
           role="dialog"
           aria-label="Trung tâm thông báo"
-          className="absolute right-0 z-50 mt-2 w-80 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl sm:w-96"
+          className={`duo-scene-pop absolute z-50 w-80 overflow-hidden rounded-3xl border-2 border-[#E5E5E5] border-b-4 bg-white shadow-2xl sm:w-96 ${
+            placement === 'up' ? 'bottom-full left-0 mb-2' : 'right-0 mt-2'
+          }`}
         >
-          <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-            <h2 className="font-heading text-sm font-extrabold text-slate-900">
-              Thông báo ({unreadCount} mới)
-            </h2>
+          <div className="flex items-center justify-between border-b-2 border-slate-100 bg-amber-50/70 px-4 py-3.5">
+            <div className="flex items-center gap-2">
+              <DuoBellIcon size={18} />
+              <h2 className="font-heading text-base font-extrabold text-slate-900">
+                Thông báo ({unreadCount} mới)
+              </h2>
+            </div>
             {unreadCount > 0 && (
               <button
                 type="button"
                 onClick={() => setItems(notificationsAdapter.markAllRead())}
-                className="inline-flex items-center gap-1 text-xs font-bold text-indigo-700 hover:underline"
+                className="inline-flex cursor-pointer items-center gap-1 text-xs font-extrabold text-[#1899D6] hover:underline"
               >
                 <CheckCheck className="h-3.5 w-3.5" />
                 <span>Đánh dấu đã đọc tất cả</span>
@@ -107,12 +113,12 @@ export function NotificationBell() {
             )}
           </div>
 
-          <div className="flex gap-1 border-b border-slate-100 px-4 py-2">
+          <div className="flex gap-1.5 border-b-2 border-slate-100 px-4 py-2.5">
             <button
               type="button"
               onClick={() => setTab('all')}
-              className={`rounded-lg px-3 py-1 text-xs font-bold ${
-                tab === 'all' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
+              className={`cursor-pointer rounded-xl px-3.5 py-1.5 text-xs font-extrabold transition ${
+                tab === 'all' ? 'bg-[#FF9600] text-white' : 'text-slate-600 hover:bg-slate-100'
               }`}
             >
               Tất cả ({items.length})
@@ -120,8 +126,8 @@ export function NotificationBell() {
             <button
               type="button"
               onClick={() => setTab('unread')}
-              className={`rounded-lg px-3 py-1 text-xs font-bold ${
-                tab === 'unread' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
+              className={`cursor-pointer rounded-xl px-3.5 py-1.5 text-xs font-extrabold transition ${
+                tab === 'unread' ? 'bg-[#FF9600] text-white' : 'text-slate-600 hover:bg-slate-100'
               }`}
             >
               Chưa đọc ({unreadCount})
@@ -130,33 +136,33 @@ export function NotificationBell() {
 
           <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
             {visibleItems.length === 0 ? (
-              <p className="px-4 py-8 text-center text-xs text-slate-500">
+              <p className="px-4 py-8 text-center text-sm font-medium text-slate-500">
                 {tab === 'unread' ? 'Bạn đã đọc hết mọi thông báo.' : 'Chưa có thông báo nào.'}
               </p>
             ) : (
               visibleItems.map((item) => (
                 <div
                   key={item.id}
-                  className={`flex items-start gap-3 px-4 py-3 transition hover:bg-slate-50 ${
-                    item.read ? 'bg-white' : 'bg-indigo-50/40'
+                  className={`flex items-start gap-3 px-4 py-3.5 transition hover:bg-slate-50 ${
+                    item.read ? 'bg-white' : 'bg-amber-50/45'
                   }`}
                 >
-                  <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${TONE_DOT[item.tone]}`} />
+                  <span className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${TONE_DOT[item.tone]}`} />
                   <button
                     type="button"
                     onClick={() => handleOpenItem(item)}
-                    className="min-w-0 flex-1 text-left"
+                    className="min-w-0 flex-1 cursor-pointer text-left"
                   >
-                    <p className="text-xs font-bold text-slate-900">{item.title}</p>
-                    <p className="mt-0.5 text-xs text-slate-600">{item.body}</p>
+                    <p className="text-sm font-extrabold text-slate-900">{item.title}</p>
+                    <p className="mt-0.5 text-xs font-medium text-slate-600">{item.body}</p>
                   </button>
                   <button
                     type="button"
                     aria-label="Xóa thông báo"
                     onClick={() => setItems(notificationsAdapter.remove(item.id))}
-                    className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-rose-600"
+                    className="cursor-pointer rounded-xl p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <Trash2 className="h-4 w-4" />
                   </button>
                 </div>
               ))

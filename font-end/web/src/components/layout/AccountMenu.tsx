@@ -9,6 +9,7 @@ export const OPEN_SUPPORT_WIDGET_EVENT = 'lexitag:open-support';
 
 interface AccountMenuProps {
   onRequestLogout: () => void;
+  placement?: 'down' | 'up';
 }
 
 interface MenuEntry {
@@ -19,7 +20,7 @@ interface MenuEntry {
   onSelect: () => void;
 }
 
-export function AccountMenu({ onRequestLogout }: AccountMenuProps) {
+export function AccountMenu({ onRequestLogout, placement = 'down' }: AccountMenuProps) {
   const { user, isAdmin } = useAuth();
   const { isDark, toggleTheme } = useTheme();
   const navigate = useNavigate();
@@ -169,7 +170,10 @@ export function AccountMenu({ onRequestLogout }: AccountMenuProps) {
   const logoutIndex = primaryItems.length + 2;
 
   return (
-    <div ref={rootRef} className={`acct-menu ${open ? 'is-open' : ''}`}>
+    <div
+      ref={rootRef}
+      className={`acct-menu ${open ? 'is-open' : ''} ${placement === 'up' ? 'is-up' : ''}`}
+    >
       <div className="relative">
         <button
           ref={avatarBtnRef}

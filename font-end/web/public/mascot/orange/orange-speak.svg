@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400" role="img" aria-labelledby="title">
+<title id="title">Mimi · Luyện phát âm</title><style>#blink{transform-origin:191px 155px;animation:kblink 2.4s ease-in-out infinite}@keyframes kblink{0%{transform:scaleY(1)}6.25%{transform:scaleY(1)}12.5%{transform:scaleY(1)}18.75%{transform:scaleY(1)}25%{transform:scaleY(1)}31.25%{transform:scaleY(1)}37.5%{transform:scaleY(1)}43.75%{transform:scaleY(0.06)}50%{transform:scaleY(1)}56.25%{transform:scaleY(1)}62.5%{transform:scaleY(1)}68.75%{transform:scaleY(1)}75%{transform:scaleY(1)}81.25%{transform:scaleY(1)}87.5%{transform:scaleY(1)}93.75%{transform:scaleY(1)}100%{transform:scaleY(1)}}#paw{transform-origin:0px 0px;animation:kpaw 2.4s ease-in-out infinite}@keyframes kpaw{0%{transform:translateY(0px)}50%{transform:translateY(3px)}100%{transform:translateY(0px)}}#speak{transform-origin:191px 212px;animation:kspeak 2.4s ease-in-out infinite}@keyframes kspeak{0%{transform:scaleY(1)}6.25%{transform:scaleY(0.28)}12.5%{transform:scaleY(1.2)}18.75%{transform:scaleY(0.22)}25%{transform:scaleY(0.75)}31.25%{transform:scaleY(0.25)}37.5%{transform:scaleY(1.1)}43.75%{transform:scaleY(0.26)}50%{transform:scaleY(0.25)}56.25%{transform:scaleY(0.25)}62.5%{transform:scaleY(1)}68.75%{transform:scaleY(0.3)}75%{transform:scaleY(1.15)}81.25%{transform:scaleY(0.28)}87.5%{transform:scaleY(0.3)}93.75%{transform:scaleY(0.3)}100%{transform:scaleY(1)}}#sound0{transform-origin:0px 162px;animation:ksound0 2.4s ease-in-out infinite}@keyframes ksound0{0%{transform:scaleY(0.32)}6.25%{transform:scaleY(0.08960000000000001)}12.5%{transform:scaleY(0.384)}18.75%{transform:scaleY(0.0704)}25%{transform:scaleY(0.24)}31.25%{transform:scaleY(0.08)}37.5%{transform:scaleY(0.35200000000000004)}43.75%{transform:scaleY(0.08320000000000001)}50%{transform:scaleY(0.08)}56.25%{transform:scaleY(0.08)}62.5%{transform:scaleY(0.32)}68.75%{transform:scaleY(0.096)}75%{transform:scaleY(0.368)}81.25%{transform:scaleY(0.08960000000000001)}87.5%{transform:scaleY(0.096)}93.75%{transform:scaleY(0.096)}100%{transform:scaleY(0.32)}}#sound1{transform-origin:0px 162px;animation:ksound1 2.4s ease-in-out infinite}@keyframes ksound1{0%{transform:scaleY(0.7)}6.25%{transform:scaleY(0.196)}12.5%{transform:scaleY(0.84)}18.75%{transform:scaleY(0.154)}25%{transform:scaleY(0.5249999999999999)}31.25%{transform:scaleY(0.175)}37.5%{transform:scaleY(0.77)}43.75%{transform:scaleY(0.182)}50%{transform:scaleY(0.175)}56.25%{transform:scaleY(0.175)}62.5%{transform:scaleY(0.7)}68.75%{transform:scaleY(0.21)}75%{transform:scaleY(0.8049999999999999)}81.25%{transform:scaleY(0.196)}87.5%{transform:scaleY(0.21)}93.75%{transform:scaleY(0.21)}100%{transform:scaleY(0.7)}}#sound2{transform-origin:0px 162px;animation:ksound2 2.4s ease-in-out infinite}@keyframes ksound2{0%{transform:scaleY(1)}6.25%{transform:scaleY(0.28)}12.5%{transform:scaleY(1.2)}18.75%{transform:scaleY(0.22)}25%{transform:scaleY(0.75)}31.25%{transform:scaleY(0.25)}37.5%{transform:scaleY(1.1)}43.75%{transform:scaleY(0.26)}50%{transform:scaleY(0.25)}56.25%{transform:scaleY(0.25)}62.5%{transform:scaleY(1)}68.75%{transform:scaleY(0.3)}75%{transform:scaleY(1.15)}81.25%{transform:scaleY(0.28)}87.5%{transform:scaleY(0.3)}93.75%{transform:scaleY(0.3)}100%{transform:scaleY(1)}}#sound3{transform-origin:0px 162px;animation:ksound3 2.4s ease-in-out infinite}@keyframes ksound3{0%{transform:scaleY(0.67)}6.25%{transform:scaleY(0.18760000000000002)}12.5%{transform:scaleY(0.804)}18.75%{transform:scaleY(0.1474)}25%{transform:scaleY(0.5025000000000001)}31.25%{transform:scaleY(0.1675)}37.5%{transform:scaleY(0.7370000000000001)}43.75%{transform:scaleY(0.17420000000000002)}50%{transform:scaleY(0.1675)}56.25%{transform:scaleY(0.1675)}62.5%{transform:scaleY(0.67)}68.75%{transform:scaleY(0.201)}75%{transform:scaleY(0.7705)}81.25%{transform:scaleY(0.18760000000000002)}87.5%{transform:scaleY(0.201)}93.75%{transform:scaleY(0.201)}100%{transform:scaleY(0.67)}}#sound4{transform-origin:0px 162px;animation:ksound4 2.4s ease-in-out infinite}@keyframes ksound4{0%{transform:scaleY(0.34)}6.25%{transform:scaleY(0.09520000000000002)}12.5%{transform:scaleY(0.40800000000000003)}18.75%{transform:scaleY(0.0748)}25%{transform:scaleY(0.255)}31.25%{transform:scaleY(0.085)}37.5%{transform:scaleY(0.37400000000000005)}43.75%{transform:scaleY(0.0884)}50%{transform:scaleY(0.085)}56.25%{transform:scaleY(0.085)}62.5%{transform:scaleY(0.34)}68.75%{transform:scaleY(0.10200000000000001)}75%{transform:scaleY(0.391)}81.25%{transform:scaleY(0.09520000000000002)}87.5%{transform:scaleY(0.10200000000000001)}93.75%{transform:scaleY(0.10200000000000001)}100%{transform:scaleY(0.34)}}#swish{transform-origin:253px 305px;animation:kswish 2.4s ease-in-out infinite}@keyframes kswish{0%{transform:rotate(0deg)}25%{transform:rotate(-8deg)}50%{transform:rotate(0deg)}75%{transform:rotate(1deg)}100%{transform:rotate(0deg)}}#pose{transform-origin:200px 340px;animation:kpose 2.4s ease-in-out infinite}@keyframes kpose{0%{transform:translateY(0px)}25%{transform:translateY(-4px)}50%{transform:translateY(0px)}75%{transform:translateY(-3px)}100%{transform:translateY(0px)}}</style>
+<g id="pose"><g transform="rotate(-3 200 205)" fill="#FF9F43">
+ <g id="swish"><g id="tail" fill="none" stroke-width="36" stroke-linecap="round">
+  <path stroke="#E67E22" d="M245 299Q326 363 343 287"/>
+  <path stroke="#FFF5E4" d="M343 287Q345 278 343 264"/>
+ </g></g>
+ <g fill="#FFF5E4" id="feet">
+  <rect x="98" y="313" width="72" height="42" rx="21" transform="rotate(9 134 334)"/>
+  <rect x="218" y="314" width="74" height="42" rx="21" transform="rotate(-13 255 335)"/>
+ </g>
+ 
+ <path id="body" d="M67 156L68 67Q69 32 97 48L151 80Q192 72 233 80L284 48Q312 31 314 65L317 162L315 239Q312 337 211 340H168Q65 338 65 244Z"/>
+ <path fill="#E67E22" d="M88 111L88 74Q88 65 97 70L128 91Q104 97 88 111M256 91L285 70Q294 64 294 74L295 111Q276 96 256 91"/>
+ <path fill="#E67E22" d="M164 78Q191 75 218 78L210 94Q203 106 197 93L191 82L185 94Q178 106 171 93Z"/>
+ <path fill="#FFF5E4" d="M118 326Q112 225 190 227Q269 224 263 329Q240 342 186 340Q146 341 118 326"/>
+ <g id="glasses" stroke="#1E293B" stroke-width="10" fill="#FFFCF1">
+  <path fill="none" d="M67 157H89M293 157H316M178 157Q191 141 205 157"/>
+  <circle cx="136" cy="155" r="48"/><circle cx="247" cy="155" r="48"/>
+ </g>
+ <g id="blink"><g fill="#1E293B" id="eyes">
+  <rect x="130" y="128" width="34" height="54" rx="17"/><rect x="229" y="128" width="34" height="54" rx="17"/>
+  <g fill="#FFFCF1"><circle cx="138" cy="139" r="7"/><circle cx="237" cy="139" r="7"/></g>
+ </g></g>
+ <g id="smile">
+  <g id="speak"><ellipse cx="191" cy="216" rx="15" ry="15" fill="#252348"/><ellipse cx="191" cy="225" rx="9" ry="5" fill="#FF8894"/></g>
+  <rect x="155" y="182" width="38" height="29" rx="15" fill="#FFFCF1"/><rect x="190" y="182" width="38" height="29" rx="15" fill="#FFFCF1"/>
+  <path fill="#38296E" d="M185 181H198Q204 181 200 187L195 192Q191 196 187 192L182 187Q178 181 185 181"/>
+ </g>
+ <path d="M85 200L105 207M85 217L101 219M298 200L278 207M298 217L282 219" fill="none" stroke="#E67E22" stroke-width="7" stroke-linecap="round"/>
+ <g id="book" transform="translate(-11 32) rotate(-7 126 275) scale(1 .94)">
+  <rect x="66" y="221" width="124" height="111" rx="13" fill="#2563EB"/>
+  <rect x="73" y="225" width="112" height="101" rx="8" fill="#FFF9E2"/>
+  <rect x="66" y="218" width="124" height="103" rx="11" fill="#3B82F6"/>
+  <path fill="#2563EB" d="M77 218H84V321H77Q66 321 66 310V229Q66 218 77 218"/>
+  <g stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round" stroke-width="8" fill="none">
+   <path d="M101 286L116 247Q118 242 120 247L134 286M107 273H128"/>
+   <circle cx="155" cy="273" r="12"/><path d="M167 261V286"/>
+  </g>
+  <path fill="#FFBE43" d="M150 321H169V347L159 340L150 347Z"/>
+ </g>
+ <rect fill="#FFF5E4" x="28" y="258" width="56" height="50" rx="25" transform="rotate(18 73 272)"/>
+<g transform="rotate(24 274 255)"><rect x="260" y="231" width="28" height="86" rx="14" fill="#252348"/><rect x="246" y="190" width="56" height="69" rx="28" fill="#3B82F6"/><path d="M248 224H300" stroke="#2352CA" stroke-width="9" stroke-linecap="round"/><ellipse cx="274" cy="280" rx="29" ry="24" fill="#FFF5E4"/></g><g id="sound0"><rect x="323" y="135" width="8" height="54" rx="4" fill="#3B82F6"/></g><g id="sound1"><rect x="336" y="135" width="8" height="54" rx="4" fill="#3B82F6"/></g><g id="sound2"><rect x="349" y="135" width="8" height="54" rx="4" fill="#3B82F6"/></g><g id="sound3"><rect x="362" y="135" width="8" height="54" rx="4" fill="#3B82F6"/></g><g id="sound4"><rect x="375" y="135" width="8" height="54" rx="4" fill="#3B82F6"/></g></g></g></svg>

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400" role="img" aria-labelledby="title">
+<title id="title">Mimi · Giảng bài</title><style>#back{transform:scaleX(0)}#blink{transform-origin:191px 155px;animation:kblink 2.4s ease-in-out infinite}@keyframes kblink{0%{transform:scaleY(1)}6.25%{transform:scaleY(1)}12.5%{transform:scaleY(1)}18.75%{transform:scaleY(1)}25%{transform:scaleY(1)}31.25%{transform:scaleY(1)}37.5%{transform:scaleY(1)}43.75%{transform:scaleY(0.06)}50%{transform:scaleY(1)}56.25%{transform:scaleY(1)}62.5%{transform:scaleY(1)}68.75%{transform:scaleY(1)}75%{transform:scaleY(1)}81.25%{transform:scaleY(1)}87.5%{transform:scaleY(1)}93.75%{transform:scaleY(1)}100%{transform:scaleY(1)}}#paw{transform-origin:0px 0px;animation:kpaw 2.4s ease-in-out infinite}@keyframes kpaw{0%{transform:translateY(0px)}50%{transform:translateY(3px)}100%{transform:translateY(0px)}}#ruler{transform-origin:218px 280px;animation:kruler 2.4s ease-in-out infinite}@keyframes kruler{0%{transform:rotate(-12deg)}25%{transform:rotate(-12deg)}50%{transform:rotate(4deg)}75%{transform:rotate(4deg)}100%{transform:rotate(-12deg)}}#pose{transform-origin:200px 340px;animation:kpose 2.4s ease-in-out infinite}@keyframes kpose{0%{transform:translateY(0px)}100%{transform:translateY(0px)}}</style>
+<path d="M222 209L198 335M328 209L356 335" stroke="#AF7142" stroke-width="16" stroke-linecap="round"/><rect x="154" y="47" width="232" height="193" rx="17" fill="#ECA85E"/><rect x="164" y="57" width="212" height="172" rx="10" fill="#126762"/><path stroke="white" fill="none" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" d="M227 152L252 88L278 152M237 132H268M330 114V152"/><circle cx="312" cy="133" r="18" stroke="white" stroke-width="10" fill="none"/><path d="M232 176H333" stroke="#FFD25A" stroke-width="6" stroke-linecap="round"/><rect x="320" y="220" width="32" height="9" rx="4" fill="white"/><g id="pose"><g transform="translate(-24 106) scale(.71)" fill="#FF9F43">
+ 
+ <g fill="#FFF5E4" id="feet">
+  <rect x="98" y="313" width="72" height="42" rx="21" transform="rotate(9 134 334)"/>
+  <rect x="218" y="314" width="74" height="42" rx="21" transform="rotate(-13 255 335)"/>
+ </g>
+ 
+ <path id="body" d="M67 156L68 67Q69 32 97 48L151 80Q192 72 233 80L284 48Q312 31 314 65L317 162L315 239Q312 337 211 340H168Q65 338 65 244Z"/>
+ <path fill="#E67E22" d="M88 111L88 74Q88 65 97 70L128 91Q104 97 88 111M256 91L285 70Q294 64 294 74L295 111Q276 96 256 91"/>
+ <path fill="#E67E22" d="M164 78Q191 75 218 78L210 94Q203 106 197 93L191 82L185 94Q178 106 171 93Z"/>
+ <path fill="#FFF5E4" d="M118 326Q112 225 190 227Q269 224 263 329Q240 342 186 340Q146 341 118 326"/>
+ <g id="glasses" stroke="#1E293B" stroke-width="10" fill="#FFFCF1">
+  <path fill="none" d="M67 157H89M293 157H316M178 157Q191 141 205 157"/>
+  <circle cx="136" cy="155" r="48"/><circle cx="247" cy="155" r="48"/>
+ </g>
+ <g id="blink"><g transform="translate(8 -6)"><g fill="#1E293B" id="eyes">
+  <rect x="130" y="128" width="34" height="54" rx="17"/><rect x="229" y="128" width="34" height="54" rx="17"/>
+  <g fill="#FFFCF1"><circle cx="138" cy="139" r="7"/><circle cx="237" cy="139" r="7"/></g>
+ </g></g></g>
+ <g id="smile">
+  <path d="M177 213Q191 227 205 213" fill="none" stroke="#252348" stroke-width="10" stroke-linecap="round"/>
+  <rect x="155" y="182" width="38" height="29" rx="15" fill="#FFFCF1"/><rect x="190" y="182" width="38" height="29" rx="15" fill="#FFFCF1"/>
+  <path fill="#38296E" d="M185 181H198Q204 181 200 187L195 192Q191 196 187 192L182 187Q178 181 185 181"/>
+ </g>
+ <path d="M85 200L105 207M85 217L101 219M298 200L278 207M298 217L282 219" fill="none" stroke="#E67E22" stroke-width="7" stroke-linecap="round"/>
+ </g><path d="M180 275L216 280" stroke="#F68626" stroke-width="34" stroke-linecap="round"/><g id="ruler"><g transform="rotate(43 218 280)"><rect x="208" y="126" width="20" height="179" rx="5" fill="#FFBD36"/><path d="M208 136h11M208 148h6M208 160h11M208 172h6M208 184h11M208 196h6M208 208h11M208 220h6M208 232h11M208 244h6" stroke="#99512D" stroke-width="3"/></g><ellipse cx="218" cy="280" rx="29" ry="24" fill="#FFF5E4"/></g><ellipse cx="52" cy="296" rx="29" ry="24" fill="#FFF5E4"/><g></g></g></svg>

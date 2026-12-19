@@ -2,6 +2,8 @@ import { Inject, Injectable } from "@nestjs/common";
 import { DataSource } from "typeorm";
 import { getTodayUtc7Date } from "../../../common/utils/timezone.util";
 import { fisherYatesShuffle } from "../../algorithm/fisher-yates.util";
+import { formatOptionDisplayText } from "../../pos-practice/pos-practice.service";
+import { CorePartOfSpeech } from "../../pos-practice/entities/word-family.entity";
 import {
   AI_PROVIDER_PORT,
   AiProviderPort,
@@ -35,14 +37,39 @@ export interface ToolVocabItem {
   audioUrl: string | null;
 }
 
+export interface WordFamilyToolSummary {
+  wordFamilyId: number;
+  rootWord: string;
+  coreMeaningVi: string;
+  hasHomographForms: boolean;
+  forms: Array<{
+    partOfSpeech: string;
+    word: string;
+    vietnameseMeaning: string;
+    sourceTag: string;
+  }>;
+}
+
 export interface LookupVocabularyToolResult {
   query: string;
   mode: LookupVocabularyMode;
   inOxford3000: boolean;
   usedVectorRag: boolean;
   items: ToolVocabItem[];
+  wordFamily?: WordFamilyToolSummary | null;
   phoneticGroups?: PhoneticCandidateGroup[];
   note: string | null;
+}
+
+export interface PosPracticeStatusSummary {
+  totalAnswered: number;
+  overallAccuracyPercentage: number;
+  weakestPos: string | null;
+  topConfusedPair: {
+    expectedPos: string;
+    selectedPos: string;
+    count: number;
+  } | null;
 }
 
 export interface UserStudyStatusToolResult {
@@ -66,8 +93,11 @@ export interface UserStudyStatusToolResult {
   };
   completedLessonsCount: number;
   totalLessonsCount: number;
+  posPracticeSummary?: PosPracticeStatusSummary | null;
   suggestedAction: string;
 }
+
+export type QuickQuizMode = "meaning" | "pos_cloze";
 
 export interface GenerateQuickQuizArgs {
   count?: number;
@@ -75,6 +105,7 @@ export interface GenerateQuickQuizArgs {
   topic?: string;
   partOfSpeech?: string;
   words?: string[];
+  quizMode?: QuickQuizMode;
 }
 
 export interface QuickQuizOption {
@@ -84,7 +115,7 @@ export interface QuickQuizOption {
 
 export interface QuickQuizQuestion {
   index: number;
-  vocabularyId: number;
+  vocabularyId: number | null;
   word: string;
   partOfSpeech: string;
   cefrLevel: string;
@@ -95,10 +126,13 @@ export interface QuickQuizQuestion {
   correctMeaning: string;
   exampleEn: string;
   exampleVi: string;
+  explanationVi?: string;
+  questionCode?: string;
 }
 
 export interface GenerateQuickQuizToolResult {
   practiceOnly: true;
+  quizMode?: QuickQuizMode;
   requestedCount: number;
   actualCount: number;
   cappedFromRequested: boolean;
@@ -204,12 +238,14 @@ export class AiToolsService {
         limit,
       );
       if (exactItems.length > 0) {
+        const wordFamily = await this.queryWordFamilyByWord(rawQuery);
         return {
           query: rawQuery,
           mode: "exact",
           inOxford3000: true,
           usedVectorRag: false,
           items: exactItems,
+          ...(wordFamily ? { wordFamily } : {}),
           note: null,
         };
       }
@@ -231,12 +267,14 @@ export class AiToolsService {
         };
       }
 
+      const wordFamilyFallback = await this.queryWordFamilyByWord(rawQuery);
       return {
         query: rawQuery,
         mode: "exact",
         inOxford3000: false,
         usedVectorRag: false,
         items: [],
+        ...(wordFamilyFallback ? { wordFamily: wordFamilyFallback } : {}),
         note: `Từ "${rawQuery}" nằm ngoài bộ từ vựng chuẩn Oxford 3000 của khóa học.`,
       };
     }
@@ -461,6 +499,121 @@ export class AiToolsService {
     };
   }
 
+  private async queryWordFamilyByWord(
+    rawQuery: string,
+  ): Promise<WordFamilyToolSummary | null> {
+    const normalized = rawQuery.trim().toLowerCase();
+    if (!normalized) return null;
+    try {
+      const rows = await this.dataSource.query(
+        `
+        SELECT
+          wf.id AS "wordFamilyId",
+          wf.root_word AS "rootWord",
+          wf.core_meaning_vi AS "coreMeaningVi",
+          wf.has_homograph_forms AS "hasHomographForms",
+          f.part_of_speech::text AS "partOfSpeech",
+          f.word,
+          f.vietnamese_meaning AS "vietnameseMeaning",
+          f.source_tag AS "sourceTag"
+        FROM word_families wf
+        INNER JOIN word_family_forms f ON f.word_family_id = wf.id
+        WHERE wf.id = (
+          SELECT f2.word_family_id
+          FROM word_family_forms f2
+          WHERE LOWER(f2.word) = $1
+          ORDER BY f2.id ASC
+          LIMIT 1
+        )
+        ORDER BY f.id ASC;
+        `,
+        [normalized],
+      );
+      if (!Array.isArray(rows) || rows.length === 0) return null;
+      const first = rows[0];
+      return {
+        wordFamilyId: Number(first.wordFamilyId),
+        rootWord: String(first.rootWord),
+        coreMeaningVi: String(first.coreMeaningVi),
+        hasHomographForms: Boolean(first.hasHomographForms),
+        forms: rows.map((r: Record<string, any>) => ({
+          partOfSpeech: String(r.partOfSpeech),
+          word: String(r.word),
+          vietnameseMeaning: String(r.vietnameseMeaning),
+          sourceTag: String(r.sourceTag),
+        })),
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  private async queryPosPracticeSummary(
+    currentUserId: number,
+  ): Promise<PosPracticeStatusSummary | null> {
+    try {
+      const rows = await this.dataSource.query(
+        `
+        SELECT
+          expected_pos::text AS "expectedPos",
+          selected_pos::text AS "selectedPos",
+          is_correct AS "isCorrect",
+          COUNT(*)::int AS cnt
+        FROM pos_quiz_attempt_answers
+        WHERE user_id = $1
+        GROUP BY expected_pos, selected_pos, is_correct;
+        `,
+        [currentUserId],
+      );
+      if (!Array.isArray(rows) || rows.length === 0) return null;
+
+      let totalAnswered = 0;
+      let totalCorrect = 0;
+      const totalByPos = new Map<string, number>();
+      const correctByPos = new Map<string, number>();
+      let topConfused: { expectedPos: string; selectedPos: string; count: number } | null = null;
+
+      for (const r of rows as Array<Record<string, any>>) {
+        const exp = String(r.expectedPos);
+        const sel = r.selectedPos ? String(r.selectedPos) : null;
+        const cnt = Number(r.cnt ?? 0);
+        if (cnt <= 0) continue;
+
+        totalAnswered += cnt;
+        totalByPos.set(exp, (totalByPos.get(exp) ?? 0) + cnt);
+        if (r.isCorrect) {
+          totalCorrect += cnt;
+          correctByPos.set(exp, (correctByPos.get(exp) ?? 0) + cnt);
+        } else if (sel && sel !== exp) {
+          if (!topConfused || cnt > topConfused.count) {
+            topConfused = { expectedPos: exp, selectedPos: sel, count: cnt };
+          }
+        }
+      }
+
+      if (totalAnswered === 0) return null;
+
+      let weakestPos: string | null = null;
+      let lowestAcc = Number.POSITIVE_INFINITY;
+      for (const [pos, tot] of totalByPos.entries()) {
+        const acc = (correctByPos.get(pos) ?? 0) / tot;
+        if (acc < lowestAcc) {
+          lowestAcc = acc;
+          weakestPos = pos;
+        }
+      }
+
+      return {
+        totalAnswered,
+        overallAccuracyPercentage: Number(((totalCorrect / totalAnswered) * 100).toFixed(2)),
+        weakestPos,
+        topConfusedPair: topConfused,
+      };
+    } catch {
+      return null;
+    }
+  }
+
   // TOOL 2: get_user_study_status (strictly bound to JWT currentUserId, read-only)
 
   async getUserStudyStatus(
@@ -560,6 +713,8 @@ export class AiToolsService {
       suggestedAction = `Tuyệt vời, hôm nay không còn từ tồn đọng! Hãy tiếp tục bài học kế tiếp ở cấp độ ${targetLevel}.`;
     }
 
+    const posPracticeSummary = await this.queryPosPracticeSummary(currentUserId);
+
     return {
       userId: currentUserId,
       fullName: user.fullName ?? "Học viên",
@@ -581,6 +736,7 @@ export class AiToolsService {
       },
       completedLessonsCount,
       totalLessonsCount: Number(lessons.totalLessons ?? 0),
+      ...(posPracticeSummary ? { posPracticeSummary } : {}),
       suggestedAction,
     };
   }
@@ -590,6 +746,10 @@ export class AiToolsService {
   async generateQuickQuiz(
     args: GenerateQuickQuizArgs = {},
   ): Promise<GenerateQuickQuizToolResult> {
+    if (args.quizMode === "pos_cloze") {
+      return this.generatePosClozeQuickQuiz(args);
+    }
+
     const requestedRaw =
       typeof args.count === "number" && Number.isFinite(args.count)
         ? Math.floor(args.count)
@@ -793,6 +953,193 @@ export class AiToolsService {
 
     return {
       practiceOnly: true,
+      quizMode: "meaning",
+      requestedCount: requestedRaw,
+      actualCount: questions.length,
+      cappedFromRequested,
+      filters: {
+        level: args.level ?? null,
+        topic: args.topic ?? null,
+        partOfSpeech: args.partOfSpeech ?? null,
+      },
+      notice: notices.join(" "),
+      questions,
+    };
+  }
+
+  private async generatePosClozeQuickQuiz(
+    args: GenerateQuickQuizArgs,
+  ): Promise<GenerateQuickQuizToolResult> {
+    const requestedRaw =
+      typeof args.count === "number" && Number.isFinite(args.count)
+        ? Math.floor(args.count)
+        : 5;
+    const clampedCount = Math.min(10, Math.max(1, requestedRaw));
+    const cappedFromRequested = requestedRaw > 10;
+
+    const filterClauses: string[] = ["q.is_active = TRUE"];
+    const params: unknown[] = [];
+
+    if (args.level) {
+      params.push(args.level);
+      filterClauses.push(`q.cefr_level = $${params.length}::cefr_level_enum`);
+    }
+
+    if (args.partOfSpeech && args.partOfSpeech.trim()) {
+      const normalizedPos = args.partOfSpeech
+        .trim()
+        .toLowerCase()
+        .replace(/\.$/, "") + ".";
+      if (["n.", "v.", "adj.", "adv."].includes(normalizedPos)) {
+        params.push(normalizedPos);
+        filterClauses.push(`q.target_pos = $${params.length}::pos_core_enum`);
+      }
+    }
+
+    if (args.topic && args.topic.trim()) {
+      const cleanTopic = `%${escapeLike(stripVietnameseAccents(args.topic.trim().toLowerCase()))}%`;
+      params.push(cleanTopic);
+      filterClauses.push(
+        `(LOWER(t.name) LIKE $${params.length} ESCAPE '\\' OR LOWER(t.code) LIKE $${params.length} ESCAPE '\\' OR immutable_unaccent(LOWER(t.name_vi)) LIKE $${params.length} ESCAPE '\\')`,
+      );
+    }
+
+    const qRows = await this.dataSource.query(
+      `
+      SELECT
+        q.id,
+        q.question_code AS "questionCode",
+        q.word_family_id AS "wordFamilyId",
+        q.target_form_id AS "targetFormId",
+        q.target_pos::text AS "targetPos",
+        q.cefr_level::text AS "cefrLevel",
+        q.sentence_template AS "sentenceTemplate",
+        q.completed_sentence AS "completedSentence",
+        q.translation_vi AS "translationVi",
+        q.explanation_vi AS "explanationVi",
+        q.requires_pos_label AS "requiresPosLabel",
+        q.capitalize_options AS "capitalizeOptions",
+        t.name AS "topicName"
+      FROM pos_cloze_questions q
+      INNER JOIN topics t ON t.id = q.topic_id
+      WHERE ${filterClauses.join(" AND ")}
+      LIMIT 120;
+      `,
+      params,
+    );
+
+    const selected = fisherYatesShuffle(
+      (Array.isArray(qRows) ? qRows : []) as Array<Record<string, any>>,
+    ).slice(0, clampedCount);
+
+    if (selected.length === 0) {
+      return {
+        practiceOnly: true,
+        quizMode: "pos_cloze",
+        requestedCount: requestedRaw,
+        actualCount: 0,
+        cappedFromRequested,
+        filters: {
+          level: args.level ?? null,
+          topic: args.topic ?? null,
+          partOfSpeech: args.partOfSpeech ?? null,
+        },
+        notice:
+          "Không tìm thấy câu hỏi điền từ loại phù hợp với bộ lọc yêu cầu.",
+        questions: [],
+      };
+    }
+
+    const familyIds = Array.from(
+      new Set(selected.map((q) => Number(q.wordFamilyId))),
+    );
+    const formRows = await this.dataSource.query(
+      `
+      SELECT
+        f.id,
+        f.word_family_id AS "wordFamilyId",
+        f.part_of_speech::text AS "partOfSpeech",
+        f.word,
+        f.vietnamese_meaning AS "vietnameseMeaning",
+        f.vocabulary_id AS "vocabularyId",
+        v.phonetic
+      FROM word_family_forms f
+      LEFT JOIN vocabularies v ON v.id = f.vocabulary_id
+      WHERE f.word_family_id = ANY($1::int[])
+      ORDER BY f.id ASC;
+      `,
+      [familyIds],
+    );
+
+    const formsByFamily = new Map<number, Array<Record<string, any>>>();
+    for (const f of (Array.isArray(formRows) ? formRows : []) as Array<Record<string, any>>) {
+      const famId = Number(f.wordFamilyId);
+      const bucket = formsByFamily.get(famId) ?? [];
+      bucket.push(f);
+      formsByFamily.set(famId, bucket);
+    }
+
+    const questions: QuickQuizQuestion[] = [];
+    for (const q of selected) {
+      const famForms = formsByFamily.get(Number(q.wordFamilyId)) ?? [];
+      if (famForms.length !== 4) continue;
+
+      const shuffled = fisherYatesShuffle(famForms);
+      const requiresPosLabel = Boolean(q.requiresPosLabel);
+      const capitalizeOptions = Boolean(q.capitalizeOptions);
+
+      const options: QuickQuizOption[] = shuffled.map((f, idx) => ({
+        label: OPTION_LABELS[idx],
+        text: formatOptionDisplayText(
+          String(f.word),
+          String(f.partOfSpeech) as CorePartOfSpeech,
+          capitalizeOptions,
+          requiresPosLabel,
+        ),
+      }));
+
+      const targetIdx = shuffled.findIndex(
+        (f) => Number(f.id) === Number(q.targetFormId),
+      );
+      if (targetIdx < 0) continue;
+
+      const targetForm = shuffled[targetIdx];
+      questions.push({
+        index: questions.length + 1,
+        questionCode: String(q.questionCode),
+        vocabularyId:
+          targetForm.vocabularyId != null ? Number(targetForm.vocabularyId) : null,
+        word: String(targetForm.word),
+        partOfSpeech: String(targetForm.partOfSpeech),
+        cefrLevel: String(q.cefrLevel),
+        phonetic: String(targetForm.phonetic ?? ""),
+        prompt: `Chọn từ loại phù hợp điền vào chỗ trống (${q.cefrLevel}): "${q.sentenceTemplate}"`,
+        options,
+        correctOption: OPTION_LABELS[targetIdx],
+        correctMeaning: String(targetForm.vietnameseMeaning),
+        exampleEn: String(q.completedSentence),
+        exampleVi: String(q.translationVi),
+        explanationVi: String(q.explanationVi),
+      });
+    }
+
+    const notices: string[] = [];
+    if (cappedFromRequested) {
+      notices.push(
+        `Mini-quiz chỉ hỗ trợ tối đa 10 câu/lần nên hệ thống đã tự động giới hạn từ ${requestedRaw} xuống ${questions.length} câu.`,
+      );
+    } else if (questions.length < clampedCount) {
+      notices.push(
+        `Bộ lọc hiện tại chỉ có ${questions.length} câu điền từ loại hợp lệ (ít hơn ${clampedCount} câu yêu cầu).`,
+      );
+    }
+    notices.push(
+      "Bài kiểm tra nhanh điền từ loại chỉ mang tính luyện tập tham khảo trong hội thoại, không ảnh hưởng điểm SM-2 hay mở khóa bài học.",
+    );
+
+    return {
+      practiceOnly: true,
+      quizMode: "pos_cloze",
       requestedCount: requestedRaw,
       actualCount: questions.length,
       cappedFromRequested,

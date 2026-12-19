@@ -356,7 +356,7 @@ export class OpenRouterProvider implements AiProviderPort {
         function: {
           name: 'generate_quick_quiz',
           description:
-            'Sinh bộ câu hỏi trắc nghiệm luyện tập nhanh (1 đến tối đa 10 câu, mặc định 5 câu) từ kho từ vựng chuẩn Oxford 3000. Chỉ luyện tập tham khảo, không ảnh hưởng điểm chính thức.',
+            'Sinh bộ câu hỏi trắc nghiệm luyện tập nhanh (1 đến tối đa 10 câu, mặc định 5 câu): chọn nghĩa tiếng Việt (quizMode="meaning") hoặc điền đúng từ loại n./v./adj./adv. vào chỗ trống theo ngữ cảnh (quizMode="pos_cloze"). Chỉ luyện tập tham khảo, không ảnh hưởng điểm chính thức.',
           parameters: {
             type: 'object',
             properties: {
@@ -364,6 +364,12 @@ export class OpenRouterProvider implements AiProviderPort {
               level: { type: 'string', enum: ['A1', 'A2', 'B1', 'B2'] },
               topic: { type: 'string', description: 'Tên hoặc mã chủ đề tiếng Anh/Việt' },
               partOfSpeech: { type: 'string', description: 'Loại từ mong muốn (n, v, adj, adv)' },
+              quizMode: {
+                type: 'string',
+                enum: ['meaning', 'pos_cloze'],
+                description:
+                  'Kiểu câu hỏi: meaning (chọn nghĩa) hoặc pos_cloze (điền từ loại vào chỗ trống)',
+              },
             },
           },
         },

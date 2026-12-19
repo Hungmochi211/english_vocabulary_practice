@@ -7,6 +7,7 @@ import {
   RefreshCw,
   Search,
   Shuffle,
+  Sparkles,
 } from 'lucide-react';
 import { reviewApi } from '@/services/api/review.api';
 import { learningApi } from '@/services/api/learning.api';
@@ -950,6 +951,44 @@ export function ReviewCenterPage() {
               selectedBox={selectedBox}
               onSelectBox={setSelectedBox}
             />
+
+            {/* Featured 4-POS Contextual Cloze + AI Tutor Module (LingoQuest Stitch Style) */}
+            <section className="flex flex-col justify-between gap-4 rounded-3xl border-2 border-[#89E219] border-b-4 bg-gradient-to-r from-[#F7F9F4] via-[#E5F9D6]/45 to-[#E0F4FF]/45 p-5 sm:flex-row sm:items-center sm:p-6">
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="rounded-full border border-[#84D8FF] bg-[#E0F4FF] px-2.5 py-0.5 text-[11px] font-extrabold text-[#0B6E99]">
+                    Danh từ (n.)
+                  </span>
+                  <span className="rounded-full border border-[#89E219] bg-[#E5F9D6] px-2.5 py-0.5 text-[11px] font-extrabold text-[#2B6C00]">
+                    Động từ (v.)
+                  </span>
+                  <span className="rounded-full border border-[#FFC800] bg-[#FFF2DC] px-2.5 py-0.5 text-[11px] font-extrabold text-[#9A5200]">
+                    Tính từ (adj.)
+                  </span>
+                  <span className="rounded-full border border-[#D8B4FE] bg-[#F4E8FF] px-2.5 py-0.5 text-[11px] font-extrabold text-[#6B21A8]">
+                    Trạng từ (adv.)
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-extrabold text-[#6B21A8] shadow-2xs">
+                    <Sparkles className="h-3 w-3" />
+                    <span>Trợ giảng AI</span>
+                  </span>
+                </div>
+                <h2 className="font-heading text-xl font-extrabold text-slate-900">
+                  Luyện Điền Từ Loại theo Ngữ cảnh (254 câu Oxford)
+                </h2>
+                <p className="text-sm font-semibold text-slate-600">
+                  Chọn đúng Danh – Động – Tính – Trạng điền chỗ trống, có gợi ý AI Socratic 2 nấc, giải thích lỗi sai và Ma trận nhầm lẫn 4×4.
+                </p>
+              </div>
+
+              <Link
+                to="/review/pos-cloze"
+                className="duo-btn-green inline-flex shrink-0 items-center justify-center gap-2 rounded-2xl px-6 py-3.5 text-sm font-extrabold"
+              >
+                <span>Luyện điền từ loại</span>
+                <ArrowRight className="h-4.5 w-4.5" />
+              </Link>
+            </section>
 
             {dueCount === 0 ? (
               <section className="rounded-3xl border-2 border-[#58CC02]/40 border-b-4 bg-[#F2FFE5] p-8 text-center">

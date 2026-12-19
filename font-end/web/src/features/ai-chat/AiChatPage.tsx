@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
   Bookmark,
@@ -33,8 +33,8 @@ import type {
 const QUICK_PROMPTS = [
   'Giải thích từ close kèm ví dụ đa từ loại',
   'Từ tiếng Anh nào đọc gần giống "vi zít"?',
-  'Hôm nay mình còn bao nhiêu từ cần ôn tập?',
-  'Tạo 5 câu Quick Quiz chủ đề Travel mức A2',
+  'Mình hay nhầm từ loại nào nhất?',
+  'Tạo 5 câu điền từ loại mức B1',
 ];
 
 function cardToVocabItem(card: DetectedWordCard): VocabularyItem | null {
@@ -55,6 +55,7 @@ function cardToVocabItem(card: DetectedWordCard): VocabularyItem | null {
 
 export function AiChatPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { play } = useVocabularyAudio();
   const { showToast } = useToast();
 
@@ -64,6 +65,14 @@ export function AiChatPage() {
   const [loading, setLoading] = useState(true);
   const [loadingConvId, setLoadingConvId] = useState<string | null>(null);
   const [inputText, setInputText] = useState('');
+
+  useEffect(() => {
+    const state = location.state as { prefillPrompt?: string } | null;
+    if (state?.prefillPrompt && typeof state.prefillPrompt === 'string') {
+      setInputText(state.prefillPrompt);
+      navigate('/ai-chat', { replace: true, state: null });
+    }
+  }, [location.state, navigate]);
   const [sending, setSending] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [savedRecords, setSavedRecords] = useState<SavedWordRecord[]>(() =>

@@ -15,10 +15,16 @@ import { QuizAttemptAnswer } from "../modules/learning/entities/quiz-attempt-ans
 import { UserSm2Review } from "../modules/review/entities/user-sm2-review.entity";
 import { UserStreak } from "../modules/gamification/entities/user-streak.entity";
 import { DailyStudyLog } from "../modules/gamification/entities/daily-study-log.entity";
+import { WordFamily } from "../modules/pos-practice/entities/word-family.entity";
+import { WordFamilyForm } from "../modules/pos-practice/entities/word-family-form.entity";
+import { PosClozeQuestion } from "../modules/pos-practice/entities/pos-cloze-question.entity";
+import { PosQuizAttempt } from "../modules/pos-practice/entities/pos-quiz-attempt.entity";
+import { PosQuizAttemptAnswer } from "../modules/pos-practice/entities/pos-quiz-attempt-answer.entity";
 import { CreateVocabularyCoreTables1700000000001 } from "../database/migrations/1700000000001-CreateVocabularyCoreTables";
 import { CreateCoreLearningTables1700000000002 } from "../database/migrations/1700000000002-CreateCoreLearningTables";
 import { CreateUserSyncAndSupportTables1700000000003 } from "../database/migrations/1700000000003-CreateUserSyncAndSupportTables";
 import { CreateAiChatAndSearchIndexTables1700000000004 } from "../database/migrations/1700000000004-CreateAiChatAndSearchIndexTables";
+import { CreatePosClozePracticeTables1700000000005 } from "../database/migrations/1700000000005-CreatePosClozePracticeTables";
 
 dotenv.config({ path: path.resolve(__dirname, "../../.env") });
 
@@ -43,12 +49,18 @@ export const dataSourceOptions: DataSourceOptions = {
     UserSm2Review,
     UserStreak,
     DailyStudyLog,
+    WordFamily,
+    WordFamilyForm,
+    PosClozeQuestion,
+    PosQuizAttempt,
+    PosQuizAttemptAnswer,
   ],
   migrations: [
     CreateVocabularyCoreTables1700000000001,
     CreateCoreLearningTables1700000000002,
     CreateUserSyncAndSupportTables1700000000003,
     CreateAiChatAndSearchIndexTables1700000000004,
+    CreatePosClozePracticeTables1700000000005,
   ],
   synchronize: false,
   logging: false,

@@ -27,6 +27,11 @@ const HistoryPage = lazy(() =>
 const ProfilePage = lazy(() =>
   import('@/features/profile/ProfilePage').then((m) => ({ default: m.ProfilePage })),
 );
+const PosClozePracticePage = lazy(() =>
+  import('@/features/review/pos-cloze/PosClozePracticePage').then((m) => ({
+    default: m.PosClozePracticePage,
+  })),
+);
 const AdminDashboardPage = lazy(() =>
   import('@/features/admin/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage })),
 );
@@ -104,6 +109,7 @@ export function AppRoutes() {
             <Route path="/courses/:lessonId/study" element={<LessonStudyPage />} />
             <Route path="/courses/:lessonId/practice" element={<LessonPracticePage />} />
             <Route path="/review" element={<ReviewCenterPage />} />
+            <Route path="/review/pos-cloze" element={<PosClozePracticePage />} />
             <Route path="/leaderboard" element={<LeaderboardPage />} />
             <Route path="/dictionary" element={<DictionaryPage />} />
             <Route path="/ai-chat" element={<AiChatPage />} />

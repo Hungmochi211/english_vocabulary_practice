@@ -32,6 +32,7 @@ const FULL_BLEED_PATHS = new Set([
   '/',
   '/courses',
   '/review',
+  '/review/pos-cloze',
   '/leaderboard',
   '/dictionary',
   '/ai-chat',

@@ -1,0 +1,195 @@
+openapi: 3.0.3
+info:
+  title: English Vocabulary Practice — 4-POS Cloze & AI Tutor API (005)
+  version: 1.0.0
+  description: >
+    API luyện tập phân biệt 4 từ loại (n., v., adj., adv.) điền vào chỗ trống theo ngữ cảnh,
+    theo dõi Ma trận Nhầm lẫn Từ loại 4x4 và Trợ giảng AI có Redis Cache (tuân thủ Hiến pháp v2.0.0).
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    ApiEnvelope:
+      type: object
+      required: [success, data, error]
+      properties:
+        success:
+          type: boolean
+        data:
+          nullable: true
+        error:
+          nullable: true
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }
+            details: { nullable: true }
+    StartPosAttemptRequest:
+      type: object
+      properties:
+        topicId: { type: integer, minimum: 1 }
+        cefrLevel: { type: string, enum: [A1, A2, B1, B2] }
+        targetPos: { type: string, enum: [n., v., adj., adv.] }
+        mode: { type: string, enum: [standard, weakness_drill, homograph_focus], default: standard }
+        count: { type: integer, minimum: 1, maximum: 30, default: 10 }
+    SubmitPosAttemptRequest:
+      type: object
+      required: [answers]
+      properties:
+        answers:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [questionId, responseTimeMs]
+            properties:
+              questionId: { type: integer, minimum: 1 }
+              selectedFormId: { type: integer, minimum: 1, nullable: true }
+              hintUsed: { type: boolean, default: false }
+              responseTimeMs: { type: integer, minimum: 0, maximum: 300000 }
+    AiHintRequest:
+      type: object
+      properties:
+        tier: { type: integer, enum: [1, 2], default: 1 }
+    AiExplainMistakeRequest:
+      type: object
+      required: [selectedFormId]
+      properties:
+        selectedFormId: { type: integer, minimum: 1 }
+
+paths:
+  /pos-practice/filters:
+    get:
+      summary: Lấy thống kê bộ lọc (16 chủ đề, 4 cấp độ CEFR, 4 từ loại, số câu homograph)
+      responses:
+        '200':
+          description: Thành công (bọc trong ApiEnvelope)
+
+  /pos-practice/attempts/start:
+    post:
+      summary: Khởi tạo phiên luyện tập 4-POS Cloze (xáo trộn Fisher-Yates, ẩn đáp án đúng)
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartPosAttemptRequest'
+      responses:
+        '201':
+          description: Tạo phiên thành công
+
+  /pos-practice/attempts/{attemptId}/check-answer:
+    post:
+      summary: Kiểm tra tức thì 1 câu trong phiên (phục vụ Bottom Feedback Sheet & Trợ giảng AI ngay tại câu đó)
+      parameters:
+        - in: path
+          name: attemptId
+          required: true
+          schema: { type: integer, minimum: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [questionId, selectedFormId, responseTimeMs]
+              properties:
+                questionId: { type: integer, minimum: 1 }
+                selectedFormId: { type: integer, minimum: 1 }
+                hintUsed: { type: boolean, default: false }
+                responseTimeMs: { type: integer, minimum: 0, maximum: 300000 }
+      responses:
+        '200':
+          description: Trả kết quả đúng/sai tức thì, dịch câu, giải thích và 4 nghĩa từ loại
+
+  /pos-practice/attempts/{attemptId}/submit:
+    post:
+      summary: Nộp bài luyện tập 4-POS Cloze, lưu Ma trận nhầm lẫn và trả lời giải chi tiết
+      parameters:
+        - in: path
+          name: attemptId
+          required: true
+          schema: { type: integer, minimum: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitPosAttemptRequest'
+      responses:
+        '200':
+          description: Chấm bài thành công
+
+  /pos-practice/confusion-matrix:
+    get:
+      summary: Lấy Ma trận Nhầm lẫn Từ loại 4x4 và top grammar_clue_tag hay sai của học viên
+      responses:
+        '200':
+          description: Thành công
+
+  /pos-practice/history:
+    get:
+      summary: Lịch sử các phiên luyện tập 4-POS Cloze của học viên
+      parameters:
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      responses:
+        '200':
+          description: Thành công
+
+  /pos-practice/questions/{questionId}/ai-hint:
+    post:
+      summary: Trợ giảng AI Gợi ý Socratic 2 nấc không lộ đáp án (Redis Cache 30 ngày)
+      parameters:
+        - in: path
+          name: questionId
+          required: true
+          schema: { type: integer, minimum: 1 }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiHintRequest'
+      responses:
+        '200':
+          description: Gợi ý Socratic trả về thành công
+
+  /pos-practice/questions/{questionId}/ai-explain-mistake:
+    post:
+      summary: Trợ giảng AI giải thích đối chiếu vì sao phương án học viên chọn bị sai (Redis Cache 30 ngày)
+      parameters:
+        - in: path
+          name: questionId
+          required: true
+          schema: { type: integer, minimum: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiExplainMistakeRequest'
+      responses:
+        '200':
+          description: Giải thích đối chiếu trả về thành công
+
+  /pos-practice/word-families/{wordFamilyId}/ai-map:
+    post:
+      summary: Trợ giảng AI phân tích Bản đồ 4 Từ loại, hậu tố và bẫy nghĩa đồng mặt chữ (Redis Cache 30 ngày)
+      parameters:
+        - in: path
+          name: wordFamilyId
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: Bản đồ họ từ trả về thành công

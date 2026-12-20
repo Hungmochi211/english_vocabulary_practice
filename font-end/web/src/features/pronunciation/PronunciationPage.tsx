@@ -47,7 +47,7 @@ export function PronunciationPage() {
 
   const vowels = useMemo(() => IPA_SOUNDS.filter((s) => s.category === 'vowel'), []);
   const consonants = useMemo(() => IPA_SOUNDS.filter((s) => s.category === 'consonant'), []);
-  const dictationCount = useMemo(() => getAllDictationLessons().length, []);
+  const [dictationCount, setDictationCount] = useState<number>(() => getAllDictationLessons().length);
   const masteredCount = useMemo(
     () => IPA_SOUNDS.filter((s) => (progress[s.id] ?? 0) >= 100).length,
     [progress],
@@ -301,7 +301,7 @@ export function PronunciationPage() {
         </header>
 
         {activeTab === 'dictation' ? (
-          <DictationTabView />
+          <DictationTabView onLessonsCountChange={setDictationCount} />
         ) : (
           <>
         {/* Category Filter Tabs */}

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { HelpCircle, History, LogOut, Moon, Settings, Shield, Sun, User } from 'lucide-react';
+import { HelpCircle, History, LogOut, Moon, Settings, Shield, Sun, User, Volume2, VolumeX } from 'lucide-react';
 import { useAuth } from '@/app/AuthProvider';
 import { useTheme } from '@/app/ThemeProvider';
+import { isSfxEnabled, playSfx, setSfxEnabled } from '@/services/audio/soundEffects';
 import { getInitials } from '@/utils/formatters';
 
 export const OPEN_SUPPORT_WIDGET_EVENT = 'lexitag:open-support';
@@ -25,6 +26,7 @@ export function AccountMenu({ onRequestLogout, placement = 'down' }: AccountMenu
   const { isDark, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+  const [sfxOn, setSfxOn] = useState<boolean>(() => isSfxEnabled());
 
   const menuId = useId();
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -86,6 +88,17 @@ export function AccountMenu({ onRequestLogout, placement = 'down' }: AccountMenu
         icon: isDark ? Sun : Moon,
         onSelect: toggleTheme,
       },
+      {
+        id: 'sfx',
+        label: sfxOn ? 'Âm thanh: Bật' : 'Âm thanh: Tắt',
+        icon: sfxOn ? Volume2 : VolumeX,
+        onSelect: () => {
+          const next = !sfxOn;
+          setSfxOn(next);
+          setSfxEnabled(next);
+          if (next) playSfx('correct');
+        },
+      },
       ...(!isAdmin
         ? [
             {
@@ -98,7 +111,7 @@ export function AccountMenu({ onRequestLogout, placement = 'down' }: AccountMenu
         : []),
     ];
     return list;
-  }, [isAdmin, isDark, navigate, toggleTheme]);
+  }, [isAdmin, isDark, navigate, sfxOn, toggleTheme]);
 
   const allItems = useMemo<MenuEntry[]>(
     () => [

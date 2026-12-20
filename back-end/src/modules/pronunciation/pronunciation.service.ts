@@ -1,6 +1,8 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
+import { GoogleGenAI } from '@google/genai';
+import { getAiConfig } from '../../config/ai.config';
 import {
   AI_PROVIDER_PORT,
   AiProviderPort,
@@ -9,6 +11,7 @@ import { PronunciationProgress } from './entities/pronunciation-progress.entity'
 import { PronunciationAttempt } from './entities/pronunciation-attempt.entity';
 import {
   GenerateDictationDto,
+  GenerateDictationFromReadingDto,
   GenerateReadingCompDto,
   GenerateTopicReflexDto,
   ImportYouTubeDictationDto,
@@ -1121,6 +1124,169 @@ export class PronunciationService {
         message: 'Không kết nối được YouTube API lúc này. Bạn thử lại sau nhé.',
         videos: [],
         directSearchUrl,
+      };
+    }
+  }
+
+  async generateDictationFromReading(dto: GenerateDictationFromReadingDto): Promise<{
+    status: 'ok' | 'invalid_input' | 'ai_error';
+    message?: string;
+    extractedText?: string;
+    lesson?: GeneratedDictationLesson;
+  }> {
+    const readingText = (dto.readingText ?? '').trim();
+    const rawBase64 = (dto.imageBase64 ?? '').trim();
+    const hasImage = rawBase64.length > 0;
+    const hasText = readingText.length > 0;
+
+    if (!hasImage && !hasText) {
+      return {
+        status: 'invalid_input',
+        message: 'Hãy dán văn bản bài đọc hoặc dán/tải lên một hình ảnh chứa bài đọc tiếng Anh nhé.',
+      };
+    }
+
+    const cleanBase64 = rawBase64.replace(/^data:[^;]+;base64,/, '');
+    const allowedMimes = new Set(['image/png', 'image/jpeg', 'image/jpg', 'image/webp']);
+    const rawMime = (dto.imageMimeType ?? 'image/png').toLowerCase().trim();
+    const mimeType = allowedMimes.has(rawMime)
+      ? rawMime === 'image/jpg'
+        ? 'image/jpeg'
+        : rawMime
+      : 'image/png';
+
+    const systemInstruction = [
+      'Bạn là chuyên gia chuyển đổi bài đọc tiếng Anh (từ văn bản hoặc hình ảnh chụp trang sách/màn hình) thành bài luyện Nghe chép chính tả (Dictation) cho người Việt.',
+      'Chỉ trả về DUY NHẤT 1 JSON object hợp lệ (không bọc markdown ```json, không giải thích ngoài JSON) theo cấu trúc:',
+      '{ "title": string, "description": string, "cefrLevel": "A1"|"A2"|"B1"|"B2"|"C1", "cefrReasonVi": string, "extractedText": string, "sentences": [ { "textEn": string, "textVi": string, "focusWord": string, "tipVi": string } ] }',
+      'Quy tắc BẮT BUỘC:',
+      '- Nếu đầu vào là hình ảnh, hãy đọc chính xác toàn bộ nội dung bài đọc tiếng Anh trong ảnh (bỏ số trang, header/footer rác, ký hiệu câu hỏi trắc nghiệm thừa).',
+      '- Tách đoạn văn thành các câu tiếng Anh tự nhiên, rõ ràng, độ dài lý tưởng 6–15 từ/câu (tối đa 20 câu) để người học dễ nghe chép.',
+      '- cefrLevel: tự đánh giá trình độ thực tế của bài đọc (A1–C1).',
+      '- textVi: bản dịch tiếng Việt tự nhiên của từng câu.',
+      '- focusWord: 1 từ khóa quan trọng nằm NGUYÊN VĂN trong textEn.',
+      '- tipVi: 1 mẹo nghe cực ngắn tiếng Việt về nối âm / âm lướt / trọng âm.',
+      '- title: tiêu đề tiếng Việt ngắn gọn hấp dẫn (3–7 từ).',
+      '- description: 1 câu mô tả ngắn tiếng Việt.',
+    ].join(' ');
+
+    try {
+      let rawText = '';
+
+      if (hasImage) {
+        const aiConfig = getAiConfig();
+        if (!aiConfig.geminiApiKey) {
+          return {
+            status: 'ai_error',
+            message: 'Chưa cấu hình GEMINI_API_KEY để đọc ảnh. Bạn có thể dán văn bản thủ công nhé.',
+          };
+        }
+        const ai = new GoogleGenAI({ apiKey: aiConfig.geminiApiKey });
+        const userPrompt = hasText
+          ? `Hãy đọc chữ tiếng Anh từ hình ảnh này (kết hợp ghi chú sau nếu có: "${readingText.slice(0, 2000)}") và chuyển thành bài nghe chép chính tả.`
+          : 'Hãy đọc chính xác bài đọc tiếng Anh trong hình ảnh này và chuyển thành bài nghe chép chính tả.';
+
+        const resp = await ai.models.generateContent({
+          model: aiConfig.geminiModel,
+          contents: [
+            {
+              role: 'user',
+              parts: [
+                { inlineData: { mimeType, data: cleanBase64 } },
+                { text: userPrompt },
+              ],
+            },
+          ],
+          config: {
+            systemInstruction,
+            maxOutputTokens: 2048,
+            temperature: 0.2,
+          },
+        });
+        rawText = (resp.text ?? '').trim();
+      } else {
+        const aiRes = await this.aiProvider.generateChatTurn({
+          systemInstruction,
+          history: [
+            {
+              role: 'user',
+              content: `Hãy tách đoạn bài đọc tiếng Anh sau thành bài luyện nghe chép chính tả:\n\n${readingText.slice(0, 8000)}`,
+            },
+          ],
+          allowedTools: [],
+        });
+        rawText = (aiRes.text ?? '').trim();
+      }
+
+      const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) {
+        return {
+          status: 'ai_error',
+          message: 'AI chưa đọc được nội dung rõ ràng từ bài đọc/ảnh này. Bạn thử ảnh nét hơn hoặc dán văn bản nhé.',
+        };
+      }
+
+      const parsed = JSON.parse(jsonMatch[0]) as Record<string, unknown>;
+      const rawLevel = String(parsed.cefrLevel ?? 'B1').toUpperCase();
+      const cefrLevel: 'A1' | 'A2' | 'B1' | 'B2' | 'C1' =
+        rawLevel === 'A1' ||
+        rawLevel === 'A2' ||
+        rawLevel === 'B1' ||
+        rawLevel === 'B2' ||
+        rawLevel === 'C1'
+          ? rawLevel
+          : 'B1';
+
+      const rawSentences = Array.isArray(parsed.sentences) ? parsed.sentences : [];
+      const sentences: GeneratedDictationSentence[] = [];
+      for (let i = 0; i < Math.min(20, rawSentences.length); i += 1) {
+        const s = rawSentences[i] as Record<string, unknown>;
+        const textEn = typeof s.textEn === 'string' ? s.textEn.trim() : '';
+        if (textEn.length < 4) continue;
+        sentences.push({
+          id: `read-dict-${Date.now()}-${i}`,
+          textEn,
+          textVi: typeof s.textVi === 'string' ? s.textVi.trim() : '',
+          focusWord: typeof s.focusWord === 'string' ? s.focusWord.trim() : undefined,
+          tipVi: typeof s.tipVi === 'string' ? s.tipVi.trim() : undefined,
+        });
+      }
+
+      if (sentences.length === 0) {
+        return {
+          status: 'ai_error',
+          message: 'Không tách được câu tiếng Anh nào từ bài đọc/ảnh này.',
+        };
+      }
+
+      return {
+        status: 'ok',
+        extractedText:
+          typeof parsed.extractedText === 'string' ? parsed.extractedText.trim() : undefined,
+        lesson: {
+          title:
+            dto.title?.trim() ||
+            (typeof parsed.title === 'string' && parsed.title.trim()
+              ? parsed.title.trim()
+              : 'Bài nghe từ bài đọc'),
+          description:
+            typeof parsed.description === 'string' && parsed.description.trim()
+              ? parsed.description.trim()
+              : 'Chuyển đổi từ bài đọc/hình ảnh bởi AI, luyện nghe giọng chuẩn US/UK.',
+          cefrLevel,
+          cefrReasonVi:
+            typeof parsed.cefrReasonVi === 'string' ? parsed.cefrReasonVi.trim() : undefined,
+          topicLabel: dto.topicLabel?.trim() || 'Đời sống & Thói quen hàng ngày',
+          sentences,
+        },
+      };
+    } catch (err) {
+      this.logger.warn(
+        `AI reading-to-dictation failed: ${err instanceof Error ? err.message : String(err)}`,
+      );
+      return {
+        status: 'ai_error',
+        message: 'AI đang tạm bận hoặc ảnh quá lớn. Bạn thử lại sau vài giây nhé.',
       };
     }
   }

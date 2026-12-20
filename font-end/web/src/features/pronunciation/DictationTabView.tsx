@@ -1,7 +1,7 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useRef, useState, type ClipboardEvent, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Clock, ExternalLink, Headphones, Loader2, Play, Plus, Search, Sparkles, Tag, Trash2, X } from 'lucide-react';
+import { Clock, ExternalLink, FileText, FileUp, Headphones, ImagePlus, Loader2, Play, Plus, Search, Sparkles, Tag, Trash2, X } from 'lucide-react';
 import { CefrLevelBadge } from '@/components/common/VocabBadges';
 import { TactileSelect } from '@/components/common/TactileSelect';
 import { useToast } from '@/components/common/CommonUi';
@@ -46,7 +46,41 @@ function slugToEnglishQuery(slug: string): string {
   return slug.replace(/[_-]+/g, ' ').trim();
 }
 
-export function DictationTabView() {
+function fileToResizedDataUrl(file: File, maxDim = 1600): Promise<{ dataUrl: string; mimeType: string }> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('READ_FAILED'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('IMAGE_INVALID'));
+      img.onload = () => {
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve({ dataUrl: String(reader.result), mimeType: file.type || 'image/png' });
+          return;
+        }
+        ctx.drawImage(img, 0, 0, w, h);
+        const mimeType = file.type === 'image/png' && scale === 1 ? 'image/png' : 'image/jpeg';
+        const dataUrl = canvas.toDataURL(mimeType, 0.85);
+        resolve({ dataUrl, mimeType });
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+export interface DictationTabViewProps {
+  onLessonsCountChange?: (count: number) => void;
+}
+
+export function DictationTabView({ onLessonsCountChange }: DictationTabViewProps = {}) {
   const { showToast } = useToast();
   const navigate = useNavigate();
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>('all');
@@ -56,6 +90,20 @@ export function DictationTabView() {
   const [modalOpen, setModalOpen] = useState(false);
   const [aiModalOpen, setAiModalOpen] = useState(false);
   const [searchModalOpen, setSearchModalOpen] = useState(false);
+  const [readingModalOpen, setReadingModalOpen] = useState(false);
+
+  // Reading / Image / Word -> Dictation state
+  const [readingTab, setReadingTab] = useState<'text' | 'image' | 'word'>('text');
+  const [readingText, setReadingText] = useState('');
+  const [readingTitle, setReadingTitle] = useState('');
+  const [readingTopic, setReadingTopic] = useState('Đời sống & Thói quen hàng ngày');
+  const [readingImage, setReadingImage] = useState<{ dataUrl: string; mimeType: string; name: string } | null>(null);
+  const [readingDoc, setReadingDoc] = useState<{ name: string; text: string; wordCount: number } | null>(null);
+  const [parsingDoc, setParsingDoc] = useState(false);
+  const [readingNotice, setReadingNotice] = useState<string | null>(null);
+  const [generatingReading, setGeneratingReading] = useState(false);
+  const readingFileRef = useRef<HTMLInputElement | null>(null);
+  const readingDocRef = useRef<HTMLInputElement | null>(null);
 
   // Load all real project topics dynamically from DB
   const { data: projectTopics = [] } = useQuery({
@@ -114,8 +162,10 @@ export function DictationTabView() {
     clearDictationProgress(id);
     const nextCustom = loadCustomDictationLessons().filter((l) => l.id !== id);
     saveCustomDictationLessons(nextCustom);
-    setLessons(getAllDictationLessons());
-    showToast('Đã xóa bài YouTube tự thêm.', 'success');
+    const nextAll = getAllDictationLessons();
+    setLessons(nextAll);
+    onLessonsCountChange?.(nextAll.length);
+    showToast('Đã xóa bài nghe tự thêm.', 'success');
   }
 
   async function handleAddYouTubeLesson(e: FormEvent) {
@@ -336,6 +386,158 @@ export function DictationTabView() {
     }
   }
 
+  async function handleSelectReadingImage(file: File | null | undefined) {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setReadingNotice('Vui lòng chọn hoặc dán file hình ảnh (PNG, JPG, WEBP).');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setReadingNotice('Ảnh quá lớn (tối đa 10 MB). Bạn cắt gọn vùng chứa chữ nhé.');
+      return;
+    }
+    try {
+      const resized = await fileToResizedDataUrl(file);
+      setReadingImage({ ...resized, name: file.name || 'anh-bai-doc.png' });
+      setReadingNotice(null);
+    } catch {
+      setReadingNotice('Không đọc được file ảnh này. Bạn thử ảnh khác nhé.');
+    }
+  }
+
+  function handleReadingPaste(e: ClipboardEvent<HTMLDivElement>) {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (let i = 0; i < items.length; i += 1) {
+      const item = items[i];
+      if (item.type.startsWith('image/')) {
+        const file = item.getAsFile();
+        if (file) {
+          e.preventDefault();
+          setReadingTab('image');
+          void handleSelectReadingImage(file);
+          showToast('Đã dán hình ảnh bài đọc!', 'success');
+          return;
+        }
+      }
+    }
+  }
+
+  async function handleSelectReadingDoc(file: File | null | undefined) {
+    if (!file) return;
+    const lower = file.name.toLowerCase();
+    const isDocx = lower.endsWith('.docx');
+    const isTxt = lower.endsWith('.txt');
+    if (!isDocx && !isTxt) {
+      setReadingNotice(
+        lower.endsWith('.doc')
+          ? 'File .doc đời cũ chưa hỗ trợ đọc trực tiếp. Bạn mở bằng Word chọn Save As → .docx rồi tải lại nhé!'
+          : 'Vui lòng chọn file Word (.docx) hoặc file văn bản (.txt).',
+      );
+      return;
+    }
+
+    setParsingDoc(true);
+    setReadingNotice(null);
+    try {
+      let extracted = '';
+      if (isTxt) {
+        extracted = await file.text();
+      } else {
+        const mammoth = await import('mammoth');
+        const arrayBuffer = await file.arrayBuffer();
+        const result = await mammoth.extractRawText({ arrayBuffer });
+        extracted = result.value ?? '';
+      }
+      const cleaned = extracted.replace(/\r\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+      if (!cleaned) {
+        setReadingNotice('Không tìm thấy chữ tiếng Anh trong file này.');
+        return;
+      }
+      const wordCount = cleaned.split(/\s+/).filter(Boolean).length;
+      setReadingDoc({ name: file.name, text: cleaned, wordCount });
+      if (!readingTitle.trim()) {
+        setReadingTitle(file.name.replace(/\.(docx|txt)$/i, ''));
+      }
+      showToast(`Đã đọc ${wordCount} từ từ "${file.name}"!`, 'success');
+    } catch {
+      setReadingNotice('Không đọc được nội dung file này. Bạn thử kiểm tra lại file .docx nhé.');
+    } finally {
+      setParsingDoc(false);
+    }
+  }
+
+  async function handleGenerateFromReading(e: FormEvent) {
+    e.preventDefault();
+    const activeText =
+      readingTab === 'word'
+        ? readingDoc?.text?.trim() || ''
+        : readingTab === 'text'
+          ? readingText.trim()
+          : '';
+    const activeImage = readingTab === 'image' ? readingImage : null;
+
+    if (!activeImage && !activeText) {
+      setReadingNotice(
+        readingTab === 'image'
+          ? 'Hãy dán (Ctrl + V) hoặc tải lên một hình ảnh bài đọc nhé.'
+          : readingTab === 'word'
+            ? 'Hãy chọn một file Word (.docx) hoặc .txt chứa bài đọc nhé.'
+            : 'Hãy dán đoạn văn bài đọc tiếng Anh vào ô bên dưới nhé.',
+      );
+      return;
+    }
+    setGeneratingReading(true);
+    setReadingNotice(null);
+    try {
+      const res = await pronunciationApi.generateDictationFromReading({
+        readingText: activeText || undefined,
+        imageBase64: activeImage?.dataUrl || undefined,
+        imageMimeType: activeImage?.mimeType || undefined,
+        title: readingTitle.trim() || undefined,
+        topicLabel: readingTopic,
+      });
+      if (res.status !== 'ok' || !res.lesson || res.lesson.sentences.length === 0) {
+        setReadingNotice(res.message || 'AI chưa tách được bài nghe từ nội dung này. Bạn thử lại nhé.');
+        return;
+      }
+      const sourceLabel = activeImage
+        ? 'AI tách từ ảnh bài đọc'
+        : readingTab === 'word'
+          ? `AI tách từ file ${readingDoc?.name || 'Word'}`
+          : 'AI tách từ bài đọc';
+      const newLesson: DictationLesson = {
+        id: `read-dict-${Date.now()}`,
+        title: res.lesson.title,
+        description: res.lesson.description,
+        cefrLevel: res.lesson.cefrLevel,
+        topicLabel: res.lesson.topicLabel || readingTopic,
+        sourceType: 'lexitag_original',
+        sourceLabel,
+        estimatedMinutes: Math.max(2, Math.ceil(res.lesson.sentences.length * 0.7)),
+        isCustom: true,
+        sentences: res.lesson.sentences,
+      };
+      saveCustomDictationLessons([newLesson, ...loadCustomDictationLessons()]);
+      setLessons(getAllDictationLessons());
+      setReadingModalOpen(false);
+      setReadingText('');
+      setReadingTitle('');
+      setReadingImage(null);
+      setReadingDoc(null);
+      setReadingNotice(null);
+      showToast(
+        `AI đã tạo "${newLesson.title}" (${newLesson.sentences.length} câu • ${newLesson.cefrLevel})!`,
+        'success',
+      );
+      navigate(`/pronunciation/dictation?lesson=${encodeURIComponent(newLesson.id)}`);
+    } catch {
+      setReadingNotice('Chưa kết nối được AI lúc này. Bạn thử lại sau vài giây nhé.');
+    } finally {
+      setGeneratingReading(false);
+    }
+  }
+
   return (
     <div className="space-y-5">
       {/* Action Toolbar */}
@@ -373,6 +575,18 @@ export function DictationTabView() {
           >
             <Sparkles className="h-4 w-4" />
             <span>Tạo bài bằng AI</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setReadingNotice(null);
+              setReadingModalOpen(true);
+            }}
+            className="duo-btn-ghost inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-2xl px-4 py-2.5 text-xs font-extrabold text-violet-700 sm:text-sm"
+          >
+            <FileText className="h-4 w-4" />
+            <span>Từ bài đọc / Word / Ảnh</span>
           </button>
 
           <button
@@ -1095,6 +1309,262 @@ export function DictationTabView() {
               )}
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Reading Passage / Image (OCR via Gemini Vision) -> Dictation Modal */}
+      {readingModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Tạo bài nghe từ bài đọc hoặc hình ảnh"
+          onPaste={handleReadingPaste}
+        >
+          <form
+            onSubmit={(e) => void handleGenerateFromReading(e)}
+            className="duo-scene-pop flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-3xl border-2 border-[#E5E5E5] bg-white shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b-2 border-slate-100 bg-gradient-to-r from-violet-50 to-sky-50 px-6 py-4">
+              <div>
+                <h2 className="flex items-center gap-2 font-heading text-lg font-extrabold text-slate-900">
+                  <ImagePlus className="h-5 w-5 text-violet-600" />
+                  <span>Tạo bài nghe từ bài đọc</span>
+                </h2>
+                <p className="text-xs font-medium text-slate-600">
+                  Chọn nguồn bên dưới — AI tự đọc, chia câu chuẩn &amp; chấm trình độ CEFR.
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Đóng"
+                disabled={generatingReading}
+                onClick={() => setReadingModalOpen(false)}
+                className="cursor-pointer rounded-xl p-1.5 text-slate-400 hover:bg-white hover:text-slate-700"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="sidebar-scroll min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5">
+              {/* Compact 3-mode Switcher */}
+              <div className="grid grid-cols-3 gap-1.5 rounded-2xl border-2 border-slate-100 bg-slate-50 p-1">
+                {([
+                  { id: 'text', label: 'Văn bản', icon: FileText },
+                  { id: 'image', label: 'Hình ảnh', icon: ImagePlus },
+                  { id: 'word', label: 'File Word', icon: FileUp },
+                ] as const).map((tab) => {
+                  const Icon = tab.icon;
+                  const active = readingTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => {
+                        setReadingTab(tab.id);
+                        setReadingNotice(null);
+                      }}
+                      className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-extrabold transition ${
+                        active
+                          ? 'bg-white text-violet-700 shadow-xs ring-1 ring-violet-200'
+                          : 'text-slate-500 hover:text-slate-800'
+                      }`}
+                    >
+                      <Icon className="h-3.5 w-3.5 shrink-0" />
+                      <span>{tab.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Tab 1: Text Passage */}
+              {readingTab === 'text' && (
+                <div>
+                  <label className="mb-1.5 block text-xs font-extrabold text-slate-700">
+                    Văn bản bài đọc tiếng Anh
+                  </label>
+                  <textarea
+                    rows={5}
+                    value={readingText}
+                    onChange={(e) => setReadingText(e.target.value)}
+                    placeholder="Dán đoạn văn tiếng Anh vào đây..."
+                    className="w-full rounded-2xl border-2 border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-medium outline-none focus:border-violet-400 focus:bg-white"
+                  />
+                </div>
+              )}
+
+              {/* Tab 2: Image Paste / Upload Zone */}
+              {readingTab === 'image' && (
+                <div>
+                  <input
+                    ref={readingFileRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    className="hidden"
+                    onChange={(e) => {
+                      void handleSelectReadingImage(e.target.files?.[0]);
+                      e.target.value = '';
+                    }}
+                  />
+                  {readingImage ? (
+                    <div className="relative overflow-hidden rounded-2xl border-2 border-violet-200 bg-slate-50 p-2">
+                      <img
+                        src={readingImage.dataUrl}
+                        alt="Ảnh bài đọc đã chọn"
+                        className="mx-auto max-h-52 rounded-xl object-contain"
+                      />
+                      <div className="mt-2 flex items-center justify-between gap-2 px-1 text-xs font-bold text-slate-600">
+                        <span className="truncate">{readingImage.name}</span>
+                        <button
+                          type="button"
+                          onClick={() => setReadingImage(null)}
+                          className="cursor-pointer rounded-lg bg-rose-50 px-2.5 py-1 text-[11px] font-extrabold text-rose-600 hover:bg-rose-100"
+                        >
+                          Xóa ảnh
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => readingFileRef.current?.click()}
+                      className="flex w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-violet-200 bg-violet-50/40 px-4 py-7 text-center transition hover:border-violet-400 hover:bg-violet-50"
+                    >
+                      <ImagePlus className="h-8 w-8 text-violet-500" />
+                      <span className="text-xs font-extrabold text-violet-800">
+                        Bấm để chọn ảnh hoặc nhấn Ctrl + V dán ảnh trực tiếp
+                      </span>
+                      <span className="text-[11px] font-medium text-slate-500">
+                        Hỗ trợ PNG, JPG, WEBP — ảnh chụp màn hình, trang sách, đề IELTS/TOEIC
+                      </span>
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {/* Tab 3: Word (.docx) / Text (.txt) Upload */}
+              {readingTab === 'word' && (
+                <div>
+                  <input
+                    ref={readingDocRef}
+                    type="file"
+                    accept=".docx,.txt,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+                    className="hidden"
+                    onChange={(e) => {
+                      void handleSelectReadingDoc(e.target.files?.[0]);
+                      e.target.value = '';
+                    }}
+                  />
+                  {readingDoc ? (
+                    <div className="rounded-2xl border-2 border-sky-200 bg-sky-50/50 p-3.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <FileText className="h-5 w-5 shrink-0 text-[#0284C7]" />
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-extrabold text-slate-900">
+                              {readingDoc.name}
+                            </p>
+                            <p className="text-[11px] font-bold text-[#0284C7]">
+                              Đã trích xuất {readingDoc.wordCount} từ
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setReadingDoc(null)}
+                          className="shrink-0 cursor-pointer rounded-lg bg-rose-50 px-2.5 py-1 text-[11px] font-extrabold text-rose-600 hover:bg-rose-100"
+                        >
+                          Xóa file
+                        </button>
+                      </div>
+                      <p className="mt-2.5 line-clamp-4 rounded-xl bg-white px-3 py-2 text-xs font-medium leading-relaxed text-slate-600">
+                        {readingDoc.text}
+                      </p>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={parsingDoc}
+                      onClick={() => readingDocRef.current?.click()}
+                      className="flex w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-sky-200 bg-sky-50/40 px-4 py-7 text-center transition hover:border-[#1CB0F6] hover:bg-sky-50 disabled:opacity-60"
+                    >
+                      {parsingDoc ? (
+                        <Loader2 className="h-8 w-8 animate-spin text-[#0284C7]" />
+                      ) : (
+                        <FileUp className="h-8 w-8 text-[#0284C7]" />
+                      )}
+                      <span className="text-xs font-extrabold text-[#0284C7]">
+                        {parsingDoc ? 'Đang đọc nội dung file...' : 'Bấm để chọn file Word (.docx) hoặc .txt'}
+                      </span>
+                      <span className="text-[11px] font-medium text-slate-500">
+                        Đọc trực tiếp trên trình duyệt — không cần lưu file lên máy chủ
+                      </span>
+                    </button>
+                  )}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-extrabold text-slate-700">
+                    Tên bài luyện <span className="font-medium text-slate-400">(tùy chọn)</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={readingTitle}
+                    onChange={(e) => setReadingTitle(e.target.value)}
+                    placeholder="Để trống AI tự đặt tên"
+                    className="w-full rounded-2xl border-2 border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-semibold outline-none focus:border-violet-400 focus:bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-extrabold text-slate-700">
+                    Chủ đề bài học
+                  </label>
+                  <TactileSelect
+                    ariaLabel="Chủ đề bài đọc"
+                    value={readingTopic}
+                    onChange={setReadingTopic}
+                    options={topicOptions.map((name) => ({ value: name, label: name }))}
+                  />
+                </div>
+              </div>
+
+              {readingNotice && (
+                <div className="rounded-2xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-bold leading-relaxed text-amber-900">
+                  {readingNotice}
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 border-t-2 border-slate-100 px-6 py-4">
+              <button
+                type="button"
+                disabled={generatingReading}
+                onClick={() => setReadingModalOpen(false)}
+                className="duo-btn-ghost cursor-pointer rounded-2xl px-4 py-2.5 text-sm font-extrabold"
+              >
+                Hủy
+              </button>
+              <button
+                type="submit"
+                disabled={generatingReading}
+                className="duo-btn-green inline-flex cursor-pointer items-center gap-2 rounded-2xl px-5 py-2.5 text-sm font-extrabold disabled:opacity-60"
+              >
+                {generatingReading ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>{readingImage ? 'AI đang đọc ảnh & chia câu...' : 'AI đang tạo bài nghe...'}</span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="h-4 w-4" />
+                    <span>Tạo bài nghe ngay</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

@@ -76,6 +76,7 @@ export function useVocabularyAudio() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const voicesRef = useRef<SpeechSynthesisVoice[]>([]);
   const watchdogRef = useRef<number | null>(null);
+  const playbackIdRef = useRef<number>(0);
 
   const clearWatchdog = useCallback(() => {
     if (watchdogRef.current !== null && typeof window !== 'undefined') {
@@ -101,6 +102,7 @@ export function useVocabularyAudio() {
 
   useEffect(() => {
     return () => {
+      playbackIdRef.current += 1;
       clearWatchdog();
       if (audioRef.current) {
         audioRef.current.pause();
@@ -124,6 +126,7 @@ export function useVocabularyAudio() {
         return false;
       }
       try {
+        const myId = ++playbackIdRef.current;
         clearWatchdog();
         window.speechSynthesis.cancel();
         window.speechSynthesis.resume?.();
@@ -145,13 +148,17 @@ export function useVocabularyAudio() {
         utterance.rate = rate < 1 ? 0.5 : rate;
 
         let started = false;
+        let ended = false;
         let retried = false;
 
         const retryWithLocalVoice = () => {
-          if (retried || forceLocal) return;
+          if (myId !== playbackIdRef.current || retried || forceLocal || started || ended) return;
           const localFallback = pickLocalFallbackVoice(voicesRef.current);
           if (localFallback && localFallback !== selectedVoice) {
             retried = true;
+            utterance.onstart = null;
+            utterance.onend = null;
+            utterance.onerror = null;
             speakFallback(word, rate, accent, true);
           } else {
             setIsPlaying(false);
@@ -159,27 +166,37 @@ export function useVocabularyAudio() {
         };
 
         utterance.onstart = () => {
+          if (myId !== playbackIdRef.current) return;
           started = true;
           clearWatchdog();
           setIsPlaying(true);
         };
         utterance.onend = () => {
+          if (myId !== playbackIdRef.current) return;
+          ended = true;
           clearWatchdog();
           setIsPlaying(false);
         };
-        utterance.onerror = () => {
+        utterance.onerror = (ev) => {
+          if (myId !== playbackIdRef.current) return;
           clearWatchdog();
+          // Ignore intentional cancellations triggered by switching accent or replaying
+          const errCode = (ev as unknown as { error?: string })?.error;
+          if (errCode === 'canceled' || errCode === 'interrupted') {
+            setIsPlaying(false);
+            return;
+          }
           retryWithLocalVoice();
         };
 
-        // Cloud voices (e.g., Google UK English on Cốc Cốc/Chromium) can silently stall with no audio.
-        // If a remote voice doesn't start within 700ms, immediately retry with a guaranteed local OS voice.
+        // Cloud voices (e.g., Google UK English on Chrome/Cốc Cốc) often take 800-1500ms to stream.
+        // Give remote voices 2.2s before falling back to a local OS voice so both never overlap.
         if (!forceLocal && selectedVoice && isRemoteOrNeuralVoice(selectedVoice)) {
           watchdogRef.current = window.setTimeout(() => {
-            if (!started) {
+            if (myId === playbackIdRef.current && !started && !ended) {
               retryWithLocalVoice();
             }
-          }, 700);
+          }, 2200);
         }
 
         window.speechSynthesis.speak(utterance);

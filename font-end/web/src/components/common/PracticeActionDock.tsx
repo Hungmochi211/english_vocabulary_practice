@@ -1,4 +1,6 @@
+import { useEffect, useRef } from 'react';
 import { ArrowRight, Bookmark, BookmarkCheck, Check, MicOff, X } from 'lucide-react';
+import { playSfx } from '@/services/audio/soundEffects';
 
 export type PracticeDockState = 'idle' | 'correct' | 'near' | 'wrong';
 
@@ -87,6 +89,16 @@ export function PracticeActionDock({
   submitLabel = 'Nộp bài',
   submitDisabled = false,
 }: PracticeActionDockProps) {
+  const prevStateRef = useRef<PracticeDockState>(state);
+
+  useEffect(() => {
+    const prev = prevStateRef.current;
+    prevStateRef.current = state;
+    if (prev === 'idle' && (state === 'correct' || state === 'near' || state === 'wrong')) {
+      playSfx(state);
+    }
+  }, [state]);
+
   const cardClasses = getCardClasses(state);
   const iconWrapClasses = getIconWrapClasses(state);
   const actionBtnClass = state === 'correct' ? 'duo-btn-green' : 'duo-btn-orange';

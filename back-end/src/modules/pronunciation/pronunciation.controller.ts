@@ -18,6 +18,7 @@ import {
 import { PronunciationService } from './pronunciation.service';
 import {
   GenerateDictationDto,
+  GenerateDictationFromReadingDto,
   GenerateReadingCompDto,
   GenerateTopicReflexDto,
   ImportYouTubeDictationDto,
@@ -107,5 +108,11 @@ export class PronunciationController {
   @HttpCode(HttpStatus.OK)
   searchYouTubeVideos(@Body() dto: SearchYouTubeVideosDto) {
     return this.pronunciationService.searchYouTubeVideos(dto);
+  }
+
+  @Post('dictation/from-reading')
+  @HttpCode(HttpStatus.OK)
+  generateDictationFromReading(@Body() dto: GenerateDictationFromReadingDto) {
+    return this.pronunciationService.generateDictationFromReading(dto);
   }
 }

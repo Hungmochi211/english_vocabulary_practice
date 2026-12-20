@@ -198,4 +198,19 @@ export const pronunciationApi = {
   }): Promise<SearchYouTubeVideosResult> {
     return httpClient.post('/pronunciation/dictation/search-youtube', payload);
   },
+
+  async generateDictationFromReading(payload: {
+    readingText?: string;
+    imageBase64?: string;
+    imageMimeType?: string;
+    title?: string;
+    topicLabel?: string;
+  }): Promise<{
+    status: 'ok' | 'invalid_input' | 'ai_error';
+    message?: string;
+    extractedText?: string;
+    lesson?: GeneratedDictationLesson;
+  }> {
+    return httpClient.post('/pronunciation/dictation/from-reading', payload);
+  },
 };

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { playSfx } from '@/services/audio/soundEffects';
 import { useNavigate } from 'react-router-dom';
 import { CheckCheck, Trash2 } from 'lucide-react';
 import { DuoBellIcon } from '@/components/common/DuoIcons';
@@ -56,6 +57,15 @@ export function NotificationBell({ placement = 'down' }: { placement?: 'down' | 
   }, [open]);
 
   const unreadCount = items.filter((item) => !item.read).length;
+  const prevUnreadRef = useRef<number>(unreadCount);
+
+  useEffect(() => {
+    if (unreadCount > prevUnreadRef.current) {
+      playSfx('notify');
+    }
+    prevUnreadRef.current = unreadCount;
+  }, [unreadCount]);
+
   const visibleItems = tab === 'unread' ? items.filter((item) => !item.read) : items;
 
   function handleOpenItem(item: NotificationItem) {

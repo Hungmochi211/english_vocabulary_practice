@@ -26,6 +26,7 @@ import { MimiMascot } from '@/components/common/MimiMascot';
 import { CefrLevelBadge } from '@/components/common/VocabBadges';
 import { dictionaryAiApi } from '@/services/api/dictionaryAi.api';
 import { pronunciationApi } from '@/services/api/pronunciation.api';
+import { playSfx } from '@/services/audio/soundEffects';
 import {
   DICTATION_SOURCE_META,
   buildDictationClozeTokens,
@@ -392,6 +393,7 @@ export function DictationPracticePage() {
 
   async function finishSession(finalCorrect: number, finalBestCombo: number) {
     setIsFinished(true);
+    playSfx('complete');
     if (lesson) {
       clearDictationProgress(lesson.id);
     }

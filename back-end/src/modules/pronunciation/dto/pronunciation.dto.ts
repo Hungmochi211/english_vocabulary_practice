@@ -141,3 +141,30 @@ export class SearchYouTubeVideosDto {
   @MaxLength(10)
   duration?: 'short' | 'medium';
 }
+
+export class GenerateDictationFromReadingDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(12000)
+  readingText?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(6000000)
+  imageBase64?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  imageMimeType?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  title?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  topicLabel?: string;
+}

@@ -81,6 +81,8 @@ export interface Topic {
   lessonCount?: number;
 }
 
+export type WordSourceType = 'oxford_3000' | 'ai_extension';
+
 export interface VocabularyItem {
   id: number;
   word: string;
@@ -93,6 +95,10 @@ export interface VocabularyItem {
   topicId: number;
   topicName?: string;
   audioUrl: string | null;
+  sourceType?: WordSourceType;
+  estimatedCefr?: string | null;
+  verificationStatus?: 'pending_review' | 'verified' | null;
+  contextualNoteVi?: string | null;
 }
 
 export interface LessonProgressItem {
@@ -262,8 +268,11 @@ export interface AuditLogEntry {
 
 export interface SavedWordRecord {
   vocabularyId: number;
+  extendedVocabularyId?: number | null;
+  sourceType?: WordSourceType;
   word: string;
   cefrLevel: CefrLevel;
+  estimatedCefr?: string | null;
   partOfSpeech: string;
   phonetic: string;
   vietnameseMeaning: string;

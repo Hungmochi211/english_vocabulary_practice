@@ -17,6 +17,7 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
 import { SupportModule } from './modules/support/support.module';
 import { AiChatModule } from './modules/ai-chat/ai-chat.module';
 import { PosPracticeModule } from './modules/pos-practice/pos-practice.module';
+import { DictionaryAiModule } from './modules/dictionary-ai/dictionary-ai.module';
 import { TransformResponseInterceptor } from './common/interceptors/transform-response.interceptor';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 
@@ -40,6 +41,7 @@ import { HttpExceptionFilter } from './common/filters/http-exception.filter';
     SupportModule,
     AiChatModule,
     PosPracticeModule,
+    DictionaryAiModule,
   ],
 })
 export class AppModule {}

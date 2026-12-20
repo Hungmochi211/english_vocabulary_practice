@@ -1,6 +1,11 @@
 import { getStoredSession } from '@/services/api/httpClient';
+import { dictionaryAiApi } from '@/services/api/dictionaryAi.api';
 import { vocabularyApi } from '@/services/api/vocabulary.api';
-import type { SavedWordRecord, VocabularyItem } from '@/types/models';
+import type { SavedWordRecord, VocabularyItem, WordSourceType } from '@/types/models';
+
+export function savedWordKey(sourceType: WordSourceType | undefined, id: number): string {
+  return `${sourceType ?? 'oxford_3000'}:${id}`;
+}
 
 export const SAVED_WORDS_STORAGE_KEY = 'lexitag:v1:saved-words';
 export const SAVED_WORDS_EVENT = 'lexitag:saved-words-changed';
@@ -40,8 +45,9 @@ export const savedWordsAdapter = {
     return readStorage();
   },
 
-  isSaved(vocabularyId: number): boolean {
-    return readStorage().some((item) => item.vocabularyId === vocabularyId);
+  isSaved(vocabularyId: number, sourceType: WordSourceType = 'oxford_3000'): boolean {
+    const key = savedWordKey(sourceType, vocabularyId);
+    return readStorage().some((item) => savedWordKey(item.sourceType, item.vocabularyId) === key);
   },
 
   async syncFromServer(): Promise<SavedWordRecord[]> {
@@ -61,7 +67,11 @@ export const savedWordsAdapter = {
       const localItems = readStorage();
       if (serverItems.length === 0 && localItems.length > 0) {
         await Promise.allSettled(
-          localItems.map((item) => vocabularyApi.saveWord(item.vocabularyId)),
+          localItems.map((item) =>
+            item.sourceType === 'ai_extension'
+              ? dictionaryAiApi.saveExtendedWord(item.vocabularyId)
+              : vocabularyApi.saveWord(item.vocabularyId),
+          ),
         );
         return localItems;
       }
@@ -75,15 +85,24 @@ export const savedWordsAdapter = {
 
   toggle(word: VocabularyItem): { saved: boolean; items: SavedWordRecord[] } {
     mutationSeq += 1;
+    const sourceType: WordSourceType = word.sourceType ?? 'oxford_3000';
+    const targetKey = savedWordKey(sourceType, word.id);
     const current = readStorage();
-    const exists = current.some((item) => item.vocabularyId === word.id);
+    const exists = current.some(
+      (item) => savedWordKey(item.sourceType, item.vocabularyId) === targetKey,
+    );
     const next = exists
-      ? current.filter((item) => item.vocabularyId !== word.id)
+      ? current.filter(
+          (item) => savedWordKey(item.sourceType, item.vocabularyId) !== targetKey,
+        )
       : [
           {
             vocabularyId: word.id,
+            extendedVocabularyId: sourceType === 'ai_extension' ? word.id : null,
+            sourceType,
             word: word.word,
             cefrLevel: word.cefrLevel,
+            estimatedCefr: word.estimatedCefr ?? word.cefrLevel,
             partOfSpeech: word.partOfSpeech,
             phonetic: word.phonetic,
             vietnameseMeaning: word.vietnameseMeaning,
@@ -94,9 +113,14 @@ export const savedWordsAdapter = {
     writeStorage(next);
 
     if (getStoredSession()?.accessToken) {
-      const req = exists
-        ? vocabularyApi.unsaveWord(word.id).catch(() => undefined)
-        : vocabularyApi.saveWord(word.id).catch(() => undefined);
+      const req =
+        sourceType === 'ai_extension'
+          ? exists
+            ? dictionaryAiApi.unsaveExtendedWord(word.id).catch(() => undefined)
+            : dictionaryAiApi.saveExtendedWord(word.id).catch(() => undefined)
+          : exists
+            ? vocabularyApi.unsaveWord(word.id).catch(() => undefined)
+            : vocabularyApi.saveWord(word.id).catch(() => undefined);
       trackWrite(req);
     }
 

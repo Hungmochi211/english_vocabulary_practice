@@ -84,7 +84,7 @@ describe('AiToolsService — 4-POS Cloze Extensions within 3 Constitutional Tool
     expect(res.questions).toHaveLength(2);
 
     const homographQ = res.questions.find((q) => q.questionCode === 'POS-248');
-    expect(homographQ?.options.every((o) => /back \((n|v|adj|adv)\.\)/.test(o.text))).toBe(true);
+    expect(homographQ?.options.every((o) => o.text === 'back')).toBe(true);
 
     for (const call of dataSourceStub.query.mock.calls) {
       const sql = String(call[0]).trim().toUpperCase();

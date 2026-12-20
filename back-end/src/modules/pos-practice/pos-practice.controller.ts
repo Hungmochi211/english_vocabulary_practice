@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -49,6 +50,28 @@ export class PosPracticeController {
     @Body() dto: StartPosAttemptDto,
   ) {
     return this.posPracticeService.startAttempt(user.id, dto);
+  }
+
+  @Get('attempts/in-progress')
+  async getInProgressAttempts(@CurrentUser() user: AuthenticatedUser) {
+    return this.posPracticeService.getInProgressAttempts(user.id);
+  }
+
+  @Get('attempts/:attemptId')
+  async getAttemptForResume(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('attemptId', ParseIntPipe) attemptId: number,
+  ) {
+    return this.posPracticeService.getAttemptForResume(user.id, attemptId);
+  }
+
+  @Delete('attempts/:attemptId')
+  @HttpCode(HttpStatus.OK)
+  async discardInProgressAttempt(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('attemptId', ParseIntPipe) attemptId: number,
+  ) {
+    return this.posPracticeService.discardInProgressAttempt(user.id, attemptId);
   }
 
   @Post('attempts/:attemptId/check-answer')

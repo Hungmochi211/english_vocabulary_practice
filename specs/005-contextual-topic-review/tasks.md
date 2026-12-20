@@ -23,3 +23,10 @@
 - [x] `T012` [P] [US3] Viết Unit Tests `back-end/tests/unit/pos-ai-tutor.service.spec.ts` (Redis cache hit không trừ quota ngày, guardrail cấm lộ đáp án, fallback an toàn)
 - [x] `T013` [P] [US4] Viết Unit Tests `back-end/tests/unit/ai-tools-pos-extension.spec.ts` xác minh 3 tools mở rộng & bảo toàn backward-compatibility
 - [x] `T014` [US1] Chạy migration `005`, seed thật lên PostgreSQL Docker (`vocab-postgres`), xác minh ràng buộc SQL (Composite FK + CHECK) + idempotency + toàn bộ test suite & TypeScript build
+
+## Phase 6 — Cải thiện Chất lượng Chọn Đề & Kiểm tra Tổ hợp Bộ lọc trên Hub (US2-AS5..AS7)
+- [x] `T015` [US2] Cập nhật `spec.md`, `contracts/openapi.yaml`, `tasks.md` cho 3 cải thiện (`weakness_drill` trừ câu đã làm đúng lại, phân tầng chống lặp cho `standard`/`homograph_focus`, và `combinations` trên `/pos-practice/filters`)
+- [x] `T016` [P] [US2] Viết Unit Tests trong `back-end/tests/unit/pos-practice.service.spec.ts` cho `weakness_drill` (loại câu đã sửa đúng), chống lặp giữa các phiên liên tiếp, và `getFiltersOverview().combinations`
+- [x] `T017` [US2] Cập nhật `PosPracticeService` (`getFiltersOverview` trả `combinations`, `startAttempt` dùng trạng thái lần trả lời mới nhất `DISTINCT ON` + phân tầng chống lặp `rankByRecencyWithShuffle`)
+- [x] `T018` [US2] Cập nhật `posPractice.api.ts` và `PosClozePracticePage.tsx` đếm tức thì số câu khớp tổ hợp 4 bộ lọc trên Hub, khóa nút Bắt đầu khi 0 câu kèm nút Đặt lại bộ lọc, và cập nhật integration test `font-end/web/tests/integration/pos-cloze-practice.test.tsx`
+- [x] `T019` [US2] Chạy toàn bộ test suite & build kiểm chứng ở cả `back-end/` và `font-end/web/`

@@ -1094,7 +1094,7 @@ export class AiToolsService {
           String(f.word),
           String(f.partOfSpeech) as CorePartOfSpeech,
           capitalizeOptions,
-          requiresPosLabel,
+          false,
         ),
       }));
 

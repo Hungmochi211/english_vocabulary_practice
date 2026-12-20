@@ -57,4 +57,12 @@ export class SearchVocabDto {
   @Min(1, { message: 'limit must not be less than 1' })
   @Max(50, { message: 'limit must not be greater than 50' })
   limit?: number = 20;
+
+  @ApiPropertyOptional({ enum: ['all', 'oxford_3000', 'ai_extension'], default: 'all' })
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' && value.trim() === '' ? undefined : value))
+  @IsIn(['all', 'oxford_3000', 'ai_extension'], {
+    message: 'source must be one of all, oxford_3000, ai_extension',
+  })
+  source?: 'all' | 'oxford_3000' | 'ai_extension' = 'all';
 }

@@ -68,10 +68,10 @@ components:
 paths:
   /pos-practice/filters:
     get:
-      summary: Lấy thống kê bộ lọc (16 chủ đề, 4 cấp độ CEFR, 4 từ loại, số câu homograph)
+      summary: Lấy thống kê bộ lọc (16 chủ đề, 4 cấp độ CEFR, 4 từ loại, số câu homograph và ma trận tổ hợp combinations)
       responses:
         '200':
-          description: Thành công (bọc trong ApiEnvelope)
+          description: Thành công (bọc trong ApiEnvelope, kèm combinations[] để Hub đếm tức thì tổ hợp Chủ đề + CEFR + Từ loại + Chế độ)
 
   /pos-practice/attempts/start:
     post:
@@ -85,6 +85,35 @@ paths:
       responses:
         '201':
           description: Tạo phiên thành công
+
+  /pos-practice/attempts/in-progress:
+    get:
+      summary: Lấy danh sách các phiên luyện điền từ loại đang làm dở (status = in_progress) của học viên
+      responses:
+        '200':
+          description: Danh sách phiên đang dở kèm số câu đã làm
+
+  /pos-practice/attempts/{attemptId}:
+    get:
+      summary: Khôi phục đầy đủ phiên đang làm dở để học viên tiếp tục ngay tại câu tiếp theo
+      parameters:
+        - in: path
+          name: attemptId
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: Trả snapshot câu hỏi (ẩn đáp án câu chưa làm) cùng kết quả các câu đã làm
+    delete:
+      summary: Hủy một phiên đang làm dở (chỉ cho phép khi status = in_progress)
+      parameters:
+        - in: path
+          name: attemptId
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: Đã hủy phiên đang làm dở
 
   /pos-practice/attempts/{attemptId}/check-answer:
     post:

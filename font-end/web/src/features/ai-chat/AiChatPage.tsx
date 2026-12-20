@@ -21,6 +21,7 @@ import { ApiError } from '@/services/api/httpClient';
 import { useVocabularyAudio } from '@/hooks/useVocabularyAudio';
 import { Skeleton, useToast } from '@/components/common/CommonUi';
 import { DuoAiIcon, DuoSpeakerIcon } from '@/components/common/DuoIcons';
+import { InteractiveSentenceLookup } from '@/components/common/InteractiveSentenceLookup';
 import { MimiMascot } from '@/components/common/MimiMascot';
 import type {
   AiConversation,
@@ -36,6 +37,83 @@ const QUICK_PROMPTS = [
   'Mình hay nhầm từ loại nào nhất?',
   'Tạo 5 câu điền từ loại mức B1',
 ];
+
+const VIETNAMESE_DIACRITIC_RE =
+  /[àáảãạăắằẳẵặâấầẩẫậèéẻẽẹêếềểễệìíỉĩịòóỏõọôốồổỗộơớờởỡợùúủũụưứừửữựỳýỷỹỵđ]/i;
+
+function renderInteractiveAiContent(
+  content: string,
+  onQuotaUpdate?: (remaining: number, limit: number) => void,
+) {
+  const lines = content.split('\n');
+  return lines.map((line, lineIdx) => {
+    const trimmed = line.trim();
+    const isPureEnglishLine =
+      trimmed.length >= 6 &&
+      /[A-Za-z]{2,}/.test(trimmed) &&
+      !VIETNAMESE_DIACRITIC_RE.test(trimmed) &&
+      !/^[-*•\d.)\s]*$/.test(trimmed);
+
+    if (isPureEnglishLine) {
+      return (
+        <span key={`line-${lineIdx}`} className="block">
+          <InteractiveSentenceLookup
+            text={line}
+            sourceContextType="ai_chat"
+            inline
+            onQuotaUpdate={onQuotaUpdate}
+          />
+        </span>
+      );
+    }
+
+    // Also make quoted English phrases inside Vietnamese explanations clickable
+    const segments = line.split(/("[^"\n]{2,120}")/g);
+    const hasEnglishQuote = segments.some(
+      (seg) =>
+        seg.startsWith('"') &&
+        seg.endsWith('"') &&
+        /[A-Za-z]{2,}/.test(seg) &&
+        !VIETNAMESE_DIACRITIC_RE.test(seg),
+    );
+
+    if (hasEnglishQuote) {
+      return (
+        <span key={`line-${lineIdx}`} className="block">
+          {segments.map((seg, segIdx) => {
+            if (
+              seg.startsWith('"') &&
+              seg.endsWith('"') &&
+              /[A-Za-z]{2,}/.test(seg) &&
+              !VIETNAMESE_DIACRITIC_RE.test(seg)
+            ) {
+              const inner = seg.slice(1, -1);
+              return (
+                <span key={`seg-${segIdx}`}>
+                  &ldquo;
+                  <InteractiveSentenceLookup
+                    text={inner}
+                    sourceContextType="ai_chat"
+                    inline
+                    onQuotaUpdate={onQuotaUpdate}
+                  />
+                  &rdquo;
+                </span>
+              );
+            }
+            return <span key={`seg-${segIdx}`}>{seg}</span>;
+          })}
+        </span>
+      );
+    }
+
+    return (
+      <span key={`line-${lineIdx}`} className="block">
+        {line || '\u00A0'}
+      </span>
+    );
+  });
+}
 
 function cardToVocabItem(card: DetectedWordCard): VocabularyItem | null {
   if (!card.vocabularyId) return null;
@@ -359,7 +437,19 @@ export function AiChatPage() {
                             <span>Trợ lý AI LexiTag</span>
                           </div>
                         )}
-                        <p className="whitespace-pre-line">{msg.content}</p>
+                        {isUser ? (
+                          <p className="whitespace-pre-line">{msg.content}</p>
+                        ) : (
+                          <div className="space-y-0.5">
+                            {renderInteractiveAiContent(msg.content, (remaining, limit) => {
+                              setQuota((prev) =>
+                                prev
+                                  ? { ...prev, dailyRemaining: remaining, dailyLimit: limit }
+                                  : prev,
+                              );
+                            })}
+                          </div>
+                        )}
 
                         {/* Rich Vocabulary Anchor Cards */}
                         {!isUser && cards.length > 0 && (
@@ -397,6 +487,15 @@ export function AiChatPage() {
                                       {card.vietnameseMeaning}
                                     </span>
                                   </div>
+                                  {card.exampleEn && (
+                                    <p className="mt-1.5 text-[11px] font-semibold text-slate-700">
+                                      <InteractiveSentenceLookup
+                                        text={card.exampleEn}
+                                        sourceContextType="ai_chat"
+                                        inline
+                                      />
+                                    </p>
+                                  )}
 
                                   <div className="mt-2 flex flex-wrap items-center gap-1.5">
                                     <button

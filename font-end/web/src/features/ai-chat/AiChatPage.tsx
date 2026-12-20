@@ -22,6 +22,7 @@ import { useVocabularyAudio } from '@/hooks/useVocabularyAudio';
 import { Skeleton, useToast } from '@/components/common/CommonUi';
 import { DuoAiIcon, DuoSpeakerIcon } from '@/components/common/DuoIcons';
 import { MimiMascot } from '@/components/common/MimiMascot';
+import { CefrLevelBadge, PartOfSpeechBadge } from '@/components/common/VocabBadges';
 import type {
   AiConversation,
   AiQuotaStatus,
@@ -379,13 +380,9 @@ export function AiChatPage() {
                                       <strong className="font-heading text-sm font-extrabold text-slate-900">
                                         {card.word}
                                       </strong>
-                                      <span className="rounded bg-slate-900 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                                        {card.partOfSpeech}
-                                      </span>
+                                      <PartOfSpeechBadge pos={card.partOfSpeech} variant="mini" size="sm" />
                                       {card.cefrLevel && (
-                                        <span className="rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700">
-                                          {card.cefrLevel}
-                                        </span>
+                                        <CefrLevelBadge level={card.cefrLevel} variant="mini" size="sm" />
                                       )}
                                       {card.phonetic && (
                                         <span className="font-mono text-[11px] text-slate-500">

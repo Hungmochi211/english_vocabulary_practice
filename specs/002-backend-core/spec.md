@@ -47,6 +47,15 @@
 - Q: Hệ thống nên giới hạn các lần đăng nhập thất bại để giảm nguy cơ dò mật khẩu như thế nào? → A: Giới hạn theo cả tài khoản và địa chỉ IP, dùng ngưỡng cấu hình được và tạm hoãn yêu cầu đăng nhập khi vượt ngưỡng.
 - Q: Nếu Google trả về email chưa được xác thực, hệ thống nên xử lý đăng nhập thế nào? → A: Từ chối đăng nhập và yêu cầu người dùng xác thực email Google trước khi thử lại.
 
+### Session 2026-12-20
+
+- Q: Quản trị viên (Admin) cần thống kê phân tích và xuất dữ liệu báo cáo ra định dạng nào, gồm những bộ dữ liệu nào? → A: Bổ sung phân hệ **Thống kê & Xuất báo cáo Admin** (bảo vệ bằng RBAC `@Roles('admin')`, ghi `ADMIN_REPORT_EXPORTED` vào `audit_logs`):
+  - `GET /api/v1/admin/reports/analytics?from=YYYY-MM-DD&to=YYYY-MM-DD`: trả JSON tổng hợp KPI vận hành, xu hướng theo ngày (`daily_study_logs`, `quiz_attempts`, `users`), phân bố kho từ theo CEFR/Chủ đề, Top từ học viên hay sai nhất (`quiz_attempt_answers`), và bảng xem trước tiến độ học viên (`users`, `user_streaks`, `user_sm2_reviews`, `user_lesson_progress`).
+  - `GET /api/v1/admin/reports/export?type=all|overview|learners|vocabulary|audit_logs&format=xlsx|csv&from=...&to=...`: xuất trực tiếp file Excel (`.xlsx` dùng `ExcelJS`, `type=all` gồm 4 sheet tổng hợp) hoặc `.csv` (UTF-8 BOM `\uFEFF`, chống CSV Formula Injection), giới hạn khoảng lọc tối đa 365 ngày.
+- Q: Quản trị viên có thể tạo tài khoản người dùng mới và cấp/đặt lại mật khẩu cho người dùng không? → A: **Có.** Bổ sung 2 endpoint bảo vệ bằng `@Roles('admin')`:
+  - `POST /api/v1/admin/users`: tạo tài khoản mới (họ tên, email, mật khẩu đạt FR-002 băm `bcrypt` $\ge 10$ rounds, vai trò `learner`/`admin`, `targetLevel`), tự khởi tạo `user_streaks` và ghi `ADMIN_USER_CREATED` vào `audit_logs`.
+  - `POST /api/v1/admin/users/:userId/reset-password`: đặt lại mật khẩu mới (băm `bcrypt` $\ge 10$ rounds), tăng `token_version` và thu hồi toàn bộ `refresh_sessions` đang hoạt động của tài khoản đó, đồng thời ghi `ADMIN_USER_PASSWORD_RESET` vào `audit_logs`.
+
 ---
 
 ## User Scenarios & Testing *(mandatory)*

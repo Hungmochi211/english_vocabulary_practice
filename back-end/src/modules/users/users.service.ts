@@ -1,10 +1,13 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import * as bcrypt from 'bcrypt';
 import { DataSource } from 'typeorm';
 import { AuditService } from '../audit/audit.service';
 import {
   UpdateProfileDto,
   AdminPaginationQueryDto,
   AdminUpdateStatusDto,
+  AdminCreateUserDto,
+  AdminResetPasswordDto,
 } from './dto/users.dto';
 import { getTodayUtc7Date, addDaysUtc7 } from '../../common/utils/timezone.util';
 
@@ -210,6 +213,126 @@ export class UsersService {
     });
 
     return null;
+  }
+
+  async createUserByAdmin(
+    adminId: number,
+    dto: AdminCreateUserDto,
+    ipAddress?: string,
+  ) {
+    const normalizedEmail = dto.email.trim().toLowerCase();
+    const existing = await this.dataSource.query(
+      `SELECT id FROM users WHERE LOWER(email) = $1 LIMIT 1;`,
+      [normalizedEmail],
+    );
+    if (existing.length > 0) {
+      throw new ConflictException({
+        code: 'EMAIL_ALREADY_EXISTS',
+        message: 'Email này đã tồn tại trong hệ thống',
+        details: null,
+      });
+    }
+
+    const passwordHash = await bcrypt.hash(dto.password, 10);
+    const role = dto.role ?? 'learner';
+    const targetLevel = dto.targetLevel ?? 'B1';
+
+    const inserted = await this.dataSource.query(
+      `
+      INSERT INTO users (
+        email, password_hash, full_name, target_level, role, auth_provider, email_reminder_enabled, is_active
+      )
+      VALUES ($1, $2, $3, $4::cefr_level_enum, $5::user_role_enum, 'local'::auth_provider_enum, TRUE, TRUE)
+      RETURNING
+        id,
+        email,
+        full_name AS "fullName",
+        role,
+        target_level AS "targetLevel",
+        is_active AS "isActive",
+        created_at AS "createdAt";
+      `,
+      [normalizedEmail, passwordHash, dto.fullName.trim(), targetLevel, role],
+    );
+
+    const newUser = inserted[0];
+
+    await this.dataSource.query(
+      `
+      INSERT INTO user_streaks (user_id, current_streak, longest_streak)
+      VALUES ($1, 0, 0)
+      ON CONFLICT (user_id) DO NOTHING;
+      `,
+      [newUser.id],
+    );
+
+    await this.auditService.log({
+      actorUserId: adminId,
+      action: 'ADMIN_USER_CREATED',
+      targetType: 'user',
+      targetId: newUser.id,
+      status: 'SUCCESS',
+      ipAddress,
+    });
+
+    return {
+      ...newUser,
+      currentStreak: 0,
+    };
+  }
+
+  async resetUserPasswordByAdmin(
+    adminId: number,
+    targetUserId: number,
+    dto: AdminResetPasswordDto,
+    ipAddress?: string,
+  ) {
+    const passwordHash = await bcrypt.hash(dto.newPassword, 10);
+
+    const updated = await this.dataSource.query(
+      `
+      UPDATE users
+      SET password_hash = $1,
+          token_version = token_version + 1,
+          updated_at = NOW()
+      WHERE id = $2
+      RETURNING id, email;
+      `,
+      [passwordHash, targetUserId],
+    );
+
+    const updatedRows = Array.isArray(updated[0]) ? updated[0] : updated;
+    if (updatedRows.length === 0) {
+      throw new NotFoundException({
+        code: 'USER_NOT_FOUND',
+        message: 'Người dùng không tồn tại',
+        details: null,
+      });
+    }
+
+    await this.dataSource.query(
+      `
+      UPDATE refresh_sessions
+      SET is_revoked = TRUE, revoked_at = COALESCE(revoked_at, NOW())
+      WHERE user_id = $1 AND is_revoked = FALSE;
+      `,
+      [targetUserId],
+    );
+
+    await this.auditService.log({
+      actorUserId: adminId,
+      action: 'ADMIN_USER_PASSWORD_RESET',
+      targetType: 'user',
+      targetId: targetUserId,
+      status: 'SUCCESS',
+      ipAddress,
+    });
+
+    return {
+      userId: targetUserId,
+      email: updatedRows[0].email,
+      sessionsRevoked: true,
+    };
   }
 
   async listAuditLogsPaginated(query: AdminPaginationQueryDto) {

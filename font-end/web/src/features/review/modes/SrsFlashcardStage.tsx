@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import { AudioPlayerControls } from '@/components/common/AudioPlayerControls';
+import { CefrLevelBadge, PartOfSpeechBadge } from '@/components/common/VocabBadges';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
 import type { DueReviewItem } from '@/types/models';
 
@@ -63,9 +64,10 @@ export function SrsFlashcardStage({ item, onRate }: SrsFlashcardStageProps) {
       </div>
 
       <div className="rounded-3xl border-2 border-[#E5E5E5] bg-slate-50/60 p-6 text-center sm:p-8">
-        <span className="inline-block rounded-xl border-2 border-slate-200 bg-white px-3 py-1 text-xs font-extrabold text-slate-700">
-          {item.cefrLevel} • {item.partOfSpeech}
-        </span>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <CefrLevelBadge level={item.cefrLevel} variant="icon" size="md" />
+          <PartOfSpeechBadge pos={item.partOfSpeech} variant="icon" size="md" />
+        </div>
         <h3 className="mt-4 font-heading text-4xl font-extrabold tracking-tight text-slate-900 sm:text-5xl">
           {item.word}
         </h3>

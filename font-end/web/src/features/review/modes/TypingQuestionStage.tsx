@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Lightbulb } from 'lucide-react';
+import { PartOfSpeechBadge } from '@/components/common/VocabBadges';
 import type { QuizQuestion } from '@/types/models';
 
 export interface TypingQuestionStageProps {
@@ -24,9 +25,7 @@ export function TypingQuestionStage({
           Gõ từ tiếng Anh
         </span>
         {question.prompt.partOfSpeech && (
-          <span className="rounded-xl border-2 border-slate-200 bg-slate-50 px-3 py-1 text-xs font-extrabold text-slate-600">
-            Loại từ: {question.prompt.partOfSpeech}
-          </span>
+          <PartOfSpeechBadge pos={question.prompt.partOfSpeech} variant="icon" size="sm" />
         )}
       </div>
 

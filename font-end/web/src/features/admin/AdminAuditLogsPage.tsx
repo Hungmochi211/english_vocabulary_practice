@@ -1,7 +1,6 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Users } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { adminApi } from '@/services/api/admin.api';
 import { EmptyState, ErrorRetryBox, Skeleton } from '@/components/common/CommonUi';
 
@@ -18,27 +17,24 @@ export function AdminAuditLogsPage() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs sm:flex-row sm:items-center">
-        <div>
-          <Link
-            to="/admin"
-            className="inline-flex items-center gap-1 text-xs font-bold text-slate-500 hover:text-slate-900"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Về Tổng quan Quản trị</span>
-          </Link>
-          <h1 className="mt-1 font-heading text-2xl font-extrabold text-slate-900">
-            Nhật ký Kiểm toán
-          </h1>
+      <header className="rounded-3xl border-2 border-[#E5E5E5] border-b-4 bg-white p-6">
+        <div className="flex items-center gap-3.5">
+          <img
+            src="/icons/admin/svg/audit-active.svg"
+            alt=""
+            aria-hidden="true"
+            className="h-10 w-10 shrink-0 select-none"
+            draggable={false}
+          />
+          <div>
+            <h1 className="font-heading text-2xl font-extrabold text-slate-900">
+              Nhật ký Kiểm toán
+            </h1>
+            <p className="mt-0.5 text-xs font-medium text-slate-500">
+              Xem lại lịch sử các thao tác quản lý mới nhất để dễ đối chiếu khi cần.
+            </p>
+          </div>
         </div>
-
-        <Link
-          to="/admin/users"
-          className="inline-flex items-center gap-1.5 self-start rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-bold text-slate-800 hover:bg-slate-100 sm:self-auto"
-        >
-          <Users className="h-4 w-4" />
-          <span>Quản lý Học viên</span>
-        </Link>
       </header>
 
       {logsQuery.isError ? (
@@ -57,15 +53,15 @@ export function AdminAuditLogsPage() {
           description="Các thao tác quản trị hệ thống sẽ tự động được ghi nhận tại đây."
         />
       ) : (
-        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
+        <section className="overflow-hidden rounded-3xl border-2 border-[#E5E5E5] border-b-4 bg-white">
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-xs font-bold uppercase text-slate-500">
-                  <th className="px-4 py-3">Hành động</th>
-                  <th className="px-4 py-3">Người thực hiện</th>
-                  <th className="px-4 py-3">Đối tượng</th>
-                  <th className="px-4 py-3">Thời điểm</th>
+                <tr className="border-b-2 border-slate-200 bg-slate-100 text-xs font-extrabold uppercase tracking-wide text-slate-700">
+                  <th className="px-5 py-3.5">Hành động</th>
+                  <th className="px-5 py-3.5">Người thực hiện</th>
+                  <th className="px-5 py-3.5">Đối tượng</th>
+                  <th className="px-5 py-3.5">Thời điểm</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -91,7 +87,7 @@ export function AdminAuditLogsPage() {
             </table>
           </div>
 
-          <div className="flex items-center justify-between border-t border-slate-100 px-4 py-3 text-xs text-slate-600">
+          <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-5 py-3 text-xs font-bold text-slate-600">
             <span>
               Trang {page} / {totalPages}
             </span>
@@ -100,17 +96,19 @@ export function AdminAuditLogsPage() {
                 type="button"
                 disabled={page <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="rounded-lg border border-slate-200 px-3 py-1.5 font-semibold disabled:opacity-40"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-extrabold text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
               >
-                Trang trước
+                <ChevronLeft className="h-3.5 w-3.5" />
+                <span>Trang trước</span>
               </button>
               <button
                 type="button"
                 disabled={page >= totalPages}
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="rounded-lg border border-slate-200 px-3 py-1.5 font-semibold disabled:opacity-40"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-extrabold text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
               >
-                Trang sau
+                <span>Trang sau</span>
+                <ChevronRight className="h-3.5 w-3.5" />
               </button>
             </div>
           </div>

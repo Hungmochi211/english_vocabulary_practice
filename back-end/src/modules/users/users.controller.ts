@@ -2,6 +2,7 @@ import {
   Controller,
   Get,
   Patch,
+  Post,
   Body,
   Param,
   Query,
@@ -16,6 +17,8 @@ import {
   UpdateProfileDto,
   AdminPaginationQueryDto,
   AdminUpdateStatusDto,
+  AdminCreateUserDto,
+  AdminResetPasswordDto,
 } from './dto/users.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
@@ -59,6 +62,15 @@ export class AdminController {
     return this.usersService.listUsersPaginated(query);
   }
 
+  @Post('users')
+  async createUser(
+    @CurrentUser() admin: AuthenticatedUser,
+    @Body() dto: AdminCreateUserDto,
+    @Req() req: Request,
+  ) {
+    return this.usersService.createUserByAdmin(admin.id, dto, req.ip);
+  }
+
   @Patch('users/:userId/status')
   async updateUserStatus(
     @CurrentUser() admin: AuthenticatedUser,
@@ -67,6 +79,16 @@ export class AdminController {
     @Req() req: Request,
   ) {
     return this.usersService.updateUserStatus(admin.id, userId, dto, req.ip);
+  }
+
+  @Post('users/:userId/reset-password')
+  async resetUserPassword(
+    @CurrentUser() admin: AuthenticatedUser,
+    @Param('userId', ParseIntPipe) userId: number,
+    @Body() dto: AdminResetPasswordDto,
+    @Req() req: Request,
+  ) {
+    return this.usersService.resetUserPasswordByAdmin(admin.id, userId, dto, req.ip);
   }
 
   @Get('audit-logs')

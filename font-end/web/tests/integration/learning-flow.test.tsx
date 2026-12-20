@@ -83,13 +83,15 @@ describe('T021 - US2: Dashboard Overview & 2-Step Learning Flow', () => {
     });
     expect(screen.getByText(/yên bình, thanh bình/i)).toBeInTheDocument();
 
-    // Next card 2 (phone) and open it
+    // Next card 2 (phone) and open it -> should also display otherForms section
     await user.click(screen.getByRole('button', { name: /Thẻ tiếp theo/i }));
     expect(await screen.findByText('phone')).toBeInTheDocument();
+    expect(screen.getByText(/\+1 loại từ khác/i)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Lật thẻ|Xem nghĩa/i }));
     await waitFor(() => {
       expect(screen.getByTestId('study-progress')).toHaveTextContent('2 / 3');
     });
+    expect(screen.getByTestId('other-forms-section')).toHaveTextContent('gọi điện thoại');
 
     // Next card 3 (go) and open it
     await user.click(screen.getByRole('button', { name: /Thẻ tiếp theo/i }));

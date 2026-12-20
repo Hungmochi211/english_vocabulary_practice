@@ -44,6 +44,9 @@ const AdminAuditLogsPage = lazy(() =>
 const AdminSupportPage = lazy(() =>
   import('@/features/admin/AdminSupportPage').then((m) => ({ default: m.AdminSupportPage })),
 );
+const AdminContentPage = lazy(() =>
+  import('@/features/admin/AdminContentPage').then((m) => ({ default: m.AdminContentPage })),
+);
 
 function RouteSkeleton() {
   return (
@@ -55,16 +58,27 @@ function RouteSkeleton() {
 }
 
 function GuestOnlyRoute() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isAdmin } = useAuth();
   const location = useLocation();
   if (isAuthenticated) {
     const params = new URLSearchParams(location.search);
     const redirect = params.get('redirect');
+    const defaultTarget = isAdmin ? '/admin' : '/';
     const safeTarget =
-      redirect && redirect.startsWith('/') && !redirect.startsWith('//') ? redirect : '/';
+      redirect && redirect.startsWith('/') && !redirect.startsWith('//')
+        ? redirect
+        : defaultTarget;
     return <Navigate to={safeTarget} replace />;
   }
   return <Outlet />;
+}
+
+function HomeRoute() {
+  const { isAdmin } = useAuth();
+  if (isAdmin) {
+    return <Navigate to="/admin" replace />;
+  }
+  return <DashboardPage />;
 }
 
 function ProtectedRoute() {
@@ -104,7 +118,7 @@ export function AppRoutes() {
 
         <Route element={<ProtectedRoute />}>
           <Route element={<AppShell />}>
-            <Route path="/" element={<DashboardPage />} />
+            <Route path="/" element={<HomeRoute />} />
             <Route path="/courses" element={<CoursesRoadmapPage />} />
             <Route path="/courses/:lessonId/study" element={<LessonStudyPage />} />
             <Route path="/courses/:lessonId/practice" element={<LessonPracticePage />} />
@@ -118,6 +132,16 @@ export function AppRoutes() {
 
             <Route element={<AdminRoute />}>
               <Route path="/admin" element={<AdminDashboardPage />} />
+              <Route path="/admin/reports" element={<Navigate to="/admin" replace />} />
+              <Route path="/admin/content" element={<AdminContentPage />} />
+              <Route
+                path="/admin/vocabularies"
+                element={<Navigate to="/admin/content?tab=vocabularies" replace />}
+              />
+              <Route
+                path="/admin/lessons"
+                element={<Navigate to="/admin/content?tab=lessons" replace />}
+              />
               <Route path="/admin/users" element={<AdminUsersPage />} />
               <Route path="/admin/audit-logs" element={<AdminAuditLogsPage />} />
               <Route path="/admin/support" element={<AdminSupportPage />} />

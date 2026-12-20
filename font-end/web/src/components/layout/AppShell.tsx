@@ -4,7 +4,6 @@ import { useQuery } from '@tanstack/react-query';
 import {
   ChevronUp,
   Menu,
-  Shield,
   X,
 } from 'lucide-react';
 import { useAuth } from '@/app/AuthProvider';
@@ -26,6 +25,44 @@ const NAV_ITEMS = [
   { to: '/dictionary', label: 'Tra từ', iconSrc: '/icons/nav/dictionary.svg' },
   { to: '/ai-chat', label: 'Trợ lý AI', iconSrc: '/icons/nav/assistant.svg' },
   { to: '/history', label: 'Lịch sử', iconSrc: '/icons/nav/history.svg' },
+];
+
+const ADMIN_NAV_ITEMS = [
+  {
+    to: '/admin',
+    label: 'Tổng quan & Báo cáo',
+    iconSrc: '/icons/admin/svg/dashboard.svg',
+    activeIconSrc: '/icons/admin/svg/dashboard-active.svg',
+    end: true,
+  },
+  {
+    to: '/admin/content',
+    label: 'Từ vựng & Bài học',
+    iconSrc: '/icons/admin/svg/content.svg',
+    activeIconSrc: '/icons/admin/svg/content-active.svg',
+    end: false,
+  },
+  {
+    to: '/admin/users',
+    label: 'Quản lý Học viên',
+    iconSrc: '/icons/admin/svg/users.svg',
+    activeIconSrc: '/icons/admin/svg/users-active.svg',
+    end: false,
+  },
+  {
+    to: '/admin/support',
+    label: 'Hỗ trợ & Góp ý',
+    iconSrc: '/icons/admin/svg/support.svg',
+    activeIconSrc: '/icons/admin/svg/support-active.svg',
+    end: false,
+  },
+  {
+    to: '/admin/audit-logs',
+    label: 'Nhật ký Kiểm toán',
+    iconSrc: '/icons/admin/svg/audit.svg',
+    activeIconSrc: '/icons/admin/svg/audit-active.svg',
+    end: false,
+  },
 ];
 
 const FULL_BLEED_PATHS = new Set([
@@ -67,10 +104,12 @@ export function AppShell() {
   const { data: overview } = useQuery({
     queryKey: ['stats', 'overview'],
     queryFn: () => statsApi.getOverview(),
+    enabled: !isAdmin,
   });
 
   useKeyboardShortcuts({
     onQuickSearch: () => {
+      if (isAdmin) return;
       navigate('/dictionary');
       window.setTimeout(() => searchInputRef.current?.focus(), 40);
     },
@@ -124,7 +163,7 @@ export function AppShell() {
           <button
             type="button"
             onClick={() => {
-              navigate('/');
+              navigate(isAdmin ? '/admin' : '/');
               setDrawerOpen(false);
             }}
             className="flex cursor-pointer items-center gap-2.5 text-left"
@@ -137,9 +176,19 @@ export function AppShell() {
               draggable={false}
               className="h-11 w-11 shrink-0 select-none object-contain"
             />
-            <strong className="font-heading text-2xl font-extrabold leading-none tracking-tight text-[#FF9600]">
-              LexiTag
-            </strong>
+            <div className="flex flex-col items-start">
+              <strong className="block font-heading text-2xl font-extrabold leading-none tracking-tight text-[#FF9600]">
+                LexiTag
+              </strong>
+              {isAdmin && (
+                <img
+                  src="/icons/admin/svg/admin.svg"
+                  alt="Admin"
+                  draggable={false}
+                  className="mt-1 h-[18px] w-auto select-none"
+                />
+              )}
+            </div>
           </button>
           <button
             type="button"
@@ -151,69 +200,92 @@ export function AppShell() {
           </button>
         </div>
 
-        <nav aria-label="Điều hướng chính" className="flex flex-1 flex-col gap-1.5">
-          {NAV_ITEMS.map(({ to, label, iconSrc, end }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={end}
-              onClick={() => setDrawerOpen(false)}
-              className={({ isActive }) =>
-                `group flex items-center gap-3.5 rounded-2xl px-3.5 py-2.5 text-[15px] font-extrabold transition ${
-                  isActive
-                    ? 'border-2 border-[#84D8FF] bg-[#DDF4FF] text-[#1899D6]'
-                    : 'border-2 border-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                }`
-              }
-            >
-              <img
-                src={iconSrc}
-                alt=""
-                aria-hidden="true"
-                width={28}
-                height={28}
-                draggable={false}
-                className="h-7 w-7 shrink-0 select-none object-contain transition-transform duration-150 group-hover:scale-110"
-              />
-              <span>{label}</span>
-            </NavLink>
-          ))}
+        <nav aria-label={isAdmin ? 'Điều hướng quản trị' : 'Điều hướng chính'} className="flex flex-1 flex-col gap-1.5">
+          {isAdmin ? (
+            <>
+              <p className="px-3 pb-1 text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
+                Khu vực quản lý
+              </p>
+              {ADMIN_NAV_ITEMS.map(({ to, label, iconSrc, activeIconSrc, end }) => (
+                <NavLink
+                  key={to}
+                  to={to}
+                  end={end}
+                  onClick={() => setDrawerOpen(false)}
+                  className={({ isActive }) =>
+                    `group flex items-center gap-3.5 rounded-2xl px-3.5 py-2.5 text-[15px] font-extrabold transition ${
+                      isActive
+                        ? 'border-2 border-[#FFC800] bg-[#FFFBEB] text-[#B45309]'
+                        : 'border-2 border-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                    }`
+                  }
+                >
+                  {({ isActive }) => (
+                    <>
+                      <img
+                        src={isActive ? activeIconSrc : iconSrc}
+                        alt=""
+                        aria-hidden="true"
+                        width={28}
+                        height={28}
+                        draggable={false}
+                        className="h-7 w-7 shrink-0 select-none object-contain transition-transform duration-150 group-hover:scale-110"
+                      />
+                      <span>{label}</span>
+                    </>
+                  )}
+                </NavLink>
+              ))}
+            </>
+          ) : (
+            <>
+              {NAV_ITEMS.map(({ to, label, iconSrc, end }) => (
+                <NavLink
+                  key={to}
+                  to={to}
+                  end={end}
+                  onClick={() => setDrawerOpen(false)}
+                  className={({ isActive }) =>
+                    `group flex items-center gap-3.5 rounded-2xl px-3.5 py-2.5 text-[15px] font-extrabold transition ${
+                      isActive
+                        ? 'border-2 border-[#84D8FF] bg-[#DDF4FF] text-[#1899D6]'
+                        : 'border-2 border-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                    }`
+                  }
+                >
+                  <img
+                    src={iconSrc}
+                    alt=""
+                    aria-hidden="true"
+                    width={28}
+                    height={28}
+                    draggable={false}
+                    className="h-7 w-7 shrink-0 select-none object-contain transition-transform duration-150 group-hover:scale-110"
+                  />
+                  <span>{label}</span>
+                </NavLink>
+              ))}
 
-          <button
-            type="button"
-            onClick={() => {
-              setDrawerOpen(false);
-              window.dispatchEvent(new CustomEvent(OPEN_SUPPORT_WIDGET_EVENT));
-            }}
-            className="group flex w-full cursor-pointer items-center gap-3.5 rounded-2xl border-2 border-transparent px-3.5 py-2.5 text-left text-[15px] font-extrabold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
-          >
-            <img
-              src={isDark ? '/icons/nav/support-dark.svg' : '/icons/nav/support.svg'}
-              alt=""
-              aria-hidden="true"
-              width={28}
-              height={28}
-              draggable={false}
-              className="h-7 w-7 shrink-0 select-none object-contain transition-transform duration-150 group-hover:scale-110"
-            />
-            <span>Hỗ trợ</span>
-          </button>
-
-          {isAdmin && (
-            <NavLink
-              to="/admin"
-              onClick={() => setDrawerOpen(false)}
-              className={({ isActive }) =>
-                `mt-2 flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
-                  isActive
-                    ? 'border border-amber-200 bg-amber-50 text-amber-800'
-                    : 'text-amber-700 hover:bg-amber-50/70'
-                }`
-              }
-            >
-              <Shield className="h-4.5 w-4.5" />
-              <span>Quản trị hệ thống</span>
-            </NavLink>
+              <button
+                type="button"
+                onClick={() => {
+                  setDrawerOpen(false);
+                  window.dispatchEvent(new CustomEvent(OPEN_SUPPORT_WIDGET_EVENT));
+                }}
+                className="group flex w-full cursor-pointer items-center gap-3.5 rounded-2xl border-2 border-transparent px-3.5 py-2.5 text-left text-[15px] font-extrabold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+              >
+                <img
+                  src={isDark ? '/icons/nav/support-dark.svg' : '/icons/nav/support.svg'}
+                  alt=""
+                  aria-hidden="true"
+                  width={28}
+                  height={28}
+                  draggable={false}
+                  className="h-7 w-7 shrink-0 select-none object-contain transition-transform duration-150 group-hover:scale-110"
+                />
+                <span>Hỗ trợ</span>
+              </button>
+            </>
           )}
         </nav>
 
@@ -314,8 +386,20 @@ export function AppShell() {
               <strong className="block truncate text-sm font-extrabold text-slate-900">
                 {displayName}
               </strong>
-              <span className="block truncate text-xs font-bold text-slate-500">
-                {isAdmin ? 'Admin' : 'Học viên'} · {user?.targetLevel || 'B2'}
+              <span className="flex items-center gap-1 truncate text-xs font-bold text-slate-500">
+                {isAdmin ? (
+                  <>
+                    <img
+                      src="/icons/admin/svg/shield.svg"
+                      alt=""
+                      aria-hidden="true"
+                      className="h-3.5 w-3.5 shrink-0 select-none"
+                    />
+                    <span>Quản trị viên</span>
+                  </>
+                ) : (
+                  `Học viên · ${user?.targetLevel || 'B2'}`
+                )}
               </span>
             </div>
 
@@ -327,29 +411,31 @@ export function AppShell() {
             />
           </button>
 
-          {/* Row 2: Always-visible Streak, XP, and Notification Bell */}
-          <div className="mt-1.5 flex items-center justify-between gap-2 px-1.5">
-            <div className="flex items-center gap-3">
-              <span
-                title="Chuỗi ngày học liên tiếp"
-                className="inline-flex items-center gap-1 text-xs font-extrabold text-[#B45309]"
-              >
-                <DuoFlameIcon size={17} />
-                <span>{streakDays} ngày</span>
-              </span>
+          {/* Row 2: Always-visible Streak, XP, and Notification Bell (learner only) */}
+          {!isAdmin && (
+            <div className="mt-1.5 flex items-center justify-between gap-2 px-1.5">
+              <div className="flex items-center gap-3">
+                <span
+                  title="Chuỗi ngày học liên tiếp"
+                  className="inline-flex items-center gap-1 text-xs font-extrabold text-[#B45309]"
+                >
+                  <DuoFlameIcon size={17} />
+                  <span>{streakDays} ngày</span>
+                </span>
 
-              <span
-                title="Tổng điểm XP tích lũy"
-                data-testid="topbar-xp"
-                className="inline-flex items-center gap-1 text-xs font-extrabold text-slate-800"
-              >
-                <DuoBoltIcon size={17} />
-                <span>{formatXp(totalXp)} XP</span>
-              </span>
+                <span
+                  title="Tổng điểm XP tích lũy"
+                  data-testid="topbar-xp"
+                  className="inline-flex items-center gap-1 text-xs font-extrabold text-slate-800"
+                >
+                  <DuoBoltIcon size={17} />
+                  <span>{formatXp(totalXp)} XP</span>
+                </span>
+              </div>
+
+              <NotificationBell placement="up" />
             </div>
-
-            <NotificationBell placement="up" />
-          </div>
+          )}
 
           {/* Screen-reader / keyboard quick actions */}
           <div className="sr-only">
@@ -414,7 +500,7 @@ export function AppShell() {
         onCancel={() => setLogoutOpen(false)}
       />
 
-      <FloatingSupportWidget />
+      {!isAdmin && <FloatingSupportWidget />}
     </div>
   );
 }

@@ -266,6 +266,37 @@ components:
           type: integer
           nullable: true
           example: 1
+        otherForms:
+          type: array
+          description: Các loại từ phụ khác của cùng từ gốc trong cùng cấp độ và chủ đề (chỉ hiển thị tham khảo trên thẻ Flashcard, không lặp thành thẻ học riêng)
+          items:
+            $ref: '#/components/schemas/VocabularyOtherForm'
+
+    VocabularyOtherForm:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 102
+        partOfSpeech:
+          type: string
+          example: v.
+        phonetic:
+          type: string
+          example: /kjʊr/
+        vietnameseMeaning:
+          type: string
+          example: chữa khỏi, chữa bệnh
+        exampleEn:
+          type: string
+          example: Will you be able to cure him, Doctor?
+        exampleVi:
+          type: string
+          example: Bác sĩ có thể chữa khỏi cho anh ấy không?
+        audioUrl:
+          type: string
+          nullable: true
+          example: https://www.oxfordlearnersdictionaries.com/media/english/us_pron/c/cur/cure_/cure__us_1.mp3
 
     TopicsResponse:
       type: object

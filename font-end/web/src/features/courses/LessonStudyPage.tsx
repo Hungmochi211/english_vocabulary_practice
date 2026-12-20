@@ -11,6 +11,7 @@ import {
   DuoPlayIcon,
 } from '@/components/common/DuoIcons';
 import { MimiMascot } from '@/components/common/MimiMascot';
+import { CefrLevelBadge, PartOfSpeechBadge } from '@/components/common/VocabBadges';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
 import { ErrorRetryBox, Skeleton, useToast } from '@/components/common/CommonUi';
 import { ApiError } from '@/services/api/httpClient';
@@ -146,14 +147,6 @@ export function LessonStudyPage() {
     (wordCount > 0 && openedCount >= wordCount);
   const remainingCards = Math.max(0, wordCount - openedCount);
 
-  const posBadges = useMemo(() => {
-    if (!currentVocab?.partOfSpeech) return [];
-    return currentVocab.partOfSpeech
-      .split(',')
-      .map((item) => item.trim())
-      .filter(Boolean);
-  }, [currentVocab?.partOfSpeech]);
-
   function handleFlipCard() {
     if (!currentVocab) return;
     const nextFlipped = !isFlipped;
@@ -257,17 +250,13 @@ export function LessonStudyPage() {
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-xl bg-[#FF9600]/15 px-3 py-1 text-sm font-extrabold text-[#D97706]">
-                {currentVocab.cefrLevel}
-              </span>
-              {posBadges.map((pos) => (
-                <span
-                  key={pos}
-                  className="rounded-xl border-2 border-slate-200 bg-slate-50 px-3 py-1 text-sm font-bold text-slate-700"
-                >
-                  {pos}
+              <CefrLevelBadge level={currentVocab.cefrLevel} variant="icon" size="md" />
+              <PartOfSpeechBadge pos={currentVocab.partOfSpeech} variant="icon" size="md" />
+              {currentVocab.otherForms && currentVocab.otherForms.length > 0 && (
+                <span className="rounded-xl border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-extrabold text-amber-700">
+                  +{currentVocab.otherForms.length} loại từ khác
                 </span>
-              ))}
+              )}
             </div>
 
             {openedIds.includes(currentVocab.id) ? (
@@ -320,6 +309,47 @@ export function LessonStudyPage() {
                   {currentVocab.exampleVi}
                 </p>
               </div>
+
+              {currentVocab.otherForms && currentVocab.otherForms.length > 0 && (
+                <div
+                  data-testid="other-forms-section"
+                  className="mt-5 border-t-2 border-amber-200/70 pt-4"
+                >
+                  <p className="text-xs font-extrabold uppercase tracking-wider text-[#D97706]">
+                    Loại từ khác
+                  </p>
+                  <div className="mt-2.5 space-y-2.5">
+                    {currentVocab.otherForms.map((form) => (
+                      <div
+                        key={form.id}
+                        className="rounded-xl border border-amber-200/90 bg-white/85 px-4 py-3"
+                      >
+                        <div className="flex flex-wrap items-center gap-2">
+                          <PartOfSpeechBadge pos={form.partOfSpeech} variant="mini" size="sm" />
+                          <span className="font-heading text-base font-extrabold text-slate-900">
+                            {form.vietnameseMeaning}
+                          </span>
+                          {form.phonetic && form.phonetic !== currentVocab.phonetic && (
+                            <span className="font-mono text-xs text-slate-500">
+                              {form.phonetic}
+                            </span>
+                          )}
+                        </div>
+                        {form.exampleEn && (
+                          <p className="mt-1.5 text-sm font-semibold text-slate-800">
+                            <HighlightedSentence sentence={form.exampleEn} word={currentVocab.word} />
+                          </p>
+                        )}
+                        {form.exampleVi && (
+                          <p className="mt-0.5 text-xs font-medium text-slate-600">
+                            {form.exampleVi}
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           ) : (
             <div className="rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/70 p-7 text-center text-base font-medium text-slate-500">

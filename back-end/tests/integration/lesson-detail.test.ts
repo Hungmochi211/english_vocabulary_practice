@@ -50,7 +50,11 @@ describe('Lesson Detail API Integration Tests (US3)', () => {
         }),
       );
       expect('audioUrl' in v).toBe(true);
+      expect(Array.isArray(v.otherForms)).toBe(true);
     });
+
+    const uniqueWords = new Set(vocabularies.map((v: { word: string }) => v.word.toLowerCase()));
+    expect(uniqueWords.size).toBe(vocabularies.length);
   });
 
   it('US3-AS3: Gửi GET /api/v1/lessons/999999 -> trả về mã 404 Not Found với envelope LESSON_NOT_FOUND', async () => {

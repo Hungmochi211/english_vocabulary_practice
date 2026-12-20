@@ -21,6 +21,8 @@ import { statsApi } from '@/services/api/stats.api';
 import { EmptyState, ErrorRetryBox, Skeleton } from '@/components/common/CommonUi';
 import { CustomSelect } from '@/components/common/CustomSelect';
 import { MimiMascot, type MimiMood } from '@/components/common/MimiMascot';
+import { CefrLevelBadge } from '@/components/common/VocabBadges';
+import { StageBadge } from '@/components/common/StageBadge';
 import { formatXp } from '@/utils/formatters';
 import type { CefrLevel, LessonProgressItem } from '@/types/models';
 
@@ -262,9 +264,8 @@ export function CoursesRoadmapPage() {
                     >
                       <div>
                         <div className="flex flex-wrap items-center gap-2.5">
-                          <span className={`rounded-lg px-3 py-1 text-xs font-extrabold uppercase tracking-wider ${theme.badge}`}>
-                            CHẶNG {unit.unitNumber} • {unit.cefrLevel}
-                          </span>
+                          <StageBadge stage={unit.unitNumber} completed={unitAllDone} />
+                          <CefrLevelBadge level={unit.cefrLevel} variant="icon" size="sm" />
                           <span className="text-sm font-bold text-white/90">
                             {unitDoneCount}/{unit.lessons.length} bài hoàn thành
                           </span>

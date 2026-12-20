@@ -20,6 +20,7 @@ import {
   matchesVietnameseOrEnglish,
 } from '@/utils/fuzzySearch';
 import { AudioPlayerControls } from '@/components/common/AudioPlayerControls';
+import { CefrLevelBadge, PartOfSpeechBadge } from '@/components/common/VocabBadges';
 import { EmptyState, ErrorRetryBox, Skeleton, useToast } from '@/components/common/CommonUi';
 import { CustomSelect } from '@/components/common/CustomSelect';
 import { DuoSparkleIcon } from '@/components/common/DuoIcons';
@@ -552,16 +553,12 @@ export function DictionaryPage() {
                         onClick={() => setSelectedWordId(item.id)}
                         className="min-w-0 flex-1 cursor-pointer p-3.5 text-left"
                       >
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <strong className="font-heading text-base font-extrabold text-slate-900">
                             {item.word}
                           </strong>
-                          <span className="rounded-lg bg-[#FF9600]/15 px-2 py-0.5 text-[11px] font-extrabold text-[#D97706]">
-                            {item.cefrLevel}
-                          </span>
-                          <span className="text-xs font-bold text-slate-500">
-                            ({item.partOfSpeech})
-                          </span>
+                          <CefrLevelBadge level={item.cefrLevel} variant="mini" size="sm" />
+                          <PartOfSpeechBadge pos={item.partOfSpeech} variant="mini" size="sm" />
                         </div>
                         <p className="mt-1 truncate text-sm font-medium text-slate-600">
                           {item.vietnameseMeaning}
@@ -613,21 +610,8 @@ export function DictionaryPage() {
                 <div className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-slate-100 pb-5">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-xl bg-[#FF9600] px-3 py-1 text-xs font-extrabold text-white">
-                        {selectedVocab.cefrLevel}
-                      </span>
-                      {selectedVocab.partOfSpeech
-                        .split(',')
-                        .map((pos) => pos.trim())
-                        .filter(Boolean)
-                        .map((pos) => (
-                          <span
-                            key={pos}
-                            className="rounded-xl border-2 border-slate-200 bg-slate-50 px-3 py-0.5 text-xs font-extrabold text-slate-700"
-                          >
-                            {pos}
-                          </span>
-                        ))}
+                      <CefrLevelBadge level={selectedVocab.cefrLevel} variant="icon" size="md" />
+                      <PartOfSpeechBadge pos={selectedVocab.partOfSpeech} variant="icon" size="md" />
                       {selectedVocab.topicName && (
                         <span className="rounded-xl bg-sky-50 px-3 py-1 text-xs font-extrabold text-[#0284C7]">
                           {selectedVocab.topicName}

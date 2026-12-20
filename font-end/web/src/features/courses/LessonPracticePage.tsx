@@ -10,6 +10,7 @@ import { getGradingFeedbackMeta } from '@/utils/gradingFeedback';
 import { AudioPlayerControls } from '@/components/common/AudioPlayerControls';
 import { DuoBoltIcon, DuoCheckCircleIcon } from '@/components/common/DuoIcons';
 import { MimiMascot, type MimiMood } from '@/components/common/MimiMascot';
+import { PartOfSpeechBadge } from '@/components/common/VocabBadges';
 import { ErrorRetryBox, Skeleton, useToast } from '@/components/common/CommonUi';
 import { historyAdapter } from '@/services/adapters/history.adapter';
 import { notificationsAdapter } from '@/services/adapters/notifications.adapter';
@@ -402,9 +403,7 @@ export function LessonPracticePage() {
                     {modeMeta.badge}
                   </span>
                   {currentQuestion.prompt.partOfSpeech && (
-                    <span className="rounded-xl border-2 border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-extrabold text-slate-600">
-                      ({currentQuestion.prompt.partOfSpeech})
-                    </span>
+                    <PartOfSpeechBadge pos={currentQuestion.prompt.partOfSpeech} variant="icon" size="sm" />
                   )}
                 </div>
                 <h2 className="mt-1.5 font-heading text-xl font-extrabold text-slate-900 sm:text-2xl">

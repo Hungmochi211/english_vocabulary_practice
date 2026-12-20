@@ -81,6 +81,16 @@ export interface Topic {
   lessonCount?: number;
 }
 
+export interface VocabularyOtherForm {
+  id: number;
+  partOfSpeech: string;
+  phonetic: string;
+  vietnameseMeaning: string;
+  exampleEn: string;
+  exampleVi: string;
+  audioUrl: string | null;
+}
+
 export interface VocabularyItem {
   id: number;
   word: string;
@@ -93,6 +103,7 @@ export interface VocabularyItem {
   topicId: number;
   topicName?: string;
   audioUrl: string | null;
+  otherForms?: VocabularyOtherForm[];
 }
 
 export interface LessonProgressItem {
@@ -242,11 +253,121 @@ export interface AdminUserRow {
   createdAt: string;
 }
 
+export interface AdminCreateUserPayload {
+  email: string;
+  fullName: string;
+  password: string;
+  role?: UserRole;
+  targetLevel?: CefrLevel;
+}
+
 export interface AdminSystemStats {
   totalUsers: number;
   activeUsersToday: number;
   totalVocabularyCount: number;
   totalAttemptsToday: number;
+}
+
+export interface AdminLessonRow {
+  id: number;
+  topicId: number;
+  topicName: string;
+  cefrLevel: CefrLevel;
+  title: string;
+  orderIndex: number;
+  wordCount: number;
+  createdAt?: string;
+}
+
+export interface AdminVocabularyPayload {
+  word: string;
+  cefrLevel: CefrLevel;
+  partOfSpeech: string;
+  phonetic: string;
+  vietnameseMeaning: string;
+  exampleEn: string;
+  exampleVi: string;
+  topicId: number;
+  audioUrl?: string | null;
+}
+
+export interface AdminLessonPayload {
+  topicId: number;
+  cefrLevel: CefrLevel;
+  title: string;
+  orderIndex?: number;
+}
+
+export type AdminReportType = 'all' | 'overview' | 'learners' | 'vocabulary' | 'audit_logs';
+export type AdminExportFormat = 'xlsx' | 'csv';
+
+export interface AdminDailyTrendPoint {
+  date: string;
+  newUsers: number;
+  activeLearners: number;
+  wordsLearned: number;
+  wordsReviewed: number;
+  totalAttempts: number;
+  passedAttempts: number;
+  avgScore: number;
+}
+
+export interface AdminCefrSummaryItem {
+  cefrLevel: CefrLevel;
+  vocabCount: number;
+  lessonCount: number;
+}
+
+export interface AdminHardestWordRow {
+  vocabularyId: number;
+  word: string;
+  cefrLevel: CefrLevel;
+  partOfSpeech: string;
+  vietnameseMeaning: string;
+  topicName: string;
+  totalAnswers: number;
+  wrongAnswers: number;
+  wrongRatePercent: number;
+  avgResponseMs: number;
+}
+
+export interface AdminLearnerReportRow {
+  id: number;
+  email: string;
+  fullName: string;
+  targetLevel: CefrLevel;
+  isActive: boolean;
+  joinedDate: string;
+  currentStreak: number;
+  longestStreak: number;
+  completedLessons: number;
+  avgBestScore: number;
+  learnedWords: number;
+  box1: number;
+  box2: number;
+  box3: number;
+  box4: number;
+  box5: number;
+}
+
+export interface AdminAnalyticsReport {
+  range: { from: string; to: string };
+  summary: {
+    totalLearners: number;
+    newLearnersInRange: number;
+    activeLearnersInRange: number;
+    totalVocabularies: number;
+    totalLessons: number;
+    totalAttemptsInRange: number;
+    passedAttemptsInRange: number;
+    passRatePercent: number;
+    wordsLearnedInRange: number;
+    wordsReviewedInRange: number;
+  };
+  dailyTrend: AdminDailyTrendPoint[];
+  cefrSummary: AdminCefrSummaryItem[];
+  hardestWords: AdminHardestWordRow[];
+  learnersPreview: AdminLearnerReportRow[];
 }
 
 export interface AuditLogEntry {

@@ -1,0 +1,110 @@
+{
+  "n.": {
+    "label": "N",
+    "vi": "Danh từ",
+    "icon": "icon/noun.svg",
+    "mini": "mini/noun.svg"
+  },
+  "v.": {
+    "label": "V",
+    "vi": "Động từ",
+    "icon": "icon/verb.svg",
+    "mini": "mini/verb.svg"
+  },
+  "adj.": {
+    "label": "ADJ",
+    "vi": "Tính từ",
+    "icon": "icon/adjective.svg",
+    "mini": "mini/adjective.svg"
+  },
+  "adv.": {
+    "label": "ADV",
+    "vi": "Trạng từ",
+    "icon": "icon/adverb.svg",
+    "mini": "mini/adverb.svg"
+  },
+  "pron.": {
+    "label": "PRON",
+    "vi": "Đại từ",
+    "icon": "icon/pronoun.svg",
+    "mini": "mini/pronoun.svg"
+  },
+  "prep.": {
+    "label": "PREP",
+    "vi": "Giới từ",
+    "icon": "icon/preposition.svg",
+    "mini": "mini/preposition.svg"
+  },
+  "number": {
+    "label": "NUM",
+    "vi": "Số từ",
+    "icon": "icon/number.svg",
+    "mini": "mini/number.svg"
+  },
+  "det.": {
+    "label": "DET",
+    "vi": "Từ hạn định",
+    "icon": "icon/determiner.svg",
+    "mini": "mini/determiner.svg"
+  },
+  "exclam.": {
+    "label": "EXCLAM",
+    "vi": "Thán từ",
+    "icon": "icon/exclamation.svg",
+    "mini": "mini/exclamation.svg"
+  },
+  "conj.": {
+    "label": "CONJ",
+    "vi": "Liên từ",
+    "icon": "icon/conjunction.svg",
+    "mini": "mini/conjunction.svg"
+  },
+  "modal v.": {
+    "label": "MODAL V",
+    "vi": "Động từ khuyết thiếu",
+    "icon": "icon/modal.svg",
+    "mini": "mini/modal.svg"
+  },
+  "article.": {
+    "label": "ART",
+    "vi": "Mạo từ",
+    "icon": "icon/article.svg",
+    "mini": "mini/article.svg"
+  },
+  "indefinite article.": {
+    "label": "INDEF ART",
+    "vi": "Mạo từ bất định",
+    "icon": "icon/indefinite.svg",
+    "mini": "mini/indefinite.svg"
+  },
+  "infinitive marker": {
+    "label": "TO",
+    "vi": "Dấu hiệu nguyên mẫu",
+    "icon": "icon/infinitive.svg",
+    "mini": "mini/infinitive.svg"
+  },
+  "A1": {
+    "label": "A1",
+    "vi": "Sơ cấp",
+    "icon": "icon/A1.svg",
+    "mini": "mini/A1.svg"
+  },
+  "A2": {
+    "label": "A2",
+    "vi": "Sơ cấp nâng cao",
+    "icon": "icon/A2.svg",
+    "mini": "mini/A2.svg"
+  },
+  "B1": {
+    "label": "B1",
+    "vi": "Trung cấp",
+    "icon": "icon/B1.svg",
+    "mini": "mini/B1.svg"
+  },
+  "B2": {
+    "label": "B2",
+    "vi": "Trung cấp trên",
+    "icon": "icon/B2.svg",
+    "mini": "mini/B2.svg"
+  }
+}

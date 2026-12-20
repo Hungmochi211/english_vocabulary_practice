@@ -11,6 +11,7 @@
     "typeorm:migration:run": "ts-node ./src/database/run-migrations.ts",
     "typeorm:migration:revert": "ts-node ./src/database/revert-migrations.ts",
     "seed:vocab": "ts-node src/database/seeds/run-seed.ts",
+    "seed:lessons": "ts-node src/database/seeds/run-lessons-seed.ts",
     "seed:pos-cloze": "ts-node src/database/seeds/run-pos-cloze-seed.ts",
     "seed:embeddings": "ts-node src/database/seeds/embedding.seeder.ts",
     "test": "jest --runInBand",

@@ -1,0 +1,25 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LexiTag · Công cụ quản trị</title>
+<style>
+*{box-sizing:border-box}body{font:16px "Segoe UI",sans-serif;color:#1e294b;background:#f4f6ff;margin:0;padding:4vw}main{max-width:820px;margin:auto}
+header,section,section div,button{display:flex;align-items:center;gap:10px}header,article{border-radius:22px;padding:8px 28px}header{background:#fff5d9;justify-content:space-between;margin-bottom:18px}header img{width:min(35%,176px)}header b{color:#8f480c}h1{margin:8px 0;font-size:clamp(21px,4vw,34px)}article{background:white}
+section{padding:15px 0}section+section{border-top:1px solid #edf0f7}section b{min-width:140px}section div{flex-wrap:wrap}
+button{--edge:#dce3f1;font:700 14px "Segoe UI",sans-serif;cursor:pointer;border:1.5px solid var(--edge);box-shadow:0 2px 0 var(--edge);height:36px;border-radius:11px;background:white;color:#3c4a69;gap:7px;padding:0 13px;transition:transform .13s}
+button img{width:20px}button span{border-radius:8px;padding:2px 8px;background:#eef1f8}button[aria-pressed=true] span{background:#424e73}
+button:hover{transform:translateY(-1px);filter:brightness(.97)}button:active{transform:translateY(2px);box-shadow:none}button:focus-visible{outline:3px solid #ffa90c;outline-offset:3px}button.solid[aria-pressed=true] img[src$="all.svg"]{filter:brightness(0) invert(1)}
+button.blue:is([aria-pressed=true],[data-demo]){background:#e5f6ff;--edge:#86d8ff;color:#036792}
+button.rose:is([aria-pressed=true],[data-demo]){background:#fff1f3;--edge:#ffb4bf;color:#b81a3d}
+button.violet:is([aria-pressed=true],[data-demo]){background:#f1edff;--edge:#c6b9ff;color:#5133bc}
+button.navy:is([aria-pressed=true],[data-demo]){background:#212c50;--edge:#101938;color:#ffffff}
+button.solid:is([aria-pressed=true],[data-demo]){background:#604cec;--edge:#4133b4;color:#ffffff}
+button.idle:is([aria-pressed=true],[data-demo]){background:#ffffff;--edge:#dce3f1;color:#3c4a69}
+output{display:block;text-align:center;font-size:14px;color:#576784;padding:20px}
+@media(max-width:690px){section{align-items:start;flex-direction:column}header,article{padding:14px}section div{gap:9px}button{padding:0 9px;font-size:13px}}
+</style><main><header><div><b>LexiTag Admin</b><h1>Công cụ quản trị</h1></div><img src="mimi-admin.svg" alt="Mimi quản trị viên"></header><article><section><b>Nội dung</b><div><button type="button" class="blue" data-demo><img src="icons/edit.svg" alt="">Sửa</button><button type="button" class="rose" data-demo><img src="icons/delete.svg" alt="">Xóa</button></div></section><section><b>Tài khoản</b><div><button type="button" class="violet" data-demo><img src="icons/reset.svg" alt="">Đặt lại mật khẩu</button><button type="button" class="rose" data-demo><img src="icons/lock.svg" alt="">Khóa tài khoản</button></div></section><section><b>Thư viện</b><div><button type="button" class="blue" aria-pressed="true"><img src="icons/words.svg" alt="">Từ vựng</button><button type="button" class="blue" aria-pressed="false"><img src="icons/lessons.svg" alt="">Bài học</button></div></section><section><b>Hỗ trợ</b><div><button type="button" class="navy" aria-pressed="true"><img src="icons/chat.svg" alt="">Hội thoại hỗ trợ<span>0</span></button><button type="button" class="navy" aria-pressed="false"><img src="icons/feedback.svg" alt="">Phiếu góp ý / Báo lỗi<span>0</span></button></div></section><section><b>Trạng thái</b><div><button type="button" class="solid" aria-pressed="true"><img src="icons/all.svg" alt="">Tất cả</button><button type="button" class="solid" aria-pressed="false"><img src="icons/open.svg" alt="">Đang mở</button><button type="button" class="solid" aria-pressed="false"><img src="icons/done.svg" alt="">Đã xử lý</button></div></section></article>
+<output>Bản xem thử · Các thao tác không thay đổi dữ liệu.</output></main>
+<script>
+document.querySelectorAll('button').forEach(btn=>btn.onclick=()=>{
+const demo=btn.hasAttribute('data-demo')
+if(!demo)btn.parentElement.querySelectorAll('button').forEach(el=>el.setAttribute('aria-pressed',el===btn))
+document.querySelector('output').textContent=(demo?'Mô phỏng thao tác • ':'Đang chọn • ')+btn.childNodes[1].textContent
+})
+</script></html>

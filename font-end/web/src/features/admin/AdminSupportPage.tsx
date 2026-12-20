@@ -1,15 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  ArrowLeft,
-  CheckCircle2,
-  ClipboardList,
-  Headphones,
-  MessageCircle,
-  MessageSquareWarning,
-  Send,
-} from 'lucide-react';
+import { CheckCircle2, Send } from 'lucide-react';
 import { supportApi } from '@/services/api/support.api';
 import { ApiError } from '@/services/api/httpClient';
 import { EmptyState, ErrorRetryBox, Skeleton, useToast } from '@/components/common/CommonUi';
@@ -99,31 +90,24 @@ export function AdminSupportPage() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs sm:flex-row sm:items-center">
-        <div>
-          <Link
-            to="/admin"
-            className="inline-flex items-center gap-1 text-xs font-bold text-slate-500 hover:text-slate-900"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Về Tổng quan Quản trị</span>
-          </Link>
-          <h1 className="mt-1 flex items-center gap-2 font-heading text-2xl font-extrabold text-slate-900">
-            <Headphones className="h-6 w-6 text-indigo-600" />
-            <span>Hỗ trợ &amp; Góp ý Học viên</span>
-          </h1>
-          <p className="mt-1 text-xs text-slate-500">
-            Phản hồi trực tiếp hội thoại và xử lý phiếu góp ý — tự động đẩy chuông thông báo tới học viên.
-          </p>
+      <header className="rounded-3xl border-2 border-[#E5E5E5] border-b-4 bg-white p-6">
+        <div className="flex items-center gap-3.5">
+          <img
+            src="/icons/admin/svg/support-active.svg"
+            alt=""
+            aria-hidden="true"
+            className="h-10 w-10 shrink-0 select-none"
+            draggable={false}
+          />
+          <div>
+            <h1 className="font-heading text-2xl font-extrabold text-slate-900">
+              Hỗ trợ &amp; Góp ý Học viên
+            </h1>
+            <p className="mt-0.5 text-xs font-medium text-slate-500">
+              Trả lời tin nhắn và góp ý của học viên — phản hồi sẽ tự động gửi thông báo cho bạn ấy.
+            </p>
+          </div>
         </div>
-
-        <Link
-          to="/admin/audit-logs"
-          className="inline-flex items-center gap-1.5 self-start rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-bold text-slate-800 hover:bg-slate-100 sm:self-auto"
-        >
-          <ClipboardList className="h-4 w-4" />
-          <span>Nhật ký Kiểm toán</span>
-        </Link>
       </header>
 
       {/* Tabs */}
@@ -131,27 +115,57 @@ export function AdminSupportPage() {
         <button
           type="button"
           onClick={() => setActiveTab('threads')}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-extrabold transition ${
+          className={`inline-flex cursor-pointer items-center gap-2 rounded-xl border border-b-2 px-4 py-2 text-xs font-extrabold transition ${
             activeTab === 'threads'
-              ? 'bg-slate-900 text-white'
-              : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              ? 'border-slate-950 bg-slate-900 text-white'
+              : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50'
           }`}
         >
-          <MessageCircle className="h-4 w-4" />
-          <span>Hội thoại Hỗ trợ ({threads.length})</span>
+          <img
+            src="/icons/admin-actions/icons/chat.svg"
+            alt=""
+            aria-hidden="true"
+            className="h-4 w-4 shrink-0 select-none"
+            draggable={false}
+          />
+          <span>Hội thoại Hỗ trợ</span>
+          <span
+            className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold ${
+              activeTab === 'threads'
+                ? 'bg-white/20 text-white'
+                : 'bg-slate-100 text-slate-700'
+            }`}
+          >
+            {threads.length}
+          </span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab('tickets')}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-extrabold transition ${
+          className={`inline-flex cursor-pointer items-center gap-2 rounded-xl border border-b-2 px-4 py-2 text-xs font-extrabold transition ${
             activeTab === 'tickets'
-              ? 'bg-slate-900 text-white'
-              : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              ? 'border-slate-950 bg-slate-900 text-white'
+              : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50'
           }`}
         >
-          <MessageSquareWarning className="h-4 w-4" />
-          <span>Phiếu Góp ý / Báo lỗi ({ticketsQuery.data?.total ?? 0})</span>
+          <img
+            src="/icons/admin-actions/icons/feedback.svg"
+            alt=""
+            aria-hidden="true"
+            className="h-4 w-4 shrink-0 select-none"
+            draggable={false}
+          />
+          <span>Phiếu Góp ý / Báo lỗi</span>
+          <span
+            className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold ${
+              activeTab === 'tickets'
+                ? 'bg-white/20 text-white'
+                : 'bg-slate-100 text-slate-700'
+            }`}
+          >
+            {ticketsQuery.data?.total ?? 0}
+          </span>
         </button>
       </div>
 
@@ -267,22 +281,29 @@ export function AdminSupportPage() {
           <div className="flex flex-wrap gap-2">
             {(
               [
-                { key: 'all', label: 'Tất cả' },
-                { key: 'open', label: 'Đang mở' },
-                { key: 'resolved', label: 'Đã xử lý' },
+                { key: 'all', label: 'Tất cả', icon: '/icons/admin-actions/icons/all.svg' },
+                { key: 'open', label: 'Đang mở', icon: '/icons/admin-actions/icons/open.svg' },
+                { key: 'resolved', label: 'Đã xử lý', icon: '/icons/admin-actions/icons/done.svg' },
               ] as const
             ).map((opt) => (
               <button
                 key={opt.key}
                 type="button"
                 onClick={() => setTicketStatusFilter(opt.key)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-bold ${
+                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-b-2 px-3.5 py-1.5 text-xs font-extrabold transition ${
                   ticketStatusFilter === opt.key
-                    ? 'bg-indigo-600 text-white'
-                    : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                    ? 'border-slate-950 bg-slate-900 text-white'
+                    : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50'
                 }`}
               >
-                {opt.label}
+                <img
+                  src={opt.icon}
+                  alt=""
+                  aria-hidden="true"
+                  className="h-4 w-4 shrink-0 select-none"
+                  draggable={false}
+                />
+                <span>{opt.label}</span>
               </button>
             ))}
           </div>

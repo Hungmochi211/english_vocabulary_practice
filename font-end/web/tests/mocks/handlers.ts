@@ -80,6 +80,17 @@ export const mockVocabularies: VocabularyItem[] = [
     topicId: 1,
     topicName: 'Daily Life',
     audioUrl: null,
+    otherForms: [
+      {
+        id: 1021,
+        partOfSpeech: 'v.',
+        phonetic: '/fəʊn/',
+        vietnameseMeaning: 'gọi điện thoại',
+        exampleEn: 'I will phone you tonight.',
+        exampleVi: 'Tôi sẽ gọi điện cho bạn tối nay.',
+        audioUrl: null,
+      },
+    ],
   },
   {
     id: 103,
@@ -1435,6 +1446,46 @@ export const handlers = [
     return HttpResponse.json({
       success: true,
       data: mockDb.adminStats,
+      error: null,
+    });
+  }),
+
+  http.get(`${API_BASE}/admin/reports/analytics`, async () => {
+    return HttpResponse.json({
+      success: true,
+      data: {
+        range: { from: '2026-11-21', to: '2026-12-20' },
+        summary: {
+          totalLearners: mockDb.adminStats.totalUsers,
+          newLearnersInRange: 12,
+          activeLearnersInRange: mockDb.adminStats.activeUsersToday,
+          totalVocabularies: mockDb.adminStats.totalVocabularyCount,
+          totalLessons: 138,
+          totalAttemptsInRange: mockDb.adminStats.totalAttemptsToday,
+          passedAttemptsInRange: 25,
+          passRatePercent: 80.6,
+          wordsLearnedInRange: 420,
+          wordsReviewedInRange: 310,
+        },
+        dailyTrend: [
+          {
+            date: '2026-12-20',
+            newUsers: 2,
+            activeLearners: 5,
+            wordsLearned: 40,
+            wordsReviewed: 25,
+            totalAttempts: 6,
+            passedAttempts: 5,
+            avgScore: 86.5,
+          },
+        ],
+        cefrSummary: [
+          { cefrLevel: 'A1', vocabCount: 1074, lessonCount: 25 },
+          { cefrLevel: 'A2', vocabCount: 991, lessonCount: 30 },
+        ],
+        hardestWords: [],
+        learnersPreview: [],
+      },
       error: null,
     });
   }),

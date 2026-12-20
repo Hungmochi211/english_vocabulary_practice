@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ArrowRight, RefreshCw } from 'lucide-react';
-import { learningApi } from '@/services/api/learning.api';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowLeft, MicOff, RefreshCw, X } from 'lucide-react';
+import { PracticeActionDock } from '@/components/common/PracticeActionDock';
+import { learningApi, type CheckQuizAnswerResult } from '@/services/api/learning.api';
+import { pronunciationApi, type GeneratedReadingCompItem } from '@/services/api/pronunciation.api';
 import { ApiError } from '@/services/api/httpClient';
 import { invalidateLearningCaches } from '@/app/queryClient';
 import { clampResponseTimeMs } from '@/utils/formatters';
@@ -14,6 +16,10 @@ import { PartOfSpeechBadge } from '@/components/common/VocabBadges';
 import { ErrorRetryBox, Skeleton, useToast } from '@/components/common/CommonUi';
 import { historyAdapter } from '@/services/adapters/history.adapter';
 import { notificationsAdapter } from '@/services/adapters/notifications.adapter';
+import { savedWordsAdapter } from '@/services/adapters/savedWords.adapter';
+import { pickTopicReflexQuestions } from '@/features/courses/topicReflexData';
+import { TopicReflexStage } from '@/features/courses/TopicReflexStage';
+import { ReadingCompStage } from '@/features/courses/ReadingCompStage';
 import type {
   PracticeMode,
   QuizAnswerSubmission,
@@ -60,6 +66,11 @@ export function LessonPracticePage() {
 
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<number, string>>({});
+  const [checkedVocabResults, setCheckedVocabResults] = useState<
+    Record<number, CheckQuizAnswerResult>
+  >({});
+  const [checkingVocab, setCheckingVocab] = useState(false);
+  const [savedIds, setSavedIds] = useState<Record<number, boolean>>({});
   const [responseTimes, setResponseTimes] = useState<Record<number, number>>({});
   const questionStartRef = useRef<number>(Date.now());
   const sessionStartRef = useRef<number>(Date.now());
@@ -69,6 +80,75 @@ export function LessonPracticePage() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [alreadySubmitted, setAlreadySubmitted] = useState(false);
 
+  // Speaking reflex state (2 topic-matched questions embedded right inside practice)
+  const [reflexResults, setReflexResults] = useState<Record<string, boolean>>({});
+  const [reflexSelection, setReflexSelection] = useState<Record<string, 'A' | 'B'>>({});
+  const [reflexBonusXp, setReflexBonusXp] = useState(0);
+  const [speakingMuted, setSpeakingMuted] = useState(false);
+  const [swappedReflexIndices, setSwappedReflexIndices] = useState<number[]>([]);
+  const [aiReflexQuestions, setAiReflexQuestions] = useState<
+    ReturnType<typeof pickTopicReflexQuestions> | null
+  >(null);
+
+  // Reading comprehension state (short passage + VN lead-in + blue evidence highlight)
+  const [readingCompItems, setReadingCompItems] = useState<GeneratedReadingCompItem[]>([]);
+  const [readingCompResults, setReadingCompResults] = useState<Record<string, boolean>>({});
+  const [readingCompSelection, setReadingCompSelection] = useState<Record<string, string>>({});
+  const [requeuedReadingIds, setRequeuedReadingIds] = useState<string[]>([]);
+
+  const lessonsListQuery = useQuery({
+    queryKey: ['learning', 'lessons', 'all'],
+    queryFn: () => learningApi.listLessons(),
+  });
+
+  const currentLessonMeta = useMemo(
+    () => (lessonsListQuery.data ?? []).find((l) => l.lessonId === lessonId) ?? null,
+    [lessonsListQuery.data, lessonId],
+  );
+
+  useEffect(() => {
+    let active = true;
+    if (!Number.isFinite(lessonId) || lessonId <= 0) return undefined;
+    setAiReflexQuestions(null);
+    void pronunciationApi
+      .generateTopicReflex(lessonId, 2)
+      .then((res) => {
+        if (!active) return;
+        if (res.questions && res.questions.length > 0) {
+          setAiReflexQuestions(res.questions);
+        }
+      })
+      .catch(() => {
+        // Keep static topic fallback silently
+      });
+    setReadingCompItems([]);
+    setReadingCompResults({});
+    setReadingCompSelection({});
+    setRequeuedReadingIds([]);
+    void pronunciationApi
+      .generateReadingComp(lessonId, 1)
+      .then((res) => {
+        if (!active) return;
+        if (res.items && res.items.length > 0) {
+          setReadingCompItems(res.items);
+        }
+      })
+      .catch(() => {
+        // Optional comprehension drill; fail silently
+      });
+    return () => {
+      active = false;
+    };
+  }, [lessonId]);
+
+  const reflexQuestions = useMemo(
+    () =>
+      aiReflexQuestions && aiReflexQuestions.length > 0
+        ? aiReflexQuestions
+        : pickTopicReflexQuestions(currentLessonMeta?.topicId ?? null, 2),
+    [aiReflexQuestions, currentLessonMeta?.topicId],
+  );
+
   const startAttempt = useCallback(async () => {
     setLoading(true);
     setLoadError(null);
@@ -77,7 +157,17 @@ export function LessonPracticePage() {
     setAlreadySubmitted(false);
     setCurrentIndex(0);
     setAnswers({});
+    setCheckedVocabResults({});
+    setCheckingVocab(false);
     setResponseTimes({});
+    setReflexResults({});
+    setReflexSelection({});
+    setReflexBonusXp(0);
+    setSpeakingMuted(false);
+    setSwappedReflexIndices([]);
+    setReadingCompResults({});
+    setReadingCompSelection({});
+    setRequeuedReadingIds([]);
     try {
       const started = await learningApi.startLessonPractice(lessonId);
       setAttempt(started);
@@ -105,7 +195,87 @@ export function LessonPracticePage() {
   }, [lessonId, startAttempt]);
 
   const questions = attempt?.questions ?? [];
-  const currentQuestion = questions[currentIndex];
+  const practiceSteps = useMemo(() => {
+    const steps: Array<
+      | { kind: 'vocab'; question: QuizAttemptStart['questions'][number] }
+      | { kind: 'reflex'; reflexIndex: number }
+      | { kind: 'reading_comp'; itemIndex: number; isRequeue: boolean }
+    > = questions.map((question) => ({ kind: 'vocab', question }));
+
+    if (readingCompItems.length > 0) {
+      if (steps.length === 0) {
+        readingCompItems.forEach((_, itemIndex) => {
+          steps.push({ kind: 'reading_comp', itemIndex, isRequeue: false });
+        });
+      } else {
+        const rcPos = Math.max(1, Math.floor(questions.length / 3));
+        readingCompItems.forEach((_, itemIndex) => {
+          steps.splice(Math.min(steps.length, rcPos + itemIndex), 0, {
+            kind: 'reading_comp',
+            itemIndex,
+            isRequeue: false,
+          });
+        });
+      }
+    }
+
+    if (reflexQuestions.length > 0) {
+      if (steps.length === 0) {
+        reflexQuestions.forEach((_, reflexIndex) => {
+          steps.push({ kind: 'reflex', reflexIndex });
+        });
+      } else if (reflexQuestions.length === 1) {
+        const midPos = Math.max(1, Math.floor(steps.length / 2));
+        steps.splice(midPos, 0, { kind: 'reflex', reflexIndex: 0 });
+      } else {
+        // Place the first reflex question in the middle and the remaining one(s) at the end
+        const middleInsertAt = Math.max(1, Math.floor(steps.length / 2));
+        steps.splice(middleInsertAt, 0, { kind: 'reflex', reflexIndex: 0 });
+        for (let i = 1; i < reflexQuestions.length; i += 1) {
+          steps.push({ kind: 'reflex', reflexIndex: i });
+        }
+      }
+    }
+
+    requeuedReadingIds.forEach((rcId) => {
+      const idx = readingCompItems.findIndex((r) => r.id === rcId);
+      if (idx >= 0) {
+        steps.push({ kind: 'reading_comp', itemIndex: idx, isRequeue: true });
+      }
+    });
+
+    // If user clicked "Tạm thời không nói được" on a reflex step, swap it with the next step
+    // so it reappears immediately as click-to-select on the very next turn (not at the end).
+    swappedReflexIndices.forEach((swapIdx) => {
+      if (swapIdx >= 0 && swapIdx + 1 < steps.length) {
+        const tmp = steps[swapIdx];
+        steps[swapIdx] = steps[swapIdx + 1];
+        steps[swapIdx + 1] = tmp;
+      }
+    });
+
+    return steps;
+  }, [
+    questions,
+    reflexQuestions.length,
+    readingCompItems,
+    requeuedReadingIds,
+    swappedReflexIndices,
+  ]);
+
+  const totalSteps = practiceSteps.length;
+  const currentStep = practiceSteps[currentIndex];
+  const isReflexStep = currentStep?.kind === 'reflex';
+  const isReadingCompStep = currentStep?.kind === 'reading_comp';
+  const currentQuestion = currentStep?.kind === 'vocab' ? currentStep.question : undefined;
+  const currentReflex =
+    currentStep?.kind === 'reflex' ? reflexQuestions[currentStep.reflexIndex] : undefined;
+  const currentReadingComp =
+    currentStep?.kind === 'reading_comp' ? readingCompItems[currentStep.itemIndex] : undefined;
+  const currentReadingCompKey =
+    currentStep?.kind === 'reading_comp' && currentReadingComp
+      ? `${currentReadingComp.id}${currentStep.isRequeue ? ':requeue' : ''}`
+      : '';
 
   function recordCurrentTime(): Record<number, number> {
     if (!currentQuestion) return responseTimes;
@@ -119,9 +289,144 @@ export function LessonPracticePage() {
     return updated;
   }
 
-  function handleNextQuestion() {
+  const currentVocabCheck = currentQuestion
+    ? checkedVocabResults[currentQuestion.vocabularyId]
+    : undefined;
+  const currentVocabIsSaved = currentQuestion
+    ? savedIds[currentQuestion.vocabularyId] ??
+      savedWordsAdapter.isSaved(currentQuestion.vocabularyId)
+    : false;
+
+  function handleToggleSaveCurrentWord() {
+    if (!currentQuestion || !currentVocabCheck) return;
+    const isMc = currentQuestion.practiceMode === 'multiple_choice';
+    const wordText =
+      currentQuestion.prompt.word?.trim() ||
+      (!isMc ? currentVocabCheck.correctAnswer : '');
+    const meaningText =
+      currentQuestion.prompt.vietnameseMeaning?.trim() ||
+      (isMc ? currentVocabCheck.correctAnswer : '');
+    const res = savedWordsAdapter.toggle({
+      id: currentQuestion.vocabularyId,
+      word: wordText || currentVocabCheck.correctAnswer,
+      cefrLevel: currentLessonMeta?.cefrLevel ?? 'A1',
+      partOfSpeech: currentQuestion.prompt.partOfSpeech ?? '',
+      phonetic: currentQuestion.prompt.phonetic ?? '',
+      vietnameseMeaning: meaningText,
+      exampleEn: currentQuestion.prompt.clozeExampleEn ?? '',
+      exampleVi: '',
+      topicId: currentLessonMeta?.topicId ?? 1,
+      audioUrl: currentQuestion.prompt.audioUrl ?? null,
+    });
+    setSavedIds((prev) => ({ ...prev, [currentQuestion.vocabularyId]: res.saved }));
+    showToast(
+      res.saved
+        ? `Đã lưu từ “${wordText || currentVocabCheck.correctAnswer}” vào danh sách ôn tập!`
+        : `Đã bỏ lưu từ “${wordText || currentVocabCheck.correctAnswer}”.`,
+      res.saved ? 'success' : 'info',
+    );
+  }
+  const currentVocabHasAnswer = currentQuestion
+    ? Boolean(answers[currentQuestion.vocabularyId]?.trim())
+    : false;
+
+  async function handleCheckVocabAnswer() {
+    if (!attempt || !currentQuestion || checkingVocab || currentVocabCheck) return;
+    const rawVal = answers[currentQuestion.vocabularyId]?.trim().slice(0, 100) || null;
+    if (!rawVal) return;
     recordCurrentTime();
-    setCurrentIndex((prev) => Math.min(questions.length - 1, prev + 1));
+    setCheckingVocab(true);
+    try {
+      const checked = await learningApi.checkAnswer(
+        attempt.attemptId,
+        currentQuestion.vocabularyId,
+        rawVal,
+      );
+      setCheckedVocabResults((prev) => ({
+        ...prev,
+        [currentQuestion.vocabularyId]: checked,
+      }));
+    } catch (err) {
+      showToast(
+        err instanceof ApiError ? err.message : 'Chưa kiểm tra được đáp án, thử lại nhé!',
+        'error',
+      );
+    } finally {
+      setCheckingVocab(false);
+    }
+  }
+
+  function handleCheckReadingComp() {
+    if (!currentReadingComp || !currentReadingCompKey) return;
+    const picked = readingCompSelection[currentReadingCompKey];
+    if (!picked || readingCompResults[currentReadingCompKey] !== undefined) return;
+    const ok = picked === currentReadingComp.correctOptionId;
+    if (!ok && currentStep?.kind === 'reading_comp' && !currentStep.isRequeue) {
+      setRequeuedReadingIds((prev) =>
+        prev.includes(currentReadingComp.id) ? prev : [...prev, currentReadingComp.id],
+      );
+    }
+    setReadingCompResults((prev) => ({ ...prev, [currentReadingCompKey]: ok }));
+  }
+
+  async function handleSkipVocabAnswer() {
+    if (!attempt || !currentQuestion || checkingVocab || currentVocabCheck) return;
+    recordCurrentTime();
+    setCheckingVocab(true);
+    try {
+      const checked = await learningApi.checkAnswer(
+        attempt.attemptId,
+        currentQuestion.vocabularyId,
+        null,
+      );
+      setCheckedVocabResults((prev) => ({
+        ...prev,
+        [currentQuestion.vocabularyId]: checked,
+      }));
+    } catch (err) {
+      showToast(
+        err instanceof ApiError ? err.message : 'Chưa bỏ qua được câu này, thử lại nhé!',
+        'error',
+      );
+    } finally {
+      setCheckingVocab(false);
+    }
+  }
+
+  function handleSkipReadingComp() {
+    if (!currentReadingComp || !currentReadingCompKey) return;
+    if (readingCompResults[currentReadingCompKey] !== undefined) return;
+    if (currentStep?.kind === 'reading_comp' && !currentStep.isRequeue) {
+      setRequeuedReadingIds((prev) =>
+        prev.includes(currentReadingComp.id) ? prev : [...prev, currentReadingComp.id],
+      );
+    }
+    setReadingCompResults((prev) => ({ ...prev, [currentReadingCompKey]: false }));
+  }
+
+  function handleDisableSpeakingForSession() {
+    setSpeakingMuted(true);
+    if (currentIndex + 1 < totalSteps) {
+      setSwappedReflexIndices((prev) =>
+        prev.includes(currentIndex) ? prev : [...prev, currentIndex],
+      );
+      showToast(
+        'Câu phản xạ sẽ chuyển sang chọn đáp án ngay ở câu tiếp theo. Các câu phản xạ còn lại cũng sẽ ở chế độ chọn đáp án.',
+        'info',
+      );
+    } else {
+      showToast(
+        'Đã chuyển các câu phản xạ nói sang chế độ chọn đáp án cho lượt học này.',
+        'info',
+      );
+    }
+  }
+
+  function handleNextQuestion() {
+    if (!isReflexStep && !isReadingCompStep) {
+      recordCurrentTime();
+    }
+    setCurrentIndex((prev) => Math.min(totalSteps - 1, prev + 1));
   }
 
   async function handleSubmit() {
@@ -138,8 +443,45 @@ export function LessonPracticePage() {
 
     try {
       const result = await learningApi.submitAttempt(attempt.attemptId, payload);
+      const reflexCorrectCount = reflexQuestions.filter((q) => reflexResults[q.id] === true).length;
+      const rcCorrectCount = readingCompItems.filter(
+        (r) =>
+          readingCompResults[r.id] === true ||
+          readingCompResults[`${r.id}:requeue`] === true,
+      ).length;
+      let totalBonusXp = 0;
+      if (reflexQuestions.length > 0 && reflexCorrectCount > 0) {
+        try {
+          const bonus = await pronunciationApi.submitAttempt({
+            mode: 'topic_reflex',
+            correctCount: reflexCorrectCount,
+            totalQuestions: reflexQuestions.length,
+            outcomes: [],
+          });
+          totalBonusXp += bonus.attempt.xpEarned;
+        } catch {
+          // ignore
+        }
+      }
+      if (readingCompItems.length > 0 && rcCorrectCount > 0) {
+        try {
+          const rcBonus = await pronunciationApi.submitAttempt({
+            mode: 'reading_comp',
+            correctCount: rcCorrectCount,
+            totalQuestions: readingCompItems.length,
+            outcomes: [],
+          });
+          totalBonusXp += rcBonus.attempt.xpEarned;
+        } catch {
+          // ignore
+        }
+      }
+      setReflexBonusXp(totalBonusXp);
       setSubmitResult(result);
       await invalidateLearningCaches(queryClient);
+      void queryClient.invalidateQueries({ queryKey: ['stats', 'overview'] });
+      void queryClient.invalidateQueries({ queryKey: ['stats', 'leaderboard'] });
+      void queryClient.invalidateQueries({ queryKey: ['leaderboard', 'weekly'] });
       const elapsedSec = Math.max(1, Math.round((Date.now() - sessionStartRef.current) / 1000));
       const formattedDuration = `${String(Math.floor(elapsedSec / 60)).padStart(2, '0')}:${String(elapsedSec % 60).padStart(2, '0')}`;
       historyAdapter.record({
@@ -254,9 +596,40 @@ export function LessonPracticePage() {
             </span>
             <span className="inline-flex items-center gap-1 rounded-xl border-2 border-yellow-300 bg-yellow-50 px-3 py-1 text-sm font-extrabold text-amber-900">
               <DuoBoltIcon size={16} />
-              <span>+{submitResult.xpEarned} XP</span>
+              <span>+{submitResult.xpEarned + reflexBonusXp} XP</span>
             </span>
           </p>
+          {reflexBonusXp > 0 && (
+            <p className="mt-1.5 text-xs font-extrabold text-indigo-700">
+              Bao gồm +{reflexBonusXp} XP thưởng từ câu phản xạ nói &amp; đọc hiểu!
+            </p>
+          )}
+          {(reflexQuestions.length > 0 || readingCompItems.length > 0) && (
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-xs font-bold text-slate-600">
+              <span className="rounded-xl bg-white px-3 py-1 ring-1 ring-slate-200">
+                Từ vựng (mở khóa): {submitResult.correctCount}/{submitResult.totalQuestions}
+              </span>
+              {readingCompItems.length > 0 && (
+                <span className="rounded-xl bg-sky-50 px-3 py-1 text-[#0284C7] ring-1 ring-sky-200">
+                  Đọc hiểu:{' '}
+                  {
+                    readingCompItems.filter(
+                      (r) =>
+                        readingCompResults[r.id] === true ||
+                        readingCompResults[`${r.id}:requeue`] === true,
+                    ).length
+                  }
+                  /{readingCompItems.length}
+                </span>
+              )}
+              {reflexQuestions.length > 0 && (
+                <span className="rounded-xl bg-purple-50 px-3 py-1 text-purple-700 ring-1 ring-purple-200">
+                  Phản xạ nói: {reflexQuestions.filter((q) => reflexResults[q.id] === true).length}/
+                  {reflexQuestions.length}
+                </span>
+              )}
+            </div>
+          )}
 
           {submitResult.nextLessonUnlockedId && (
             <div className="mt-4 flex justify-center">
@@ -331,37 +704,159 @@ export function LessonPracticePage() {
   }
 
   const progressPct =
-    questions.length > 0 ? Math.round(((currentIndex + 1) / questions.length) * 100) : 0;
+    totalSteps > 0 ? Math.round(((currentIndex + 1) / totalSteps) * 100) : 0;
   const modeMeta = currentQuestion ? getPracticeModeMeta(currentQuestion.practiceMode) : null;
 
+  const isLastStep = currentIndex >= totalSteps - 1;
+  const currentRcChecked =
+    isReadingCompStep && currentReadingCompKey
+      ? readingCompResults[currentReadingCompKey] !== undefined
+      : false;
+  const currentRcCorrect =
+    isReadingCompStep && currentReadingCompKey
+      ? readingCompResults[currentReadingCompKey]
+      : undefined;
+  const currentRcSelected =
+    isReadingCompStep && currentReadingCompKey
+      ? readingCompSelection[currentReadingCompKey] ?? null
+      : null;
+
+  // Determine Duolingo bottom bar tone & content
+  let barState: 'idle' | 'correct' | 'near' | 'wrong' = 'idle';
+  let barTitle = '';
+  let barSubtitle = '';
+  let canCheck = false;
+  let isChecked = false;
+  let onCheckAction: (() => void) | null = null;
+  let onSkipAction: (() => void) | null = null;
+
+  if (isReadingCompStep && currentReadingComp) {
+    if (!currentRcChecked) {
+      barState = 'idle';
+      canCheck = Boolean(currentRcSelected);
+      onCheckAction = handleCheckReadingComp;
+      onSkipAction = handleSkipReadingComp;
+    } else {
+      isChecked = true;
+      const rightOpt = currentReadingComp.options.find(
+        (o) => o.id === currentReadingComp.correctOptionId,
+      );
+      if (currentRcCorrect) {
+        barState = 'correct';
+        barTitle = 'Chính xác!';
+        barSubtitle = currentReadingComp.explanationVi || '';
+      } else {
+        barState = 'wrong';
+        barTitle = rightOpt ? `Đáp án đúng: ${rightOpt.text}` : 'Chưa đúng rồi!';
+        barSubtitle =
+          currentReadingComp.explanationVi ||
+          'Hãy xem cụm chữ xanh trong đoạn văn — câu này sẽ lặp lại ở cuối bài.';
+      }
+    }
+  } else if (isReflexStep && currentReflex) {
+    const rRes = reflexResults[currentReflex.id];
+    if (rRes === true) {
+      barState = 'correct';
+      barTitle = 'Chính xác!';
+      barSubtitle = 'Bạn phản xạ câu đáp rất tốt!';
+      isChecked = true;
+    } else if (rRes === false) {
+      const rightOpt = currentReflex.options.find(
+        (o) => o.id === currentReflex.correctOptionId,
+      );
+      barState = 'wrong';
+      barTitle = rightOpt ? `Đáp án đúng: ${rightOpt.text}` : 'Chưa đúng rồi!';
+      barSubtitle = 'Nghe lại câu hỏi để quen phản xạ hơn nhé.';
+      isChecked = true;
+    } else if (speakingMuted) {
+      const pickedOpt = reflexSelection[currentReflex.id] ?? null;
+      barState = 'idle';
+      isChecked = false;
+      canCheck = Boolean(pickedOpt);
+      onCheckAction = () => {
+        if (!pickedOpt) return;
+        const ok = pickedOpt === currentReflex.correctOptionId;
+        setReflexResults((prev) => ({ ...prev, [currentReflex.id]: ok }));
+      };
+      onSkipAction = () => {
+        setReflexResults((prev) => ({ ...prev, [currentReflex.id]: false }));
+      };
+    } else {
+      barState = 'idle';
+      isChecked = true; // Allow moving on after reflex
+      onSkipAction = handleDisableSpeakingForSession;
+    }
+  } else if (currentQuestion) {
+    if (!currentVocabCheck) {
+      barState = 'idle';
+      canCheck = currentVocabHasAnswer && !checkingVocab;
+      onCheckAction = () => void handleCheckVocabAnswer();
+      onSkipAction = () => void handleSkipVocabAnswer();
+    } else {
+      isChecked = true;
+      if (currentVocabCheck.gradingStatus === 'exact') {
+        barState = 'correct';
+        barTitle = 'Chính xác!';
+        barSubtitle = '';
+      } else if (currentVocabCheck.gradingStatus === 'incorrect') {
+        barState = 'wrong';
+        barTitle = 'Đáp án đúng:';
+        barSubtitle = currentVocabCheck.correctAnswer;
+      } else {
+        barState = 'near';
+        barTitle = 'Gần đúng rồi!';
+        barSubtitle = `Đáp án chuẩn: ${currentVocabCheck.correctAnswer}`;
+      }
+    }
+  }
+
   return (
-    <div className="mx-auto max-w-4xl space-y-6 px-4 py-6 sm:px-6">
+    <div className="min-h-screen bg-white">
       {/* Accessible heading contract */}
       <h1 className="sr-only">Thực hành Bước 2</h1>
 
-      {/* Top Duolingo Progress Bar */}
-      <div className="flex items-center gap-4">
-        <Link
-          to={`/courses/${lessonId}/study`}
-          className="duo-btn-ghost inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-extrabold"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          <span className="hidden sm:inline">Xem lại thẻ</span>
-        </Link>
+      {/* Full-screen Duolingo Top Progress Header */}
+      <header className="sticky top-0 z-20 bg-white/95 backdrop-blur">
+        <div className="mx-auto flex max-w-4xl items-center gap-4 px-4 py-5 sm:px-6">
+          <Link
+            to={`/courses/${lessonId}/study`}
+            aria-label="Thoát về bài học"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
+          >
+            <X className="h-6 w-6" />
+          </Link>
 
-        <div className="flex-1">
-          <div className="h-4 overflow-hidden rounded-full bg-[#E5E5E5]">
-            <div
-              className="duo-progress-bar h-full rounded-full bg-[#58CC02] transition-all duration-300"
-              style={{ width: `${Math.max(progressPct, 5)}%` }}
-            />
+          <div className="flex-1">
+            <div className="h-4 overflow-hidden rounded-full bg-[#E5E5E5]">
+              <div
+                className="duo-progress-bar h-full rounded-full bg-[#58CC02] transition-all duration-300"
+                style={{ width: `${Math.max(progressPct, 5)}%` }}
+              />
+            </div>
           </div>
-        </div>
 
-        <span className="shrink-0 rounded-2xl border-2 border-amber-200 bg-amber-50 px-3.5 py-1.5 text-sm font-extrabold text-[#D97706]">
-          Câu {currentIndex + 1} / {questions.length}
-        </span>
-      </div>
+          {speakingMuted && (
+            <button
+              type="button"
+              onClick={() => {
+                setSpeakingMuted(false);
+                showToast('Đã bật lại các câu phản xạ nói cho lượt học này.', 'success');
+              }}
+              title="Bấm để bật lại bài nói"
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-slate-200 bg-slate-50 px-3 py-1 text-xs font-extrabold text-slate-600 transition hover:border-sky-300 hover:bg-sky-50 hover:text-sky-700"
+            >
+              <MicOff className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Bật lại nói</span>
+            </button>
+          )}
+
+          <span className="shrink-0 rounded-2xl border-2 border-amber-200 bg-amber-50 px-3.5 py-1 text-sm font-extrabold text-[#D97706]">
+            {currentIndex + 1} / {totalSteps}
+          </span>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-3xl space-y-6 px-4 pb-48 pt-4 sm:px-6">
 
       {submitError && (
         <div
@@ -382,9 +877,102 @@ export function LessonPracticePage() {
         </div>
       )}
 
+      {isReadingCompStep && currentReadingComp && currentStep?.kind === 'reading_comp' && (
+        <section
+          key={`reading-comp-${currentReadingCompKey}`}
+          className="duo-scene-pop rounded-3xl border-2 border-slate-200 border-b-4 bg-white p-6 sm:p-9"
+        >
+          <div className="mb-6 flex items-center gap-4 border-b-2 border-slate-100 pb-5">
+            <div className="duo-hero-float shrink-0">
+              <MimiMascot
+                mood={
+                  readingCompResults[currentReadingCompKey] === undefined
+                    ? 'listen'
+                    : readingCompResults[currentReadingCompKey]
+                      ? 'cheer'
+                      : 'think'
+                }
+                size={74}
+                alt="Mèo Mimi đồng hành đọc nghe hiểu"
+              />
+            </div>
+            <div>
+              <span className="rounded-xl bg-sky-100 px-3 py-1 text-xs font-extrabold uppercase tracking-wide text-[#0284C7]">
+                Đọc &amp; Nghe hiểu ngữ cảnh
+              </span>
+              <h2 className="mt-1.5 font-heading text-xl font-extrabold text-slate-900 sm:text-2xl">
+                Đọc hoặc nghe đoạn ngắn rồi chọn ý đúng nhé!
+              </h2>
+            </div>
+          </div>
+
+          <ReadingCompStage
+            item={currentReadingComp}
+            answered={currentRcChecked}
+            isCorrect={readingCompResults[currentReadingCompKey] ?? null}
+            isRequeue={currentStep.isRequeue}
+            selectedId={currentRcSelected}
+            onSelect={(optId) =>
+              setReadingCompSelection((prev) => ({
+                ...prev,
+                [currentReadingCompKey]: optId,
+              }))
+            }
+          />
+        </section>
+      )}
+
+      {isReflexStep && currentReflex && (
+        <section
+          key={`reflex-${currentReflex.id}`}
+          className="duo-scene-pop rounded-3xl border-2 border-slate-200 border-b-4 bg-white p-6 sm:p-9"
+        >
+          <div className="mb-6 flex items-center gap-4 border-b-2 border-slate-100 pb-5">
+            <div className="duo-hero-float shrink-0">
+              <MimiMascot
+                mood={
+                  reflexResults[currentReflex.id] === undefined
+                    ? 'listen'
+                    : reflexResults[currentReflex.id]
+                      ? 'cheer'
+                      : 'think'
+                }
+                size={74}
+                alt="Mèo Mimi đồng hành phản xạ nói"
+              />
+            </div>
+            <div>
+              <span className="rounded-xl bg-purple-100 px-3 py-1 text-xs font-extrabold uppercase tracking-wide text-purple-700">
+                Phản xạ nói • Nghe &amp; đáp
+              </span>
+              <h2 className="mt-1.5 font-heading text-xl font-extrabold text-slate-900 sm:text-2xl">
+                Nghe câu hỏi rồi nói câu trả lời phù hợp nhé!
+              </h2>
+            </div>
+          </div>
+
+          <TopicReflexStage
+            question={currentReflex}
+            answered={reflexResults[currentReflex.id] !== undefined}
+            isCorrect={reflexResults[currentReflex.id] ?? null}
+            forceManualMode={speakingMuted}
+            selectedOptionId={speakingMuted ? reflexSelection[currentReflex.id] ?? null : undefined}
+            onSelectOption={
+              speakingMuted
+                ? (optId) =>
+                    setReflexSelection((prev) => ({ ...prev, [currentReflex.id]: optId }))
+                : undefined
+            }
+            onAnswered={(qId, ok) =>
+              setReflexResults((prev) => ({ ...prev, [qId]: ok }))
+            }
+          />
+        </section>
+      )}
+
       {currentQuestion && modeMeta && (
         <section
-          key={`${currentIndex}-${currentQuestion.vocabularyId}`}
+          key={`vocab-${currentIndex}-${currentQuestion.vocabularyId}`}
           className="duo-scene-pop rounded-3xl border-2 border-slate-200 border-b-4 bg-white p-6 sm:p-9"
         >
           {/* Mimi Companion Prompt Header */}
@@ -467,25 +1055,39 @@ export function LessonPracticePage() {
               <div className="grid grid-cols-1 gap-3.5 pt-2 sm:grid-cols-2">
                 {currentQuestion.prompt.options.map((opt, idx) => {
                   const selected = answers[currentQuestion.vocabularyId] === opt;
+                  const isRightOpt =
+                    currentVocabCheck &&
+                    opt.trim().toLowerCase() ===
+                      currentVocabCheck.correctAnswer.trim().toLowerCase();
+                  const isWrongSelected = currentVocabCheck && selected && !isRightOpt;
+
+                  let optClass =
+                    'border-[#E5E5E5] bg-white text-slate-800 hover:-translate-y-0.5 hover:border-slate-300 hover:bg-slate-50';
+                  let numClass = 'border-slate-200 bg-slate-50 text-slate-500';
+
+                  if (!currentVocabCheck && selected) {
+                    optClass = 'border-[#1CB0F6] bg-[#DDF4FF] text-[#1899D6]';
+                    numClass = 'border-[#1CB0F6] bg-[#1CB0F6] text-white';
+                  } else if (isRightOpt) {
+                    optClass = 'border-emerald-400 bg-emerald-50 text-emerald-800';
+                    numClass = 'border-emerald-500 bg-emerald-500 text-white';
+                  } else if (isWrongSelected) {
+                    optClass = 'border-rose-400 bg-rose-50 text-rose-700';
+                    numClass = 'border-rose-500 bg-rose-500 text-white';
+                  }
+
                   return (
                     <button
                       key={opt}
                       type="button"
+                      disabled={Boolean(currentVocabCheck)}
                       onClick={() =>
                         setAnswers((prev) => ({ ...prev, [currentQuestion.vocabularyId]: opt }))
                       }
-                      className={`group flex items-center gap-3.5 rounded-2xl border-2 border-b-4 px-5 py-4 text-left text-base font-extrabold transition-all duration-150 active:translate-y-0.5 active:border-b-2 sm:text-lg ${
-                        selected
-                          ? 'border-[#1CB0F6] bg-[#DDF4FF] text-[#1899D6]'
-                          : 'border-[#E5E5E5] bg-white text-slate-800 hover:-translate-y-0.5 hover:border-slate-300 hover:bg-slate-50'
-                      }`}
+                      className={`group flex items-center gap-3.5 rounded-2xl border-2 border-b-4 px-5 py-4 text-left text-base font-extrabold transition-all duration-150 active:translate-y-0.5 active:border-b-2 disabled:cursor-default sm:text-lg ${optClass}`}
                     >
                       <span
-                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border-2 font-mono text-sm font-extrabold ${
-                          selected
-                            ? 'border-[#1CB0F6] bg-[#1CB0F6] text-white'
-                            : 'border-slate-200 bg-slate-50 text-slate-500'
-                        }`}
+                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border-2 font-mono text-sm font-extrabold ${numClass}`}
                       >
                         {idx + 1}
                       </span>
@@ -507,6 +1109,7 @@ export function LessonPracticePage() {
                   type="text"
                   autoComplete="off"
                   maxLength={100}
+                  disabled={Boolean(currentVocabCheck)}
                   value={answers[currentQuestion.vocabularyId] ?? ''}
                   onChange={(e) =>
                     setAnswers((prev) => ({
@@ -517,7 +1120,9 @@ export function LessonPracticePage() {
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
                       e.preventDefault();
-                      if (currentIndex < questions.length - 1) {
+                      if (!currentVocabCheck) {
+                        void handleCheckVocabAnswer();
+                      } else if (currentIndex < totalSteps - 1) {
                         handleNextQuestion();
                       } else {
                         void handleSubmit();
@@ -525,41 +1130,40 @@ export function LessonPracticePage() {
                     }
                   }}
                   placeholder="Gõ từ vựng tương ứng..."
-                  className="w-full rounded-2xl border-2 border-slate-300 bg-slate-50/50 px-5 py-4 text-lg font-bold text-slate-900 outline-none transition focus:border-[#1CB0F6] focus:bg-white focus:ring-4 focus:ring-sky-100 sm:text-xl"
+                  className="w-full rounded-2xl border-2 border-slate-300 bg-slate-50/50 px-5 py-4 text-lg font-bold text-slate-900 outline-none transition focus:border-[#1CB0F6] focus:bg-white focus:ring-4 focus:ring-sky-100 disabled:bg-slate-100 disabled:text-slate-700 sm:text-xl"
                 />
               </div>
             )}
           </div>
-
-          <div className="mt-8 flex justify-end gap-3 border-t-2 border-slate-100 pt-6">
-            {currentIndex < questions.length - 1 ? (
-              <button
-                type="button"
-                onClick={handleNextQuestion}
-                className="duo-btn-orange inline-flex items-center gap-2 rounded-2xl px-7 py-3.5 text-base font-extrabold"
-              >
-                <span>Câu tiếp theo</span>
-                <ArrowRight className="h-5 w-5" />
-              </button>
-            ) : (
-              <button
-                type="button"
-                disabled={submitting || alreadySubmitted}
-                onClick={() => void handleSubmit()}
-                className="duo-btn-green inline-flex items-center gap-2 rounded-2xl px-7 py-3.5 text-base font-extrabold disabled:opacity-60"
-              >
-                <span>
-                  {alreadySubmitted
-                    ? 'Lượt làm bài đã được nộp'
-                    : submitting
-                      ? 'Đang chấm điểm...'
-                      : 'Nộp bài & Chấm điểm'}
-                </span>
-              </button>
-            )}
-          </div>
         </section>
       )}
+      </main>
+
+      {/* Shared LexiTag bottom feedback & action dock */}
+      <PracticeActionDock
+        state={barState}
+        title={barTitle}
+        subtitle={barSubtitle}
+        isChecked={isChecked}
+        onSkip={onSkipAction ?? undefined}
+        skipDisabled={checkingVocab}
+        showCantSpeakButton={isReflexStep && !speakingMuted && barState === 'idle'}
+        onCantSpeak={onSkipAction ?? undefined}
+        showSaveWord={Boolean(currentQuestion && currentVocabCheck)}
+        isWordSaved={currentVocabIsSaved}
+        onToggleSaveWord={handleToggleSaveCurrentWord}
+        showCheckButton={Boolean(onCheckAction)}
+        canCheck={canCheck}
+        checking={checkingVocab}
+        onCheck={onCheckAction ?? undefined}
+        isLastStep={isLastStep}
+        onNext={handleNextQuestion}
+        onSubmit={() => void handleSubmit()}
+        submitLabel={
+          alreadySubmitted ? 'Đã nộp bài' : submitting ? 'Đang chấm...' : 'Nộp bài'
+        }
+        submitDisabled={submitting || alreadySubmitted}
+      />
     </div>
   );
 }

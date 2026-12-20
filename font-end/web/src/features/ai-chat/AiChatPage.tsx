@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
@@ -42,6 +42,69 @@ const QUICK_PROMPTS = [
 const VIETNAMESE_DIACRITIC_RE =
   /[àáảãạăắằẳẵặâấầẩẫậèéẻẽẹêếềểễệìíỉĩịòóỏõọôốồổỗộơớờởỡợùúủũụưứừửữựỳýỷỹỵđ]/i;
 
+function renderInlineMarkdownAndLookup(
+  text: string,
+  keyPrefix: string,
+  onQuotaUpdate?: (remaining: number, limit: number) => void,
+) {
+  // Split inline markdown tokens: **bold**, *italic*, `code`, or quoted English phrases
+  const tokens = text.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`|\*[^*\n]+\*|"[^"\n]{2,120}")/g);
+  return tokens.map((token, idx) => {
+    const key = `${keyPrefix}-${idx}`;
+    if (!token) return null;
+
+    if (token.startsWith('**') && token.endsWith('**') && token.length > 4) {
+      return (
+        <strong key={key} className="font-extrabold text-slate-900">
+          {renderInlineMarkdownAndLookup(token.slice(2, -2), `${key}-b`, onQuotaUpdate)}
+        </strong>
+      );
+    }
+
+    if (token.startsWith('`') && token.endsWith('`') && token.length > 2) {
+      return (
+        <code
+          key={key}
+          className="rounded-md bg-slate-200/75 px-1.5 py-0.5 font-mono text-[12px] font-bold text-slate-800"
+        >
+          {token.slice(1, -1)}
+        </code>
+      );
+    }
+
+    if (token.startsWith('*') && token.endsWith('*') && token.length > 2 && !token.startsWith('**')) {
+      return (
+        <em key={key} className="italic text-slate-700">
+          {renderInlineMarkdownAndLookup(token.slice(1, -1), `${key}-i`, onQuotaUpdate)}
+        </em>
+      );
+    }
+
+    if (
+      token.startsWith('"') &&
+      token.endsWith('"') &&
+      /[A-Za-z]{2,}/.test(token) &&
+      !VIETNAMESE_DIACRITIC_RE.test(token)
+    ) {
+      const inner = token.slice(1, -1);
+      return (
+        <span key={key}>
+          &ldquo;
+          <InteractiveSentenceLookup
+            text={inner}
+            sourceContextType="ai_chat"
+            inline
+            onQuotaUpdate={onQuotaUpdate}
+          />
+          &rdquo;
+        </span>
+      );
+    }
+
+    return <span key={key}>{token}</span>;
+  });
+}
+
 function renderInteractiveAiContent(
   content: string,
   onQuotaUpdate?: (remaining: number, limit: number) => void,
@@ -49,11 +112,48 @@ function renderInteractiveAiContent(
   const lines = content.split('\n');
   return lines.map((line, lineIdx) => {
     const trimmed = line.trim();
+
+    if (!trimmed) {
+      return <span key={`line-${lineIdx}`} className="block h-1.5" aria-hidden="true" />;
+    }
+
+    // Horizontal rule (--- or ***)
+    if (/^[-*_]{3,}$/.test(trimmed)) {
+      return <hr key={`line-${lineIdx}`} className="my-2 border-t border-slate-200" />;
+    }
+
+    // Markdown heading (#, ##, ###)
+    const headingMatch = /^(#{1,3})\s+(.+)$/.exec(trimmed);
+    if (headingMatch) {
+      return (
+        <div
+          key={`line-${lineIdx}`}
+          className="mt-1.5 font-heading text-[15px] font-extrabold text-slate-900"
+        >
+          {renderInlineMarkdownAndLookup(headingMatch[2], `h-${lineIdx}`, onQuotaUpdate)}
+        </div>
+      );
+    }
+
+    // Bullet list item (* or - or •)
+    const bulletMatch = /^[-*•]\s+(.+)$/.exec(trimmed);
+    if (bulletMatch) {
+      return (
+        <div key={`line-${lineIdx}`} className="flex items-start gap-2 pl-1">
+          <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#FF9600]" aria-hidden="true" />
+          <span className="min-w-0 flex-1">
+            {renderInlineMarkdownAndLookup(bulletMatch[1], `li-${lineIdx}`, onQuotaUpdate)}
+          </span>
+        </div>
+      );
+    }
+
     const isPureEnglishLine =
       trimmed.length >= 6 &&
       /[A-Za-z]{2,}/.test(trimmed) &&
       !VIETNAMESE_DIACRITIC_RE.test(trimmed) &&
-      !/^[-*•\d.)\s]*$/.test(trimmed);
+      !/^[-*•\d.)\s]*$/.test(trimmed) &&
+      !/[*`#]/.test(trimmed);
 
     if (isPureEnglishLine) {
       return (
@@ -68,49 +168,9 @@ function renderInteractiveAiContent(
       );
     }
 
-    // Also make quoted English phrases inside Vietnamese explanations clickable
-    const segments = line.split(/("[^"\n]{2,120}")/g);
-    const hasEnglishQuote = segments.some(
-      (seg) =>
-        seg.startsWith('"') &&
-        seg.endsWith('"') &&
-        /[A-Za-z]{2,}/.test(seg) &&
-        !VIETNAMESE_DIACRITIC_RE.test(seg),
-    );
-
-    if (hasEnglishQuote) {
-      return (
-        <span key={`line-${lineIdx}`} className="block">
-          {segments.map((seg, segIdx) => {
-            if (
-              seg.startsWith('"') &&
-              seg.endsWith('"') &&
-              /[A-Za-z]{2,}/.test(seg) &&
-              !VIETNAMESE_DIACRITIC_RE.test(seg)
-            ) {
-              const inner = seg.slice(1, -1);
-              return (
-                <span key={`seg-${segIdx}`}>
-                  &ldquo;
-                  <InteractiveSentenceLookup
-                    text={inner}
-                    sourceContextType="ai_chat"
-                    inline
-                    onQuotaUpdate={onQuotaUpdate}
-                  />
-                  &rdquo;
-                </span>
-              );
-            }
-            return <span key={`seg-${segIdx}`}>{seg}</span>;
-          })}
-        </span>
-      );
-    }
-
     return (
       <span key={`line-${lineIdx}`} className="block">
-        {line || '\u00A0'}
+        {renderInlineMarkdownAndLookup(line, `p-${lineIdx}`, onQuotaUpdate)}
       </span>
     );
   });
@@ -157,6 +217,7 @@ export function AiChatPage() {
   const [savedRecords, setSavedRecords] = useState<SavedWordRecord[]>(() =>
     savedWordsAdapter.list(),
   );
+  const messagesContainerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const syncSaved = () => setSavedRecords(savedWordsAdapter.list());
@@ -195,6 +256,12 @@ export function AiChatPage() {
 
   const activeConv =
     conversations.find((c) => c.id === activeId) ?? conversations[0] ?? null;
+
+  useEffect(() => {
+    const el = messagesContainerRef.current;
+    if (!el) return;
+    el.scrollTop = el.scrollHeight;
+  }, [activeConv?.id, activeConv?.messages.length]);
 
   async function handleSelectConversation(id: string) {
     setActiveId(id);
@@ -331,8 +398,8 @@ export function AiChatPage() {
         </header>
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* Left: Persistent Conversation List */}
-          <aside className="flex flex-col rounded-3xl border-2 border-[#E5E5E5] border-b-4 bg-white p-5 lg:col-span-4">
+          {/* Left: Persistent Conversation List (below chat on mobile, left on desktop) */}
+          <aside className="order-2 flex flex-col rounded-3xl border-2 border-[#E5E5E5] border-b-4 bg-white p-4 sm:p-5 lg:order-1 lg:col-span-4">
             <button
               type="button"
               onClick={() => void handleNewConversation()}
@@ -385,8 +452,8 @@ export function AiChatPage() {
             </div>
           </aside>
 
-          {/* Right: Chat Pane */}
-          <section className="flex min-h-[560px] flex-col rounded-3xl border-2 border-[#E5E5E5] border-b-4 bg-white lg:col-span-8">
+          {/* Right: Chat Pane (first on mobile so composer is visible immediately) */}
+          <section className="order-1 flex h-[540px] min-h-[420px] max-h-[720px] flex-col overflow-hidden rounded-3xl border-2 border-[#E5E5E5] border-b-4 bg-white lg:order-2 lg:col-span-8 lg:h-[calc(100vh-17rem)]">
             {errorBanner && (
               <div
                 role="alert"
@@ -407,7 +474,7 @@ export function AiChatPage() {
               </div>
             )}
 
-            <div className="flex-1 space-y-4 overflow-y-auto p-5">
+            <div ref={messagesContainerRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
               {loading || loadingConvId === activeConv?.id ? (
                 <div className="space-y-3">
                   <Skeleton className="h-16 w-3/4 rounded-2xl" />
@@ -609,17 +676,17 @@ export function AiChatPage() {
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
                 maxLength={1000}
-                placeholder="Hỏi nghĩa từ Oxford 3000, tra âm Việt hóa, tiến độ hoặc tạo Quick Quiz..."
+                placeholder="Hỏi từ vựng, phát âm Việt hóa hoặc tạo quiz..."
                 className="w-full min-w-0 rounded-2xl border-2 border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-900 outline-none transition focus:border-[#1CB0F6] focus:bg-white"
               />
               <button
                 type="submit"
                 disabled={sending || !inputText.trim()}
                 aria-label="Gửi câu hỏi"
-                className="duo-btn-orange inline-flex shrink-0 items-center gap-2 rounded-2xl px-5 py-3 text-sm font-extrabold disabled:opacity-50"
+                className="duo-btn-orange inline-flex shrink-0 items-center justify-center gap-2 rounded-2xl px-3.5 py-3 text-sm font-extrabold disabled:opacity-50 sm:px-5"
               >
                 <Send className="h-4 w-4" />
-                <span>{sending ? 'Đang gửi...' : 'Gửi'}</span>
+                <span className="hidden sm:inline">{sending ? 'Đang gửi...' : 'Gửi'}</span>
               </button>
             </form>
           </section>

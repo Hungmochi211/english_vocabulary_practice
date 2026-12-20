@@ -22,6 +22,8 @@ import { PosQuizAttempt } from "../modules/pos-practice/entities/pos-quiz-attemp
 import { PosQuizAttemptAnswer } from "../modules/pos-practice/entities/pos-quiz-attempt-answer.entity";
 import { ExtendedVocabulary } from "../modules/dictionary-ai/entities/extended-vocabulary.entity";
 import { WordLookupAlias } from "../modules/dictionary-ai/entities/word-lookup-alias.entity";
+import { PronunciationProgress } from "../modules/pronunciation/entities/pronunciation-progress.entity";
+import { PronunciationAttempt } from "../modules/pronunciation/entities/pronunciation-attempt.entity";
 import { CreateVocabularyCoreTables1700000000001 } from "../database/migrations/1700000000001-CreateVocabularyCoreTables";
 import { CreateCoreLearningTables1700000000002 } from "../database/migrations/1700000000002-CreateCoreLearningTables";
 import { CreateUserSyncAndSupportTables1700000000003 } from "../database/migrations/1700000000003-CreateUserSyncAndSupportTables";
@@ -29,6 +31,7 @@ import { CreateAiChatAndSearchIndexTables1700000000004 } from "../database/migra
 import { CreatePosClozePracticeTables1700000000005 } from "../database/migrations/1700000000005-CreatePosClozePracticeTables";
 import { CreateExtendedDictionaryTables1700000000006 } from "../database/migrations/1700000000006-CreateExtendedDictionaryTables";
 import { OptimizePosAndExtendedDictionaryIndexes1700000000007 } from "../database/migrations/1700000000007-OptimizePosAndExtendedDictionaryIndexes";
+import { CreatePronunciationTables1700000000008 } from "../database/migrations/1700000000008-CreatePronunciationTables";
 
 dotenv.config({ path: path.resolve(__dirname, "../../.env") });
 
@@ -60,6 +63,8 @@ export const dataSourceOptions: DataSourceOptions = {
     PosQuizAttemptAnswer,
     ExtendedVocabulary,
     WordLookupAlias,
+    PronunciationProgress,
+    PronunciationAttempt,
   ],
   migrations: [
     CreateVocabularyCoreTables1700000000001,
@@ -69,6 +74,7 @@ export const dataSourceOptions: DataSourceOptions = {
     CreatePosClozePracticeTables1700000000005,
     CreateExtendedDictionaryTables1700000000006,
     OptimizePosAndExtendedDictionaryIndexes1700000000007,
+    CreatePronunciationTables1700000000008,
   ],
   synchronize: false,
   logging: false,

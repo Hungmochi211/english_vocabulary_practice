@@ -361,7 +361,7 @@ export class GeminiProvider implements AiProviderPort {
         config: {
           systemInstruction: input.systemInstruction,
           temperature: 0.4,
-          maxOutputTokens: 900,
+          maxOutputTokens: 2048,
           thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
           ...(functionDeclarations.length > 0 ? { tools: [{ functionDeclarations }] } : {}),
         },

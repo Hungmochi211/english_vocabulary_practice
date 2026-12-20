@@ -74,10 +74,11 @@ describe('T042 - US5: History (10-row scroll & detail drawer), Profile, Change P
     expect(screen.getByText('phone')).toBeInTheDocument();
 
     // Notification bell unread badge -> mark all read hides badge
-    const bellBtn = screen.getByRole('button', { name: /Thông báo/i });
-    expect(screen.getByTestId('notif-unread-dot')).toBeInTheDocument();
+    const bellBtns = screen.getAllByRole('button', { name: /Thông báo/i });
+    const bellBtn = bellBtns[bellBtns.length - 1];
+    expect(screen.getAllByTestId('notif-unread-dot')[0]).toBeInTheDocument();
     await user.click(bellBtn);
-    expect(await screen.findByText('Hoàn tất phiên ôn SM-2')).toBeInTheDocument();
+    expect((await screen.findAllByText('Hoàn tất phiên ôn SM-2')).length).toBeGreaterThanOrEqual(1);
 
     await user.click(screen.getByRole('button', { name: /Đánh dấu đã đọc tất cả/i }));
     await waitFor(() => {

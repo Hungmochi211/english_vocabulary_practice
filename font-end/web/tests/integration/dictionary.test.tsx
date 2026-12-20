@@ -76,7 +76,8 @@ describe('T038 - US4: Oxford 3000 Dictionary Search, Filters & Spelling Suggesti
     const user = userEvent.setup();
     renderDictionaryApp('/');
 
-    const topbarSearch = await screen.findByLabelText(/Tra nhanh từ vựng/i);
+    const searchInputs = await screen.findAllByLabelText(/Tra nhanh từ vựng/i);
+    const topbarSearch = searchInputs[searchInputs.length - 1];
     await user.type(topbarSearch, 'recycle{Enter}');
 
     expect(await screen.findByRole('heading', { name: /Từ điển Oxford 3000/i })).toBeInTheDocument();

@@ -41,3 +41,18 @@ export class SubmitQuizDto {
   @Type(() => QuizAnswerInputDto)
   answers: QuizAnswerInputDto[];
 }
+
+export class CheckQuizAnswerDto {
+  @ApiProperty({ example: 1, minimum: 1 })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  vocabularyId: number;
+
+  @ApiPropertyOptional({ example: 'abandon', maxLength: 100, nullable: true })
+  @IsOptional()
+  @ValidateIf((_o, v) => v !== null && v !== undefined)
+  @IsString()
+  @MaxLength(100)
+  userAnswer?: string | null;
+}

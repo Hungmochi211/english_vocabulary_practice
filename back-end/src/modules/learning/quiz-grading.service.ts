@@ -21,7 +21,7 @@ import { GeneratedQuestionSnapshot } from '../algorithm/distractor.service';
 import { ReviewService, Sm2UpdateItem } from '../review/review.service';
 import { AuditService } from '../audit/audit.service';
 import { NotificationsService } from '../notifications/notifications.service';
-import { SubmitQuizDto } from './dto/submit-quiz.dto';
+import { CheckQuizAnswerDto, SubmitQuizDto } from './dto/submit-quiz.dto';
 import { getTodayUtc7Date } from '../../common/utils/timezone.util';
 
 export interface StreakProgressRecorder {
@@ -53,6 +53,80 @@ export class QuizGradingService {
 
   setStreakRecorder(recorder: StreakProgressRecorder): void {
     this.streakRecorder = recorder;
+  }
+
+  async checkQuizAnswer(
+    userId: number,
+    attemptId: number,
+    dto: CheckQuizAnswerDto,
+  ) {
+    const attempts = await this.dataSource.query(
+      `
+      SELECT id, user_id, questions_snapshot
+      FROM quiz_attempts
+      WHERE id = $1
+      LIMIT 1;
+      `,
+      [attemptId],
+    );
+
+    if (attempts.length === 0) {
+      throw new NotFoundException({
+        code: 'ATTEMPT_NOT_FOUND',
+        message: 'Phiên làm bài không tồn tại',
+        details: null,
+      });
+    }
+
+    const attempt = attempts[0];
+    if (Number(attempt.user_id) !== userId) {
+      throw new ForbiddenException({
+        code: 'FORBIDDEN',
+        message: 'Bạn không có quyền kiểm tra phiên làm bài này',
+        details: null,
+      });
+    }
+
+    const snapshot: GeneratedQuestionSnapshot[] = attempt.questions_snapshot;
+    const q = snapshot.find((item) => Number(item.vocabularyId) === Number(dto.vocabularyId));
+    if (!q) {
+      throw new NotFoundException({
+        code: 'QUESTION_NOT_FOUND',
+        message: 'Không tìm thấy câu hỏi trong phiên làm bài',
+        details: null,
+      });
+    }
+
+    const rawAnswer = dto.userAnswer ?? null;
+    if (q.practiceMode === 'multiple_choice') {
+      const userNorm = normalizeAnswer(rawAnswer);
+      const targetNorm = normalizeAnswer(q.correctAnswer);
+      if (userNorm && userNorm === targetNorm) {
+        return {
+          vocabularyId: q.vocabularyId,
+          correctAnswer: q.correctAnswer,
+          gradingStatus: 'exact' as GradingStatus,
+          score: 1.0 as const,
+          feedbackMessage: 'Chính xác!',
+        };
+      }
+      return {
+        vocabularyId: q.vocabularyId,
+        correctAnswer: q.correctAnswer,
+        gradingStatus: 'incorrect' as GradingStatus,
+        score: 0.0 as const,
+        feedbackMessage: `Chưa chính xác. Đáp án đúng là: ${q.correctAnswer}`,
+      };
+    }
+
+    const res = gradeTextAnswer(rawAnswer, q.correctAnswer, q.practiceMode);
+    return {
+      vocabularyId: q.vocabularyId,
+      correctAnswer: q.correctAnswer,
+      gradingStatus: res.gradingStatus,
+      score: res.score,
+      feedbackMessage: res.feedbackMessage,
+    };
   }
 
   async submitQuiz(

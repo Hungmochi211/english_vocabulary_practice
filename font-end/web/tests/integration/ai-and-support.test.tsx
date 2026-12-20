@@ -77,7 +77,7 @@ describe('T055 - US7: AI Tutor v1 & Floating Admin Support Widget', () => {
 
     expect(await screen.findByText(/Đã tiếp nhận góp ý/i)).toBeInTheDocument();
     await waitFor(() => {
-      expect(screen.getByTestId('notif-unread-dot')).toBeInTheDocument();
+      expect(screen.getAllByTestId('notif-unread-dot')[0]).toBeInTheDocument();
     });
   });
 });

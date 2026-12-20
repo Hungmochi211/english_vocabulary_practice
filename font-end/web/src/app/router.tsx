@@ -32,6 +32,21 @@ const PosClozePracticePage = lazy(() =>
     default: m.PosClozePracticePage,
   })),
 );
+const PronunciationPage = lazy(() =>
+  import('@/features/pronunciation/PronunciationPage').then((m) => ({
+    default: m.PronunciationPage,
+  })),
+);
+const PronunciationPracticePage = lazy(() =>
+  import('@/features/pronunciation/PronunciationPracticePage').then((m) => ({
+    default: m.PronunciationPracticePage,
+  })),
+);
+const DictationPracticePage = lazy(() =>
+  import('@/features/pronunciation/DictationPracticePage').then((m) => ({
+    default: m.DictationPracticePage,
+  })),
+);
 const AdminDashboardPage = lazy(() =>
   import('@/features/admin/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage })),
 );
@@ -117,13 +132,17 @@ export function AppRoutes() {
         </Route>
 
         <Route element={<ProtectedRoute />}>
+          {/* Full-screen Duolingo focus mode for lesson practice */}
+          <Route path="/courses/:lessonId/practice" element={<LessonPracticePage />} />
           <Route element={<AppShell />}>
             <Route path="/" element={<HomeRoute />} />
             <Route path="/courses" element={<CoursesRoadmapPage />} />
             <Route path="/courses/:lessonId/study" element={<LessonStudyPage />} />
-            <Route path="/courses/:lessonId/practice" element={<LessonPracticePage />} />
             <Route path="/review" element={<ReviewCenterPage />} />
             <Route path="/review/pos-cloze" element={<PosClozePracticePage />} />
+            <Route path="/pronunciation" element={<PronunciationPage />} />
+            <Route path="/pronunciation/practice" element={<PronunciationPracticePage />} />
+            <Route path="/pronunciation/dictation" element={<DictationPracticePage />} />
             <Route path="/leaderboard" element={<LeaderboardPage />} />
             <Route path="/dictionary" element={<DictionaryPage />} />
             <Route path="/ai-chat" element={<AiChatPage />} />

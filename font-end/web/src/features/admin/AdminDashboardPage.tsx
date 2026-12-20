@@ -395,7 +395,7 @@ export function AdminDashboardPage() {
                     <div
                       key={pt.date}
                       title={`${pt.date}: ${pt.activeLearners} người học | ${pt.totalAttempts} bài nộp | ${pt.wordsLearned} từ mới | ${pt.wordsReviewed} từ ôn`}
-                      className="group flex min-w-[14px] flex-1 flex-col items-center justify-end gap-1"
+                      className="group flex h-full min-w-[14px] flex-1 flex-col items-center justify-end gap-1"
                     >
                       <div
                         style={{ height: `${heightPct}%` }}

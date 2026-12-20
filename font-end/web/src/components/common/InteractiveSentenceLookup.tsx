@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Loader2, RefreshCw, Search, Sparkles, Volume2 } from 'lucide-react';
+import { Bookmark, Loader2, RefreshCw, Search, Sparkles, Volume2 } from 'lucide-react';
 import {
   dictionaryAiApi,
   type ExtendedVocabContextType,
   type ResolveWordResponse,
 } from '@/services/api/dictionaryAi.api';
 import { ApiError } from '@/services/api/httpClient';
+import { vocabularyApi } from '@/services/api/vocabulary.api';
 import { useVocabularyAudio } from '@/hooks/useVocabularyAudio';
 
 interface SentenceToken {
@@ -91,6 +92,10 @@ export interface InteractiveSentenceLookupProps {
   hintTopicId?: number;
   hasBlank?: boolean;
   inline?: boolean;
+  /** When true, hovering over a word opens the translation tooltip (in addition to clicking). */
+  triggerOnHover?: boolean;
+  /** Optional full sentence sent to AI lookup when rendering a single word inline. */
+  contextSentence?: string;
   className?: string;
   wordClassName?: string;
   renderBlank?: (index: number) => ReactNode;
@@ -103,6 +108,8 @@ export function InteractiveSentenceLookup({
   hintTopicId,
   hasBlank = false,
   inline = false,
+  triggerOnHover = false,
+  contextSentence,
   className = '',
   wordClassName = '',
   renderBlank,
@@ -111,16 +118,66 @@ export function InteractiveSentenceLookup({
   const navigate = useNavigate();
   const { play } = useVocabularyAudio();
   const containerRef = useRef<HTMLSpanElement | null>(null);
+  const hoverOpenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hoverCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [activeTokenIdx, setActiveTokenIdx] = useState<number | null>(null);
   const [loadingMap, setLoadingMap] = useState<Record<string, boolean>>({});
   const [resultMap, setResultMap] = useState<Record<string, ResolveWordResponse>>({});
   const [errorMap, setErrorMap] = useState<Record<string, string>>({});
+  const [savedIds, setSavedIds] = useState<Set<number>>(() => new Set());
+  const [savingId, setSavingId] = useState<number | null>(null);
+  const savedLoadedRef = useRef(false);
 
   const tokens = useMemo(() => tokenizeSentence(text, inline), [text, inline]);
 
   useEffect(() => {
     setActiveTokenIdx(null);
   }, [text]);
+
+  useEffect(() => {
+    return () => {
+      if (hoverOpenTimerRef.current) clearTimeout(hoverOpenTimerRef.current);
+      if (hoverCloseTimerRef.current) clearTimeout(hoverCloseTimerRef.current);
+    };
+  }, []);
+
+  async function ensureSavedLoaded() {
+    if (savedLoadedRef.current) return;
+    savedLoadedRef.current = true;
+    try {
+      const list = await vocabularyApi.listSavedWords();
+      setSavedIds(new Set(list.map((item) => item.vocabularyId)));
+    } catch {
+      savedLoadedRef.current = false;
+    }
+  }
+
+  async function handleToggleSave(vocabularyId: number) {
+    if (savingId === vocabularyId) return;
+    setSavingId(vocabularyId);
+    const alreadySaved = savedIds.has(vocabularyId);
+    try {
+      if (alreadySaved) {
+        await vocabularyApi.unsaveWord(vocabularyId);
+        setSavedIds((prev) => {
+          const next = new Set(prev);
+          next.delete(vocabularyId);
+          return next;
+        });
+      } else {
+        await vocabularyApi.saveWord(vocabularyId);
+        setSavedIds((prev) => {
+          const next = new Set(prev);
+          next.add(vocabularyId);
+          return next;
+        });
+      }
+    } catch {
+      // Keep previous state on network error
+    } finally {
+      setSavingId(null);
+    }
+  }
 
   useEffect(() => {
     if (activeTokenIdx === null) return undefined;
@@ -163,7 +220,7 @@ export function InteractiveSentenceLookup({
     try {
       const res = await dictionaryAiApi.resolveWord({
         word: lookupWord,
-        contextSentence: text.slice(0, 400),
+        contextSentence: (contextSentence || text).slice(0, 400),
         sourceContextType,
         ...(hintTopicId ? { hintTopicId } : {}),
         hasBlank,
@@ -189,12 +246,35 @@ export function InteractiveSentenceLookup({
   }
 
   function handleWordClick(idx: number, lookupWord: string) {
+    if (hoverOpenTimerRef.current) clearTimeout(hoverOpenTimerRef.current);
+    if (hoverCloseTimerRef.current) clearTimeout(hoverCloseTimerRef.current);
     if (activeTokenIdx === idx) {
       setActiveTokenIdx(null);
       return;
     }
     setActiveTokenIdx(idx);
+    void ensureSavedLoaded();
     void resolveToken(lookupWord, false);
+  }
+
+  function handleWordHoverEnter(idx: number, lookupWord: string) {
+    if (!triggerOnHover) return;
+    if (hoverCloseTimerRef.current) clearTimeout(hoverCloseTimerRef.current);
+    if (hoverOpenTimerRef.current) clearTimeout(hoverOpenTimerRef.current);
+    hoverOpenTimerRef.current = setTimeout(() => {
+      setActiveTokenIdx(idx);
+      void ensureSavedLoaded();
+      void resolveToken(lookupWord, false);
+    }, 180);
+  }
+
+  function handleWordHoverLeave() {
+    if (!triggerOnHover) return;
+    if (hoverOpenTimerRef.current) clearTimeout(hoverOpenTimerRef.current);
+    if (hoverCloseTimerRef.current) clearTimeout(hoverCloseTimerRef.current);
+    hoverCloseTimerRef.current = setTimeout(() => {
+      setActiveTokenIdx(null);
+    }, 220);
   }
 
   const defaultWrapperClass = inline
@@ -253,6 +333,8 @@ export function InteractiveSentenceLookup({
         return (
           <span
             key={`w-${idx}`}
+            onMouseEnter={() => handleWordHoverEnter(idx, tok.lookupWord!)}
+            onMouseLeave={handleWordHoverLeave}
             className={inline ? 'relative inline' : 'relative inline-flex flex-col items-center'}
           >
             <button
@@ -377,7 +459,23 @@ export function InteractiveSentenceLookup({
                     )}
 
                     {/* Action footer */}
-                    <span className="flex items-center justify-end border-t border-white/10 pt-1.5">
+                    <span className="flex flex-wrap items-center justify-between gap-1.5 border-t border-white/10 pt-1.5">
+                      <button
+                        type="button"
+                        disabled={savingId === entry.id}
+                        onClick={() => void handleToggleSave(entry.id)}
+                        className={`inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-bold transition disabled:opacity-60 ${
+                          savedIds.has(entry.id)
+                            ? 'bg-emerald-500/25 text-emerald-200 hover:bg-emerald-500/35'
+                            : 'bg-amber-400/20 text-amber-200 hover:bg-amber-400/30'
+                        }`}
+                      >
+                        <Bookmark
+                          className={`h-3 w-3 ${savedIds.has(entry.id) ? 'fill-current' : ''}`}
+                        />
+                        <span>{savedIds.has(entry.id) ? 'Đã lưu' : 'Lưu sổ tay'}</span>
+                      </button>
+
                       <button
                         type="button"
                         onClick={() =>
@@ -386,7 +484,7 @@ export function InteractiveSentenceLookup({
                         className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-white/10 px-2 py-1 text-[10px] font-bold text-[#ECF4E0] hover:bg-white/20"
                       >
                         <Search className="h-3 w-3" />
-                        <span>Xem trong Từ điển</span>
+                        <span>Từ điển</span>
                       </button>
                     </span>
                   </span>

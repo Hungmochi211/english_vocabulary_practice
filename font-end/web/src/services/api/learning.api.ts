@@ -20,6 +20,14 @@ export interface LearningLessonsFilter {
   topicId?: number | null;
 }
 
+export interface CheckQuizAnswerResult {
+  vocabularyId: number;
+  correctAnswer: string;
+  gradingStatus: 'exact' | 'near_match' | 'phonetic_match' | 'incorrect';
+  score: 1 | 0.5 | 0;
+  feedbackMessage: string;
+}
+
 export const learningApi = {
   async listLessons(filter?: LearningLessonsFilter): Promise<LessonProgressItem[]> {
     const params: Record<string, string | number> = {};
@@ -41,6 +49,17 @@ export const learningApi = {
   async startLessonPractice(lessonId: number): Promise<QuizAttemptStart> {
     const raw = await httpClient.post<unknown>(`/learning/lessons/${lessonId}/practice/start`);
     return normalizeQuizAttemptStart(raw);
+  },
+
+  async checkAnswer(
+    attemptId: number,
+    vocabularyId: number,
+    userAnswer: string | null,
+  ): Promise<CheckQuizAnswerResult> {
+    return httpClient.post<CheckQuizAnswerResult>(`/learning/quizzes/${attemptId}/check-answer`, {
+      vocabularyId,
+      userAnswer,
+    });
   },
 
   async submitAttempt(attemptId: number, answers: QuizAnswerSubmission[]): Promise<QuizSubmitResult> {

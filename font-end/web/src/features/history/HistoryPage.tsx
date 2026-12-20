@@ -137,7 +137,7 @@ export function HistoryPage() {
 
   return (
     <>
-      <div className="min-h-screen w-full bg-white pb-12">
+      <div className="min-h-full w-full bg-white pb-12">
         <div className="mx-auto max-w-[1360px] space-y-6 px-4 pt-6 sm:px-6 lg:px-8">
           {/* Vibrant Duolingo Amber-Orange History Banner */}
           <header className="flex flex-col justify-between gap-4 rounded-3xl border-2 border-[#E07A00] border-b-[6px] bg-gradient-to-r from-[#FF9600] via-[#FFA800] to-[#FFC800] p-6 text-white shadow-md sm:flex-row sm:items-center sm:px-8">

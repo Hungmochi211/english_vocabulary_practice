@@ -258,9 +258,19 @@ export class StreakService implements StreakProgressRecorder, OnModuleInit {
       ),
       this.dataSource.query(
         `
-        SELECT COALESCE(ROUND(SUM(total_score) * 10), 0)::int AS xp
-        FROM quiz_attempts
-        WHERE user_id = $1 AND status = 'submitted';
+        SELECT (
+          COALESCE((
+            SELECT ROUND(SUM(total_score) * 10)::int
+            FROM quiz_attempts
+            WHERE user_id = $1 AND status = 'submitted'
+          ), 0)
+          +
+          COALESCE((
+            SELECT SUM(xp_earned)::int
+            FROM pronunciation_attempts
+            WHERE user_id = $1
+          ), 0)
+        )::int AS xp;
         `,
         [userId],
       ),
@@ -398,11 +408,24 @@ export class StreakService implements StreakProgressRecorder, OnModuleInit {
       WITH weekly_xp AS (
         SELECT
           user_id,
-          COALESCE(ROUND(SUM(total_score) * 10), 0)::int AS xp
-        FROM quiz_attempts
-        WHERE status = 'submitted'
-          AND submitted_at IS NOT NULL
-          AND (submitted_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date >= $2::date
+          COALESCE(SUM(xp), 0)::int AS xp
+        FROM (
+          SELECT
+            user_id,
+            COALESCE(ROUND(SUM(total_score) * 10), 0)::int AS xp
+          FROM quiz_attempts
+          WHERE status = 'submitted'
+            AND submitted_at IS NOT NULL
+            AND (submitted_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date >= $2::date
+          GROUP BY user_id
+          UNION ALL
+          SELECT
+            user_id,
+            COALESCE(SUM(xp_earned), 0)::int AS xp
+          FROM pronunciation_attempts
+          WHERE (created_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date >= $2::date
+          GROUP BY user_id
+        ) combined_xp
         GROUP BY user_id
       ),
       weekly_words AS (

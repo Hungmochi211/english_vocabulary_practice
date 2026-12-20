@@ -3,12 +3,14 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Camera,
+  Cat,
   Check,
   ChevronRight,
   History,
   Pencil,
   Save,
 } from 'lucide-react';
+import { CatAvatarEditorModal } from '@/features/profile/CatAvatarEditorModal';
 import { useAuth } from '@/app/AuthProvider';
 import { usersApi } from '@/services/api/users.api';
 import { authApi } from '@/services/api/auth.api';
@@ -268,6 +270,7 @@ export function ProfilePage() {
     () => localAvatarAdapter.get(user?.id) ?? user?.avatarUrl ?? null,
   );
   const [processingAvatar, setProcessingAvatar] = useState(false);
+  const [catEditorOpen, setCatEditorOpen] = useState(false);
   const [targetLevel, setTargetLevel] = useState<CefrLevel>(user?.targetLevel ?? 'B2');
   const [emailReminderEnabled, setEmailReminderEnabled] = useState(
     user?.emailReminderEnabled ?? true,
@@ -881,6 +884,15 @@ export function ProfilePage() {
                   <button
                     type="button"
                     disabled={isAvatarPending}
+                    onClick={() => setCatEditorOpen(true)}
+                    className="duo-btn-orange inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold disabled:opacity-50"
+                  >
+                    <Cat className="h-4 w-4" />
+                    <span>Tạo mèo Mimi</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isAvatarPending}
                     onClick={() => fileInputRef.current?.click()}
                     className="duo-btn-ghost inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold disabled:opacity-50"
                   >
@@ -1122,6 +1134,20 @@ export function ProfilePage() {
         <QuickProfileModal
           member={selectedMember}
           onClose={() => setSelectedMember(null)}
+        />
+
+        <CatAvatarEditorModal
+          open={catEditorOpen}
+          onClose={() => setCatEditorOpen(false)}
+          onSave={(dataUrl) => {
+            if (user?.id !== undefined) {
+              localAvatarAdapter.set(user.id, dataUrl);
+            }
+            setAvatarUrl(dataUrl);
+            updateLocalUser({ avatarUrl: dataUrl });
+            setCatEditorOpen(false);
+            showToast('Đã lưu avatar Mèo Mimi thành công!', 'success');
+          }}
         />
       </div>
     </div>

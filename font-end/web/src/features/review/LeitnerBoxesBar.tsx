@@ -1,4 +1,4 @@
-import type { LeitnerDistribution } from '@/types/models';
+import type { DueReviewItem, LeitnerDistribution } from '@/types/models';
 
 const BOX_META: Array<{
   box: 1 | 2 | 3 | 4 | 5;
@@ -66,10 +66,12 @@ export function LeitnerBoxesBar({
   distribution,
   selectedBox,
   onSelectBox,
+  previewItems,
 }: {
   distribution: LeitnerDistribution;
   selectedBox: number | null;
   onSelectBox?: (box: number | null) => void;
+  previewItems?: DueReviewItem[];
 }) {
   return (
     <section
@@ -128,6 +130,42 @@ export function LeitnerBoxesBar({
           );
         })}
       </div>
+
+      {selectedBox !== null && previewItems && (
+        <div className="mt-5 rounded-2xl border-2 border-slate-100 bg-slate-50/70 p-4">
+          <p className="mb-3 text-xs font-extrabold uppercase tracking-wide text-slate-500">
+            Từ đến hạn trong Hộp {selectedBox} ({previewItems.length})
+          </p>
+          {previewItems.length === 0 ? (
+            <p className="text-sm font-medium text-slate-500">
+              Hiện chưa có từ nào đến hạn ôn tập trong Hộp {selectedBox}.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              {previewItems.slice(0, 12).map((item) => (
+                <div
+                  key={item.vocabularyId}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5"
+                >
+                  <div className="min-w-0">
+                    <strong className="block truncate font-heading text-sm font-extrabold text-slate-900">
+                      {item.word}
+                    </strong>
+                    <span className="block truncate text-xs font-medium text-slate-500">
+                      {item.vietnameseMeaning}
+                    </span>
+                  </div>
+                  {item.phonetic && (
+                    <span className="shrink-0 font-mono text-[11px] text-slate-400">
+                      {item.phonetic}
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </section>
   );
 }

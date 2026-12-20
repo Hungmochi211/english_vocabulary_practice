@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   ChevronUp,
   Menu,
+  Search,
   X,
 } from 'lucide-react';
 import { useAuth } from '@/app/AuthProvider';
@@ -17,7 +18,7 @@ import {
   NavigationGuardProvider,
   useNavigationGuard,
 } from '@/components/layout/NavigationGuardContext';
-import { OPEN_SUPPORT_WIDGET_EVENT } from '@/components/layout/AccountMenu';
+import { AccountMenu, OPEN_SUPPORT_WIDGET_EVENT } from '@/components/layout/AccountMenu';
 import { FloatingSupportWidget } from '@/components/support/FloatingSupportWidget';
 import { DuoBoltIcon, DuoFlameIcon } from '@/components/common/DuoIcons';
 
@@ -25,6 +26,7 @@ const NAV_ITEMS = [
   { to: '/', label: 'Trang chủ', iconSrc: '/icons/nav/home.svg', end: true },
   { to: '/courses', label: 'Khóa học', iconSrc: '/icons/nav/courses.svg' },
   { to: '/review', label: 'Ôn tập', iconSrc: '/icons/nav/review.svg' },
+  { to: '/pronunciation', label: 'Nghe & Nói', iconSrc: '/icons/review-modes/listen.svg' },
   { to: '/leaderboard', label: 'Bảng xếp hạng', iconSrc: '/icons/nav/ranking.svg' },
   { to: '/dictionary', label: 'Tra từ', iconSrc: '/icons/nav/dictionary.svg' },
   { to: '/ai-chat', label: 'Trợ lý AI', iconSrc: '/icons/nav/assistant.svg' },
@@ -69,11 +71,22 @@ const ADMIN_NAV_ITEMS = [
   },
 ];
 
+const MOBILE_NAV_ITEMS = [
+  { to: '/', label: 'Trang chủ', iconSrc: '/icons/nav/home.svg', end: true },
+  { to: '/courses', label: 'Khóa học', iconSrc: '/icons/nav/courses.svg', end: false },
+  { to: '/review', label: 'Ôn tập', iconSrc: '/icons/nav/review.svg', end: false },
+  { to: '/pronunciation', label: 'Nghe & Nói', iconSrc: '/icons/review-modes/listen.svg', end: false },
+  { to: '/ai-chat', label: 'Trợ lý AI', iconSrc: '/icons/nav/assistant.svg', end: false },
+];
+
 const FULL_BLEED_PATHS = new Set([
   '/',
   '/courses',
   '/review',
   '/review/pos-cloze',
+  '/pronunciation',
+  '/pronunciation/practice',
+  '/pronunciation/dictation',
   '/leaderboard',
   '/dictionary',
   '/ai-chat',
@@ -102,6 +115,28 @@ function AppShellLayout() {
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [searchText, setSearchText] = useState('');
+
+  useEffect(() => {
+    const html = document.documentElement;
+    const body = document.body;
+    html.classList.add('app-shell-locked');
+    body.classList.add('app-shell-locked');
+    return () => {
+      html.classList.remove('app-shell-locked');
+      body.classList.remove('app-shell-locked');
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!drawerOpen) return undefined;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setDrawerOpen(false);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [drawerOpen]);
 
   useEffect(() => {
     if (!accountOpen) return undefined;
@@ -142,8 +177,7 @@ function AppShellLayout() {
     onQuickSearch: () => {
       if (isAdmin) return;
       requestNavigation(() => {
-        navigate('/dictionary');
-        window.setTimeout(() => searchInputRef.current?.focus(), 40);
+        searchInputRef.current?.focus();
       });
     },
     onEscape: () => {
@@ -177,7 +211,7 @@ function AppShellLayout() {
   const totalXp = overview?.totalXp ?? 0;
 
   return (
-    <div className="min-h-screen bg-white text-slate-900">
+    <div className="h-dvh overflow-hidden bg-white text-slate-900">
       {/* Mobile Drawer Backdrop */}
       {drawerOpen && (
         <div
@@ -234,7 +268,10 @@ function AppShellLayout() {
           </button>
         </div>
 
-        <nav aria-label={isAdmin ? 'Điều hướng quản trị' : 'Điều hướng chính'} className="flex flex-1 flex-col gap-1.5">
+        <nav
+          aria-label={isAdmin ? 'Điều hướng quản trị' : 'Điều hướng chính'}
+          className="sidebar-scroll -mr-4 flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto pr-4 pb-2"
+        >
           {isAdmin ? (
             <>
               <p className="px-3 pb-1 text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
@@ -324,7 +361,7 @@ function AppShellLayout() {
         </nav>
 
         {/* Compact 90px Integrated Profile + Stats + Notification Footer */}
-        <div ref={accountMenuRef} className="relative mt-auto border-t-2 border-slate-100 pt-3">
+        <div ref={accountMenuRef} className="relative mt-auto shrink-0 border-t-2 border-slate-100 pt-3">
           {/* Upward Popover Menu when clicking user name/avatar */}
           {accountOpen && (
             <div
@@ -350,17 +387,19 @@ function AppShellLayout() {
                 Trang cá nhân
               </button>
 
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setAccountOpen(false);
-                  window.dispatchEvent(new CustomEvent(OPEN_SUPPORT_WIDGET_EVENT));
-                }}
-                className="sr-only"
-              >
-                Hỗ trợ &amp; Góp ý
-              </button>
+              {!isAdmin && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setAccountOpen(false);
+                    window.dispatchEvent(new CustomEvent(OPEN_SUPPORT_WIDGET_EVENT));
+                  }}
+                  className="sr-only"
+                >
+                  Hỗ trợ &amp; Góp ý
+                </button>
+              )}
 
               {isAdmin && (
                 <button
@@ -459,8 +498,7 @@ function AppShellLayout() {
 
                 <span
                   title="Tổng điểm XP tích lũy"
-                  data-testid="topbar-xp"
-                  className="inline-flex items-center gap-1 text-xs font-extrabold text-slate-800"
+                  className="inline-flex items-center gap-1 text-xs font-extrabold text-[#D97706]"
                 >
                   <DuoBoltIcon size={17} />
                   <span>{formatXp(totalXp)} XP</span>
@@ -487,44 +525,139 @@ function AppShellLayout() {
         </div>
       </aside>
 
-      {/* Keyboard-accessible Quick Search (Ctrl+K) without redundant topbar clutter */}
-      <form onSubmit={handleQuickSearch} role="search" className="sr-only">
-        <input
-          ref={searchInputRef}
-          type="search"
-          value={searchText}
-          onChange={(e) => setSearchText(e.target.value)}
-          placeholder="Tra nhanh từ vựng, chủ đề... (Ctrl+K)"
-          aria-label="Tra nhanh từ vựng"
-        />
-      </form>
+      {/* Main Column with Fixed Topbar & Inner Content Scroll */}
+      <div className="flex h-dvh flex-col overflow-hidden lg:pl-64">
+        <header className="z-20 flex h-16 shrink-0 items-center justify-between gap-3 bg-white/95 px-4 backdrop-blur sm:px-6 lg:px-8">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              aria-label="Mở menu"
+              className="shrink-0 rounded-2xl bg-slate-100/80 p-2 text-slate-600 transition hover:bg-slate-200/70 lg:hidden"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
 
-      {/* Main Column — Full-Height Duolingo Canvas (No Desktop Topbar) */}
-      <div className="lg:pl-64">
-        {/* Mobile-only compact header for opening Sidebar drawer */}
-        <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b-2 border-slate-200 bg-white/95 px-4 backdrop-blur lg:hidden">
-          <button
-            type="button"
-            onClick={() => setDrawerOpen(true)}
-            aria-label="Mở menu"
-            className="rounded-xl border-2 border-slate-200 p-2 text-slate-600 hover:bg-slate-50"
-          >
-            <Menu className="h-5 w-5" />
-          </button>
-          <strong className="font-heading text-lg font-extrabold text-slate-900">LexiTag</strong>
-          <div className="w-9" aria-hidden="true" />
+            {isAdmin ? (
+              <span className="hidden items-center gap-2 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-extrabold text-amber-700 sm:inline-flex">
+                Cổng quản trị LexiTag
+              </span>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => handleGuardedNavigate('/dictionary')}
+                  aria-label="Tra nhanh từ vựng"
+                  className="shrink-0 rounded-2xl bg-slate-100/80 p-2 text-slate-600 transition hover:bg-slate-200/70 sm:hidden"
+                >
+                  <Search className="h-5 w-5" />
+                </button>
+                <form
+                  onSubmit={handleQuickSearch}
+                  role="search"
+                  className="relative hidden w-full max-w-md items-center sm:flex"
+                >
+                  <Search
+                    className="pointer-events-none absolute left-3.5 h-4 w-4 text-slate-400"
+                    aria-hidden="true"
+                  />
+                  <input
+                    ref={searchInputRef}
+                    type="search"
+                    value={searchText}
+                    onChange={(e) => setSearchText(e.target.value)}
+                    placeholder="Tra nhanh từ vựng, chủ đề... (Ctrl+K)"
+                    aria-label="Tra nhanh từ vựng"
+                    className="w-full rounded-2xl border border-transparent bg-slate-100/75 py-2 pr-14 pl-10 text-sm font-bold text-slate-800 placeholder:font-semibold placeholder:text-slate-400 transition focus:border-[#84D8FF] focus:bg-white focus:outline-none"
+                  />
+                  <kbd className="pointer-events-none absolute right-3 hidden rounded-lg bg-white/80 px-1.5 py-0.5 text-[10px] font-extrabold text-slate-400 md:inline-block">
+                    Ctrl K
+                  </kbd>
+                </form>
+              </>
+            )}
+          </div>
+
+          <div className="flex shrink-0 items-center gap-5 sm:gap-9 lg:gap-10">
+            {!isAdmin && (
+              <>
+                <span
+                  title="Chuỗi ngày học liên tiếp"
+                  className="inline-flex items-center gap-1.5 text-sm font-extrabold text-[#FF9600]"
+                >
+                  <DuoFlameIcon size={20} />
+                  <span>{streakDays}</span>
+                </span>
+
+                <span
+                  title="Tổng điểm XP tích lũy"
+                  data-testid="topbar-xp"
+                  className="inline-flex items-center gap-1.5 text-sm font-extrabold text-[#FFC800]"
+                >
+                  <DuoBoltIcon size={20} />
+                  <span>{formatXp(totalXp)}</span>
+                </span>
+              </>
+            )}
+
+            <NotificationBell placement="down" />
+
+            <AccountMenu
+              placement="down"
+              onRequestLogout={() => setLogoutOpen(true)}
+            />
+          </div>
         </header>
 
-        <main
-          className={
-            isFullBleedPage
-              ? 'min-h-screen w-full'
-              : 'mx-auto max-w-[1360px] px-4 py-6 sm:px-6 lg:px-8'
-          }
-        >
-          <Outlet />
-        </main>
+        <div className="sidebar-scroll min-h-0 flex-1 overflow-y-auto">
+          <main
+            className={
+              isFullBleedPage
+                ? `min-h-[calc(100vh-4rem)] w-full ${!isAdmin ? 'pb-20 lg:pb-0' : ''}`
+                : `mx-auto max-w-[1360px] px-4 py-6 sm:px-6 lg:px-8 ${!isAdmin ? 'pb-24 lg:pb-6' : ''}`
+            }
+          >
+            <Outlet />
+          </main>
+        </div>
       </div>
+
+      {/* Duolingo-style Mobile Bottom Navigation Bar (learners only, < lg) */}
+      {!isAdmin && (
+        <nav
+          aria-label="Điều hướng nhanh trên di động"
+          className="fixed inset-x-0 bottom-0 z-30 border-t-2 border-slate-200 bg-white/95 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden"
+        >
+          <div className="mx-auto grid max-w-lg grid-cols-5 gap-1">
+            {MOBILE_NAV_ITEMS.map(({ to, label, iconSrc, end }) => (
+              <NavLink
+                key={to}
+                to={to}
+                end={end}
+                onClick={(e) => handleNavLinkClick(e, to)}
+                className={({ isActive }) =>
+                  `flex flex-col items-center justify-center gap-0.5 rounded-2xl border-2 px-1 py-1.5 text-[10px] font-extrabold transition ${
+                    isActive
+                      ? 'border-[#84D8FF] bg-[#DDF4FF] text-[#1899D6]'
+                      : 'border-transparent text-slate-500 hover:bg-slate-100 hover:text-slate-900'
+                  }`
+                }
+              >
+                <img
+                  src={iconSrc}
+                  alt=""
+                  aria-hidden="true"
+                  width={24}
+                  height={24}
+                  draggable={false}
+                  className="h-6 w-6 shrink-0 select-none object-contain"
+                />
+                <span className="truncate leading-tight">{label}</span>
+              </NavLink>
+            ))}
+          </div>
+        </nav>
+      )}
 
       <LogoutModal
         open={logoutOpen}

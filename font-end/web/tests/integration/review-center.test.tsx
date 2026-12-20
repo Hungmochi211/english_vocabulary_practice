@@ -35,6 +35,29 @@ function renderReviewApp(initialPath = '/review') {
 
 describe('T030 - US3: Review Center, 5 Leitner Boxes, 4 Modes & Grading Parity', () => {
   it('renders 5 Leitner boxes, due count, and grades near_match, phonetic_match, and short-word incorrect accurately', async () => {
+    server.use(
+      http.post(`${API_BASE}/learning/quizzes/:attemptId/check-answer`, async ({ request }) => {
+        const body = (await request.json()) as { vocabularyId: number; userAnswer: string | null };
+        const map: Record<number, { word: string; status: 'exact' | 'near_match' | 'phonetic_match' | 'incorrect'; score: 1 | 0.5 | 0 }> = {
+          1: { word: 'peaceful', status: 'near_match', score: 0.5 },
+          2: { word: 'phone', status: 'phonetic_match', score: 0.5 },
+          3: { word: 'go', status: 'incorrect', score: 0 },
+        };
+        const hit = map[body.vocabularyId] ?? { word: 'peaceful', status: 'exact', score: 1 };
+        return HttpResponse.json({
+          success: true,
+          data: {
+            vocabularyId: body.vocabularyId,
+            correctAnswer: hit.word,
+            gradingStatus: hit.status,
+            score: hit.score,
+            feedbackMessage: hit.status === 'exact' ? 'Chính xác!' : `Đáp án chuẩn: ${hit.word}`,
+          },
+          error: null,
+        });
+      }),
+    );
+
     const user = userEvent.setup();
     renderReviewApp('/review');
 
@@ -50,17 +73,20 @@ describe('T030 - US3: Review Center, 5 Leitner Boxes, 4 Modes & Grading Parity',
     // Q1: peaceful -> paeceful (near_match)
     const input1 = await screen.findByLabelText(/Nhập từ tiếng Anh/i);
     await user.type(input1, 'paeceful');
-    await user.click(screen.getByRole('button', { name: /Câu tiếp theo/i }));
+    await user.click(screen.getByRole('button', { name: /Kiểm tra đáp án/i }));
+    await user.click(await screen.findByRole('button', { name: /Tiếp tục/i }));
 
     // Q2: phone -> fone (phonetic_match)
     const input2 = await screen.findByLabelText(/Nhập từ tiếng Anh/i);
     await user.type(input2, 'fone');
-    await user.click(screen.getByRole('button', { name: /Câu tiếp theo/i }));
+    await user.click(screen.getByRole('button', { name: /Kiểm tra đáp án/i }));
+    await user.click(await screen.findByRole('button', { name: /Tiếp tục/i }));
 
     // Q3: go -> do (short word < 3 chars -> MUST be incorrect, NOT near_match!)
     const input3 = await screen.findByLabelText(/Nhập từ tiếng Anh/i);
     await user.type(input3, 'do');
-    await user.click(screen.getByRole('button', { name: /Nộp bài & Chấm điểm/i }));
+    await user.click(screen.getByRole('button', { name: /Kiểm tra đáp án/i }));
+    await user.click(await screen.findByRole('button', { name: /^Nộp bài$/i }));
 
     // Verify all 3 graded labels appear on summary screen
     expect(await screen.findByText(/Tổng kết phiên ôn tập/i)).toBeInTheDocument();
@@ -70,21 +96,39 @@ describe('T030 - US3: Review Center, 5 Leitner Boxes, 4 Modes & Grading Parity',
 
     // Verify Topbar XP updated (2450 + XP earned > 2450)
     await waitFor(() => {
-      expect(screen.getByTestId('topbar-xp').textContent).not.toBe('2,450 XP');
+      expect(screen.getByTestId('topbar-xp').textContent).not.toBe('2,450');
     });
   });
 
   it('supports Mixed Quiz with keyboard shortcuts (1-4 & Enter) and completes submission', async () => {
+    server.use(
+      http.post(`${API_BASE}/learning/quizzes/:attemptId/check-answer`, async ({ request }) => {
+        const body = (await request.json()) as { vocabularyId: number };
+        return HttpResponse.json({
+          success: true,
+          data: {
+            vocabularyId: body.vocabularyId,
+            correctAnswer: 'test',
+            gradingStatus: 'exact',
+            score: 1,
+            feedbackMessage: 'Chính xác!',
+          },
+          error: null,
+        });
+      }),
+    );
+
     const user = userEvent.setup();
     renderReviewApp('/review');
 
     expect(await screen.findByRole('button', { name: /Bài kiểm tra tổng hợp/i })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Bài kiểm tra tổng hợp/i }));
 
-    // Q1 is multiple_choice: press key '1' to select first option, then click next
+    // Q1 is multiple_choice: press key '1' to select first option, then Check -> Continue
     expect(await screen.findByText(/Câu 1/i)).toBeInTheDocument();
     await user.keyboard('1');
-    await user.click(screen.getByRole('button', { name: /Câu tiếp theo/i }));
+    await user.click(screen.getByRole('button', { name: /Kiểm tra đáp án/i }));
+    await user.click(await screen.findByRole('button', { name: /Tiếp tục/i }));
 
     // Answer remaining questions quickly
     for (let i = 1; i < 5; i += 1) {
@@ -94,12 +138,9 @@ describe('T030 - US3: Review Center, 5 Leitner Boxes, 4 Modes & Grading Parity',
       } else {
         await user.keyboard('1');
       }
-      const nextBtn = screen.queryByRole('button', { name: /Câu tiếp theo/i });
-      if (nextBtn) {
-        await user.click(nextBtn);
-      } else {
-        await user.click(screen.getByRole('button', { name: /Nộp bài & Chấm điểm/i }));
-      }
+      await user.click(screen.getByRole('button', { name: /Kiểm tra đáp án/i }));
+      const nextBtn = await screen.findByRole('button', { name: /Tiếp tục|Nộp bài/i });
+      await user.click(nextBtn);
     }
 
     expect(await screen.findByText(/Tổng kết phiên ôn tập/i)).toBeInTheDocument();
@@ -107,6 +148,20 @@ describe('T030 - US3: Review Center, 5 Leitner Boxes, 4 Modes & Grading Parity',
 
   it('handles 409 ATTEMPT_ALREADY_SUBMITTED gracefully without crashing', async () => {
     server.use(
+      http.post(`${API_BASE}/learning/quizzes/:attemptId/check-answer`, async ({ request }) => {
+        const body = (await request.json()) as { vocabularyId: number };
+        return HttpResponse.json({
+          success: true,
+          data: {
+            vocabularyId: body.vocabularyId,
+            correctAnswer: 'peaceful',
+            gradingStatus: 'exact',
+            score: 1,
+            feedbackMessage: 'Chính xác!',
+          },
+          error: null,
+        });
+      }),
       http.post(`${API_BASE}/learning/quizzes/:attemptId/submit`, () =>
         HttpResponse.json(
           {
@@ -132,7 +187,8 @@ describe('T030 - US3: Review Center, 5 Leitner Boxes, 4 Modes & Grading Parity',
     for (let i = 0; i < 3; i += 1) {
       const input = await screen.findByLabelText(/Nhập từ tiếng Anh/i);
       await user.type(input, 'peaceful');
-      await user.click(screen.getByRole('button', { name: i < 2 ? /Câu tiếp theo/i : /Nộp bài & Chấm điểm/i }));
+      await user.click(screen.getByRole('button', { name: /Kiểm tra đáp án/i }));
+      await user.click(await screen.findByRole('button', { name: i < 2 ? /Tiếp tục/i : /^Nộp bài$/i }));
     }
 
     expect(await screen.findByText(/đã được nộp và chấm điểm trước đó/i)).toBeInTheDocument();

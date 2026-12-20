@@ -187,7 +187,7 @@ describe('006 - InteractiveSentenceLookup & AI-Extended Dictionary UI', () => {
     expect(await screen.findByText('Đã thêm vào Từ điển AI')).toBeInTheDocument();
     expect(screen.getByText('C1')).toBeInTheDocument();
     expect(screen.getByText('tính bền vững')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Xem trong Từ điển/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Từ điển$/i })).toBeInTheDocument();
   });
 
   it('displays Mở rộng AI badge and source filter on DictionaryPage', async () => {

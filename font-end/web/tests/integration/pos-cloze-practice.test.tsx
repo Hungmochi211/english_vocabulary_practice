@@ -851,7 +851,7 @@ describe('005 - 4-POS Contextual Cloze UI & Inline AI Tutor Integration', () => 
     ).toBeInTheDocument();
 
     // Click another sidebar menu item ("Khóa học") -> must intercept & open exit confirmation dialog
-    await user.click(screen.getByRole('link', { name: /Khóa học/i }));
+    await user.click(screen.getAllByRole('link', { name: /Khóa học/i })[0]);
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
     expect(screen.getByText(/Bạn muốn rời khỏi phiên ôn tập/i)).toBeInTheDocument();
 

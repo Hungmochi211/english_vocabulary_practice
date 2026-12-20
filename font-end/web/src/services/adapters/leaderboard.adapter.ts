@@ -28,13 +28,17 @@ export function formatRankBadgeLabel(rank: number): string {
 }
 
 export const leaderboardAdapter = {
-  async getWeeklyGroupLeaderboard(_currentUser?: {
+  async getWeeklyGroupLeaderboard(currentUser?: {
     fullName: string;
     avatarUrl: string | null;
     targetLevel: CefrLevel;
     totalXp: number;
     currentStreak: number;
   }): Promise<LeaderboardMember[]> {
-    return statsApi.getWeeklyLeaderboard(20);
+    const members = await statsApi.getWeeklyLeaderboard(20);
+    if (!currentUser?.avatarUrl) return members;
+    return members.map((member) =>
+      member.isCurrentUser ? { ...member, avatarUrl: currentUser.avatarUrl } : member,
+    );
   },
 };

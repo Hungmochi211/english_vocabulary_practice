@@ -153,8 +153,9 @@ describe('Account Recovery & Server Sync Suite (002/004 Upgrade)', () => {
     const { unmount } = renderApp('/history');
 
     // Unread dot is restored from GET /notifications
-    expect(await screen.findByTestId('notif-unread-dot')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /Thông báo/i }));
+    expect((await screen.findAllByTestId('notif-unread-dot'))[0]).toBeInTheDocument();
+    const bellBtns1 = screen.getAllByRole('button', { name: /Thông báo/i });
+    await user.click(bellBtns1[bellBtns1.length - 1]);
     expect(await screen.findByText('Thông báo đồng bộ máy chủ')).toBeInTheDocument();
 
     // Mark all read -> persisted on server
@@ -165,7 +166,8 @@ describe('Account Recovery & Server Sync Suite (002/004 Upgrade)', () => {
     // Reopen on fresh session -> notification remains read (no unread dot) and can be deleted
     notificationsAdapter.clear();
     renderApp('/history');
-    await user.click(await screen.findByRole('button', { name: /Thông báo/i }));
+    const bellBtns2 = await screen.findAllByRole('button', { name: /Thông báo/i });
+    await user.click(bellBtns2[bellBtns2.length - 1]);
     expect(await screen.findByText('Thông báo đồng bộ máy chủ')).toBeInTheDocument();
     expect(screen.queryByTestId('notif-unread-dot')).not.toBeInTheDocument();
 
@@ -252,7 +254,8 @@ describe('Account Recovery & Server Sync Suite (002/004 Upgrade)', () => {
     });
     renderApp('/history');
 
-    const bellBtn = await screen.findByRole('button', { name: /Thông báo/i });
+    const bellBtns3 = await screen.findAllByRole('button', { name: /Thông báo/i });
+    const bellBtn = bellBtns3[bellBtns3.length - 1];
     await user.click(bellBtn);
     expect(await screen.findByText(/QTV đã phản hồi góp ý/i)).toBeInTheDocument();
     expect(screen.getByText(/Phản hồi mới từ Quản trị viên/i)).toBeInTheDocument();

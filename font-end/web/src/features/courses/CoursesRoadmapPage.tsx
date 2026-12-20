@@ -174,7 +174,7 @@ export function CoursesRoadmapPage() {
           {/* Filter Bar: CEFR + Topic */}
           <section className="flex flex-col gap-3 rounded-3xl border-2 border-slate-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
             <div
-              className="flex flex-wrap items-center gap-2"
+              className="sidebar-scroll flex flex-nowrap items-center gap-2 overflow-x-auto pb-0.5 sm:pb-0"
               role="group"
               aria-label="Lọc theo trình độ"
             >
@@ -186,7 +186,7 @@ export function CoursesRoadmapPage() {
                     type="button"
                     onClick={() => setSelectedLevel(opt.value)}
                     aria-pressed={active}
-                    className={`rounded-xl px-4 py-2.5 text-sm font-extrabold ${
+                    className={`shrink-0 whitespace-nowrap rounded-xl px-3.5 py-2 text-sm font-extrabold sm:px-4 sm:py-2.5 ${
                       active ? 'duo-btn-orange' : 'duo-btn-ghost'
                     }`}
                   >

@@ -383,7 +383,8 @@ describe('Frontend/Web Audit Regression Suite (001/002 Contract & Security Fixes
     const user = userEvent.setup();
     renderApp('/', mockLearnerUser);
 
-    const avatarBtn = await screen.findByRole('button', { name: /Mở menu tài khoản/i });
+    const avatarBtns = await screen.findAllByRole('button', { name: /Mở menu tài khoản/i });
+    const avatarBtn = avatarBtns[avatarBtns.length - 1];
     expect(avatarBtn).toHaveAttribute('aria-expanded', 'false');
 
     await user.click(avatarBtn);

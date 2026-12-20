@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { PracticeActionDock } from '@/components/common/PracticeActionDock';
 import {
   ArrowRight,
   Bookmark,
@@ -10,7 +11,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { reviewApi } from '@/services/api/review.api';
-import { learningApi } from '@/services/api/learning.api';
+import { learningApi, type CheckQuizAnswerResult } from '@/services/api/learning.api';
 import { statsApi } from '@/services/api/stats.api';
 import { ApiError } from '@/services/api/httpClient';
 import { invalidateLearningCaches } from '@/app/queryClient';
@@ -123,37 +124,47 @@ interface ActiveSession {
 const MODE_CARDS: Array<{
   id: ReviewUiMode;
   label: string;
+  tag: string;
   desc: string;
   iconSrc: string;
   activeBorder: string;
+  tagClass: string;
 }> = [
   {
     id: 'srs',
     label: 'Thẻ ghi nhớ',
+    tag: 'Nhẹ nhàng',
     desc: 'Lật thẻ & tự đánh giá 4 mức nhớ',
     iconSrc: '/icons/review-modes/cards.svg',
     activeBorder: 'border-[#FF9600] bg-amber-50/70 ring-2 ring-[#FF9600]/30',
+    tagClass: 'bg-amber-100 text-amber-800',
   },
   {
     id: 'quiz',
     label: 'Trắc nghiệm',
+    tag: 'Nhanh',
     desc: 'Chọn nhanh 1 trong 4 đáp án (phím 1–4)',
     iconSrc: '/icons/review-modes/quiz.svg',
     activeBorder: 'border-[#1CB0F6] bg-[#DDF4FF]/70 ring-2 ring-[#1CB0F6]/30',
+    tagClass: 'bg-sky-100 text-sky-800',
   },
   {
     id: 'typing',
     label: 'Gõ từ',
+    tag: 'Nhớ sâu',
     desc: 'Gõ chính xác từ tiếng Anh theo nghĩa',
     iconSrc: '/icons/review-modes/type.svg',
     activeBorder: 'border-[#58CC02] bg-[#F2FFE5] ring-2 ring-[#58CC02]/30',
+    tagClass: 'bg-emerald-100 text-emerald-800',
   },
   {
     id: 'dictation',
     label: 'Nghe chép',
+    tag: 'Luyện tai',
     desc: 'Nghe US/UK 1.0× / 0.7× và chép lại',
     iconSrc: '/icons/review-modes/listen.svg',
     activeBorder: 'border-[#A560E8] bg-purple-50/70 ring-2 ring-[#CE82FF]/40',
+    tagClass: 'bg-purple-100 text-purple-800',
   },
 ];
 
@@ -169,7 +180,7 @@ export function ReviewCenterPage() {
   const navigate = useNavigate();
   const { showToast } = useToast();
 
-  const [selectedMode, setSelectedMode] = useState<ReviewUiMode>('typing');
+  const [selectedMode, setSelectedMode] = useState<ReviewUiMode>('srs');
   const [selectedBox, setSelectedBox] = useState<number | null>(null);
   const [savedWords, setSavedWords] = useState<SavedWordRecord[]>(() => savedWordsAdapter.list());
   const [starting, setStarting] = useState(false);
@@ -177,6 +188,8 @@ export function ReviewCenterPage() {
 
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<number, string>>({});
+  const [checkedAnswers, setCheckedAnswers] = useState<Record<number, CheckQuizAnswerResult>>({});
+  const [checkingAnswer, setCheckingAnswer] = useState(false);
   const [responseTimes, setResponseTimes] = useState<Record<number, number>>({});
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const questionStartRef = useRef<number>(Date.now());
@@ -281,6 +294,8 @@ export function ReviewCenterPage() {
     setSubmitError(null);
     setCurrentIndex(0);
     setAnswers({});
+    setCheckedAnswers({});
+    setCheckingAnswer(false);
     setResponseTimes({});
     setElapsedSeconds(0);
     questionStartRef.current = Date.now();
@@ -407,6 +422,67 @@ export function ReviewCenterPage() {
     setResponseTimes(updated);
     questionStartRef.current = Date.now();
     return updated;
+  }
+
+  async function checkCurrentAnswer(rawOverride?: string | null) {
+    if (!session || checkingAnswer) return;
+    const q = session.questions[currentIndex];
+    if (!q || checkedAnswers[q.vocabularyId]) return;
+    captureCurrentResponseTime();
+
+    const rawVal =
+      rawOverride !== undefined
+        ? rawOverride
+        : answers[q.vocabularyId]?.trim().slice(0, 100) || null;
+
+    if (session.origin === 'client_custom_practice' || !session.attemptId) {
+      const targetWord =
+        session.targetWordsByVocabId[q.vocabularyId] ||
+        session.dueLookup[q.vocabularyId]?.word ||
+        '';
+      const graded = gradeLocalAnswer(targetWord, rawVal);
+      const result: CheckQuizAnswerResult = {
+        vocabularyId: q.vocabularyId,
+        correctAnswer: targetWord,
+        gradingStatus: graded.gradingStatus,
+        score: (graded.pointsAwarded === 1 ? 1 : graded.pointsAwarded === 0.5 ? 0.5 : 0) as 0 | 0.5 | 1,
+        feedbackMessage: graded.feedbackMessage,
+      };
+      setCheckedAnswers((prev) => ({ ...prev, [q.vocabularyId]: result }));
+      return;
+    }
+
+    setCheckingAnswer(true);
+    try {
+      const checked = await learningApi.checkAnswer(session.attemptId, q.vocabularyId, rawVal);
+      setCheckedAnswers((prev) => ({ ...prev, [q.vocabularyId]: checked }));
+    } catch (err) {
+      // Fallback to local grade if available
+      const fallbackTarget =
+        session.targetWordsByVocabId[q.vocabularyId] ||
+        session.dueLookup[q.vocabularyId]?.word ||
+        '';
+      if (fallbackTarget) {
+        const graded = gradeLocalAnswer(fallbackTarget, rawVal);
+        setCheckedAnswers((prev) => ({
+          ...prev,
+          [q.vocabularyId]: {
+            vocabularyId: q.vocabularyId,
+            correctAnswer: fallbackTarget,
+            gradingStatus: graded.gradingStatus,
+            score: (graded.pointsAwarded === 1 ? 1 : graded.pointsAwarded === 0.5 ? 0.5 : 0) as 0 | 0.5 | 1,
+            feedbackMessage: graded.feedbackMessage,
+          },
+        }));
+      } else {
+        showToast(
+          err instanceof ApiError ? err.message : 'Chưa kiểm tra được đáp án, thử lại nhé!',
+          'error',
+        );
+      }
+    } finally {
+      setCheckingAnswer(false);
+    }
   }
 
   function handleNextQuestion() {
@@ -603,7 +679,7 @@ export function ReviewCenterPage() {
               <button
                 type="button"
                 onClick={() => handleRetryMissedWords(missedResults)}
-                className="duo-btn-orange inline-flex items-center gap-2 rounded-2xl px-6 py-3.5 text-base font-extrabold"
+                className="duo-btn-orange inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-2xl px-6 py-3.5 text-base font-extrabold"
               >
                 <RefreshCw className="h-4.5 w-4.5" />
                 <span>Ôn lại các từ sai ({missedResults.length})</span>
@@ -844,39 +920,103 @@ export function ReviewCenterPage() {
             />
           )}
 
-          {effectiveMode !== 'srs' && (
-            <div className="mt-7 flex justify-end gap-3 border-t-2 border-slate-100 pt-5">
-              {!isLast ? (
-                <button
-                  type="button"
-                  onClick={handleNextQuestion}
-                  className="duo-btn-orange inline-flex items-center gap-2 rounded-2xl px-7 py-3.5 text-base font-extrabold"
-                >
-                  <span>Câu tiếp theo</span>
-                  <ArrowRight className="h-5 w-5" />
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  disabled={submitting || alreadySubmitted}
-                  onClick={() => void submitSession(answers)}
-                  className="duo-btn-green inline-flex items-center gap-2 rounded-2xl px-7 py-3.5 text-base font-extrabold disabled:opacity-50"
-                >
-                  <span>{submitting ? 'Đang chấm điểm...' : 'Nộp bài & Chấm điểm'}</span>
-                </button>
-              )}
-            </div>
-          )}
         </section>
+
+        {effectiveMode !== 'srs' &&
+          (() => {
+            const checked = checkedAnswers[currentQuestion.vocabularyId];
+            const hasAnswer = Boolean(answers[currentQuestion.vocabularyId]?.trim());
+            const isSaved = savedWords.some(
+              (w) => w.vocabularyId === currentQuestion.vocabularyId,
+            );
+            const barState: 'idle' | 'correct' | 'near' | 'wrong' = !checked
+              ? 'idle'
+              : checked.gradingStatus === 'exact'
+                ? 'correct'
+                : checked.gradingStatus === 'incorrect'
+                  ? 'wrong'
+                  : 'near';
+
+            const handleToggleSave = () => {
+              const targetWord =
+                session.targetWordsByVocabId[currentQuestion.vocabularyId] ||
+                currentDueItem?.word ||
+                checked?.correctAnswer ||
+                '';
+              const res = savedWordsAdapter.toggle({
+                id: currentQuestion.vocabularyId,
+                word: targetWord,
+                cefrLevel: currentDueItem?.cefrLevel ?? 'A1',
+                partOfSpeech: currentQuestion.prompt.partOfSpeech ?? currentDueItem?.partOfSpeech ?? '',
+                phonetic: currentQuestion.prompt.phonetic ?? currentDueItem?.phonetic ?? '',
+                vietnameseMeaning:
+                  currentQuestion.prompt.vietnameseMeaning ?? currentDueItem?.vietnameseMeaning ?? '',
+                exampleEn: currentDueItem?.exampleEn ?? '',
+                exampleVi: currentDueItem?.exampleVi ?? '',
+                topicId: 1,
+                audioUrl: currentQuestion.prompt.audioUrl ?? currentDueItem?.audioUrl ?? null,
+              });
+              showToast(
+                res.saved
+                  ? `Đã lưu từ “${targetWord}” vào danh sách ôn tập!`
+                  : `Đã bỏ lưu từ “${targetWord}”.`,
+                res.saved ? 'success' : 'info',
+              );
+            };
+
+            return (
+              <>
+                <div className="h-28" aria-hidden="true" />
+                <PracticeActionDock
+                  insideAppShell
+                  state={barState}
+                  title={
+                    checked
+                      ? barState === 'correct'
+                        ? 'Chính xác!'
+                        : barState === 'wrong'
+                          ? 'Đáp án đúng:'
+                          : 'Gần đúng rồi!'
+                      : undefined
+                  }
+                  subtitle={
+                    checked
+                      ? barState === 'correct'
+                        ? checked.feedbackMessage
+                        : barState === 'wrong'
+                          ? checked.correctAnswer
+                          : `Đáp án chuẩn: ${checked.correctAnswer}`
+                      : undefined
+                  }
+                  isChecked={Boolean(checked)}
+                  onSkip={() => void checkCurrentAnswer(null)}
+                  skipDisabled={checkingAnswer}
+                  showSaveWord
+                  isWordSaved={isSaved}
+                  onToggleSaveWord={handleToggleSave}
+                  canCheck={hasAnswer && !checkingAnswer}
+                  checking={checkingAnswer}
+                  onCheck={() => void checkCurrentAnswer()}
+                  isLastStep={isLast}
+                  onNext={handleNextQuestion}
+                  onSubmit={() => void submitSession(answers)}
+                  submitLabel={submitting ? 'Đang chấm...' : 'Nộp bài'}
+                  submitDisabled={submitting || alreadySubmitted}
+                />
+              </>
+            );
+          })()}
       </div>
     );
   }
 
   // Review Center Landing Screen
+  const activeModeMeta = MODE_CARDS.find((m) => m.id === selectedMode) ?? MODE_CARDS[0];
+
   return (
     <div className="min-h-screen w-full bg-white pb-12">
       <div className="mx-auto max-w-[1360px] space-y-6 px-4 pt-6 sm:px-6 lg:px-8">
-        {/* Vibrant Duolingo Sky-Blue Review Header Banner */}
+        {/* Tier 1: Primary 1-Click Daily Review Banner */}
         <header className="flex flex-col justify-between gap-5 rounded-3xl border-2 border-[#1899D6] border-b-[6px] bg-gradient-to-r from-[#1CB0F6] via-[#0EA5E9] to-[#0284C7] p-6 text-white shadow-md lg:flex-row lg:items-center lg:px-8">
           <div className="flex items-center gap-4">
             <div className="duo-hero-float shrink-0 rounded-2xl bg-white/95 p-2 shadow-inner">
@@ -906,31 +1046,33 @@ export function ReviewCenterPage() {
                 Trung tâm Ôn tập
               </h1>
               <p className="mt-1 text-sm font-semibold text-white/95 sm:text-base">
-                Ôn nhẹ mỗi ngày với 4 chế độ luyện tập vui mắt để nhớ từ cực lâu.
+                {dueCount > 0
+                  ? `Chế độ đang chọn: ${activeModeMeta.label}. Bấm nút bên phải để ôn ngay!`
+                  : 'Hôm nay bạn đã hoàn thành lịch ôn tập rồi. Học thêm bài mới hoặc luyện tập thêm bên dưới nhé.'}
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            {savedWords.length > 0 && (
+            {dueCount > 0 ? (
               <button
                 type="button"
-                onClick={handleStartSavedWordsPractice}
-                className="duo-btn-orange inline-flex items-center gap-2 rounded-2xl px-5 py-3 text-sm font-extrabold"
+                disabled={starting}
+                onClick={() => void handleStartOfficialSm2()}
+                className="duo-btn-green inline-flex items-center justify-center gap-2 rounded-2xl px-7 py-4 text-base font-extrabold shadow-sm disabled:opacity-60"
               >
-                <Bookmark className="h-4.5 w-4.5 fill-white/30" />
-                <span>Ôn Sổ từ đã lưu ({savedWords.length})</span>
+                <span>{starting ? 'Đang khởi tạo...' : 'Bắt đầu ôn tập'}</span>
+                <ArrowRight className="h-5 w-5" />
               </button>
+            ) : (
+              <Link
+                to="/courses"
+                className="duo-btn-orange inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-2xl px-6 py-3.5 text-base font-extrabold"
+              >
+                <DuoBookIcon size={20} />
+                <span>Học bài mới</span>
+              </Link>
             )}
-            <button
-              type="button"
-              disabled={starting}
-              onClick={() => void handleStartMixedQuiz()}
-              className="duo-btn-white inline-flex items-center gap-2 rounded-2xl px-5 py-3 text-sm font-extrabold !text-[#0284C7] disabled:opacity-60"
-            >
-              <Shuffle className="h-4.5 w-4.5" />
-              <span>Bài kiểm tra tổng hợp</span>
-            </button>
           </div>
         </header>
 
@@ -946,12 +1088,6 @@ export function ReviewCenterPage() {
           </div>
         ) : (
           <>
-            <LeitnerBoxesBar
-              distribution={distribution}
-              selectedBox={selectedBox}
-              onSelectBox={setSelectedBox}
-            />
-
             {/* Featured 4-POS Contextual Cloze + AI Tutor Module (LingoQuest Stitch Style) */}
             <section className="flex flex-col justify-between gap-4 rounded-3xl border-2 border-[#89E219] border-b-4 bg-gradient-to-r from-[#F7F9F4] via-[#E5F9D6]/45 to-[#E0F4FF]/45 p-5 sm:flex-row sm:items-center sm:p-6">
               <div className="space-y-2">
@@ -990,61 +1126,22 @@ export function ReviewCenterPage() {
               </Link>
             </section>
 
-            {dueCount === 0 ? (
-              <section className="rounded-3xl border-2 border-[#58CC02]/40 border-b-4 bg-[#F2FFE5] p-8 text-center">
-                <div className="duo-hero-float mx-auto w-fit">
-                  <MimiMascot mood="cheer" size={96} alt="Mèo Mimi ăn mừng sạch lịch ôn" />
-                </div>
-                <h2 className="mt-3 font-heading text-2xl font-extrabold text-slate-900">
-                  Hôm nay bạn không còn từ nào cần ôn tập!
-                </h2>
-                <p className="mx-auto mt-2 max-w-lg text-base font-medium text-slate-600">
-                  Tuyệt vời! Bạn đã hoàn thành sạch lịch nhắc hôm nay. Học thêm bài mới hoặc tra từ điển nhé.
-                </p>
-                <div className="mt-6 flex flex-wrap justify-center gap-3">
-                  <Link
-                    to="/courses"
-                    className="duo-btn-orange inline-flex items-center gap-2 rounded-2xl px-6 py-3.5 text-base font-extrabold"
-                  >
-                    <DuoBookIcon size={20} />
-                    <span>Học bài mới</span>
-                  </Link>
-                  <Link
-                    to="/dictionary"
-                    className="duo-btn-blue inline-flex items-center gap-2 rounded-2xl px-6 py-3.5 text-base font-extrabold"
-                  >
-                    <Search className="h-4.5 w-4.5" />
-                    <span>Tra từ Oxford 3000</span>
-                  </Link>
-                </div>
-              </section>
-            ) : (
+            {/* Tier 2A: Quick Mode Picker (directly under primary banner) */}
+            {dueCount > 0 ? (
               <section className="rounded-3xl border-2 border-[#E5E5E5] border-b-4 bg-white p-6 sm:p-7">
-                <div className="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h2 className="font-heading text-xl font-extrabold text-slate-900 sm:text-2xl">
-                      Chọn chế độ ôn tập
+                    <h2 className="font-heading text-xl font-extrabold text-slate-900">
+                      Đổi kiểu ôn (tuỳ chọn)
                     </h2>
                     <p className="mt-0.5 text-sm font-medium text-slate-500">
-                      {selectedBox !== null
-                        ? `Đang lọc xem ${filteredDuePreview.length} từ ở Hộp ${selectedBox}`
-                        : `Sẵn sàng ôn tập ${dueCount} từ đến hạn hôm nay`}
+                      Chọn cách bạn thích rồi bấm &quot;Bắt đầu ôn tập&quot; ở trên. Hệ thống tính XP &amp; giữ chuỗi ngày học.
                     </p>
                   </div>
-
-                  <button
-                    type="button"
-                    disabled={starting}
-                    onClick={() => void handleStartOfficialSm2()}
-                    className="duo-btn-green inline-flex items-center justify-center gap-2 rounded-2xl px-7 py-3.5 text-base font-extrabold disabled:opacity-60"
-                  >
-                    <span>{starting ? 'Đang khởi tạo...' : 'Bắt đầu ôn tập'}</span>
-                    <ArrowRight className="h-5 w-5" />
-                  </button>
                 </div>
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                  {MODE_CARDS.map(({ id, label, desc, iconSrc, activeBorder }) => {
+                  {MODE_CARDS.map(({ id, label, tag, desc, iconSrc, activeBorder, tagClass }) => {
                     const active = selectedMode === id;
                     return (
                       <button
@@ -1052,22 +1149,29 @@ export function ReviewCenterPage() {
                         type="button"
                         onClick={() => setSelectedMode(id)}
                         aria-pressed={active}
-                        className={`group flex cursor-pointer flex-col items-start rounded-2xl border-2 border-b-4 p-5 text-left transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0.5 active:border-b-2 ${
+                        className={`group relative flex cursor-pointer flex-col items-start rounded-2xl border-2 border-b-4 p-5 text-left transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0.5 active:border-b-2 ${
                           active
                             ? activeBorder
                             : 'border-[#E5E5E5] bg-white hover:border-slate-300 hover:bg-slate-50'
                         }`}
                       >
-                        <img
-                          src={iconSrc}
-                          alt=""
-                          aria-hidden="true"
-                          width={56}
-                          height={56}
-                          draggable={false}
-                          className="h-14 w-14 select-none object-contain transition-transform duration-150 group-hover:scale-110"
-                        />
-                        <strong className="mt-3.5 font-heading text-base font-extrabold text-slate-900">
+                        <div className="flex w-full items-start justify-between gap-2">
+                          <img
+                            src={iconSrc}
+                            alt=""
+                            aria-hidden="true"
+                            width={52}
+                            height={52}
+                            draggable={false}
+                            className="h-13 w-13 select-none object-contain transition-transform duration-150 group-hover:scale-110"
+                          />
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${tagClass}`}
+                          >
+                            {active ? 'Đang chọn' : tag}
+                          </span>
+                        </div>
+                        <strong className="mt-3 font-heading text-base font-extrabold text-slate-900">
                           {label}
                         </strong>
                         <span className="mt-1 text-sm font-medium text-slate-600">{desc}</span>
@@ -1076,7 +1180,88 @@ export function ReviewCenterPage() {
                   })}
                 </div>
               </section>
+            ) : (
+              <section className="rounded-3xl border-2 border-[#58CC02]/40 border-b-4 bg-[#F2FFE5] p-7 text-center">
+                <div className="duo-hero-float mx-auto w-fit">
+                  <MimiMascot mood="cheer" size={84} alt="Mèo Mimi ăn mừng sạch lịch ôn" />
+                </div>
+                <h2 className="mt-3 font-heading text-2xl font-extrabold text-slate-900">
+                  Hôm nay bạn không còn từ nào cần ôn tập!
+                </h2>
+                <p className="mx-auto mt-1.5 max-w-lg text-sm font-medium text-slate-600 sm:text-base">
+                  Bạn đã hoàn thành sạch lịch nhắc hôm nay. Bạn có thể học bài mới hoặc luyện thêm bên dưới.
+                </p>
+                <div className="mt-5 flex flex-wrap justify-center gap-3">
+                  <Link
+                    to="/dictionary"
+                    className="duo-btn-blue inline-flex items-center gap-2 rounded-2xl px-6 py-3 text-sm font-extrabold"
+                  >
+                    <Search className="h-4.5 w-4.5" />
+                    <span>Tra từ Oxford 3000</span>
+                  </Link>
+                </div>
+              </section>
             )}
+
+            {/* Tier 2B: Extra Practice (clearly separated from daily SRS review) */}
+            <section className="rounded-3xl border-2 border-[#E5E5E5] border-b-4 bg-white p-6">
+              <div className="mb-4">
+                <h2 className="font-heading text-xl font-extrabold text-slate-900">
+                  Luyện tập thêm
+                </h2>
+                <p className="mt-0.5 text-sm font-medium text-slate-500">
+                  Các bài luyện nhanh ngoài lịch nhắc hàng ngày.
+                </p>
+              </div>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <button
+                  type="button"
+                  disabled={starting}
+                  onClick={() => void handleStartMixedQuiz()}
+                  className="group flex cursor-pointer items-center gap-4 rounded-2xl border-2 border-b-4 border-[#E5E5E5] bg-white p-5 text-left transition hover:-translate-y-0.5 hover:border-[#1CB0F6] hover:bg-sky-50/40 active:translate-y-0.5 active:border-b-2 disabled:opacity-60"
+                >
+                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#DDF4FF] text-[#0284C7]">
+                    <Shuffle className="h-6 w-6" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <strong className="block font-heading text-base font-extrabold text-slate-900">
+                      Bài kiểm tra tổng hợp
+                    </strong>
+                    <span className="mt-0.5 block text-xs font-medium text-slate-500">
+                      5 câu trộn nhiều kỹ năng • Tính XP &amp; Streak chính thức
+                    </span>
+                  </div>
+                  <ArrowRight className="h-5 w-5 shrink-0 text-slate-400 transition-transform group-hover:translate-x-1 group-hover:text-[#0284C7]" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleStartSavedWordsPractice}
+                  className="group flex cursor-pointer items-center gap-4 rounded-2xl border-2 border-b-4 border-[#E5E5E5] bg-white p-5 text-left transition hover:-translate-y-0.5 hover:border-[#FF9600] hover:bg-amber-50/40 active:translate-y-0.5 active:border-b-2"
+                >
+                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-100 text-[#EA580C]">
+                    <Bookmark className="h-6 w-6" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <strong className="block font-heading text-base font-extrabold text-slate-900">
+                      Ôn Sổ từ đã lưu ({savedWords.length})
+                    </strong>
+                    <span className="mt-0.5 block text-xs font-medium text-slate-500">
+                      Tự luyện các từ bạn đã đánh dấu • Không ảnh hưởng lịch ôn chính thức
+                    </span>
+                  </div>
+                  <ArrowRight className="h-5 w-5 shrink-0 text-slate-400 transition-transform group-hover:translate-x-1 group-hover:text-[#EA580C]" />
+                </button>
+              </div>
+            </section>
+
+            {/* Tier 3: 5 Leitner Memory Boxes with Real Word Preview */}
+            <LeitnerBoxesBar
+              distribution={distribution}
+              selectedBox={selectedBox}
+              onSelectBox={setSelectedBox}
+              previewItems={filteredDuePreview}
+            />
           </>
         )}
       </div>

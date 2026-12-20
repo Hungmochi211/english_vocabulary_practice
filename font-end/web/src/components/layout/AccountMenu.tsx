@@ -54,39 +54,49 @@ export function AccountMenu({ onRequestLogout, placement = 'down' }: AccountMenu
         icon: User,
         onSelect: () => navigate('/profile'),
       },
-      {
-        id: 'history',
-        label: 'Lịch sử học tập',
-        icon: History,
-        onSelect: () => navigate('/history'),
-      },
+      ...(!isAdmin
+        ? [
+            {
+              id: 'history',
+              label: 'Lịch sử học tập',
+              icon: History,
+              onSelect: () => navigate('/history'),
+            },
+          ]
+        : []),
       {
         id: 'settings',
         label: 'Cài đặt & Bảo mật',
         icon: Settings,
         onSelect: () => navigate('/profile'),
       },
+      ...(isAdmin
+        ? [
+            {
+              id: 'admin',
+              label: 'Quản trị hệ thống',
+              icon: Shield,
+              onSelect: () => navigate('/admin'),
+            },
+          ]
+        : []),
       {
         id: 'theme',
         label: isDark ? 'Giao diện sáng' : 'Giao diện tối',
         icon: isDark ? Sun : Moon,
         onSelect: toggleTheme,
       },
-      {
-        id: 'help',
-        label: 'Hỗ trợ & Góp ý',
-        icon: HelpCircle,
-        onSelect: () => window.dispatchEvent(new CustomEvent(OPEN_SUPPORT_WIDGET_EVENT)),
-      },
+      ...(!isAdmin
+        ? [
+            {
+              id: 'help',
+              label: 'Hỗ trợ & Góp ý',
+              icon: HelpCircle,
+              onSelect: () => window.dispatchEvent(new CustomEvent(OPEN_SUPPORT_WIDGET_EVENT)),
+            },
+          ]
+        : []),
     ];
-    if (isAdmin) {
-      list.splice(3, 0, {
-        id: 'admin',
-        label: 'Quản trị hệ thống',
-        icon: Shield,
-        onSelect: () => navigate('/admin'),
-      });
-    }
     return list;
   }, [isAdmin, isDark, navigate, toggleTheme]);
 
@@ -206,9 +216,15 @@ export function AccountMenu({ onRequestLogout, placement = 'down' }: AccountMenu
         <div className="acct-menu-hd" style={{ '--i': 0 } as CSSProperties}>
           <div className="flex items-center justify-between gap-2">
             <b className="truncate">{displayName}</b>
-            <span className="shrink-0 rounded-full border border-indigo-100 bg-indigo-50 px-2 py-0.5 text-[10px] font-extrabold text-indigo-700">
-              {targetLevel}
-            </span>
+            {isAdmin ? (
+              <span className="shrink-0 rounded-full border-2 border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-700">
+                ADMIN
+              </span>
+            ) : (
+              <span className="shrink-0 rounded-full border-2 border-[#84D8FF] bg-[#DDF4FF] px-2.5 py-0.5 text-[10px] font-extrabold text-[#1899D6]">
+                {targetLevel}
+              </span>
+            )}
           </div>
           {email && <span className="acct-menu-email truncate">{email}</span>}
         </div>

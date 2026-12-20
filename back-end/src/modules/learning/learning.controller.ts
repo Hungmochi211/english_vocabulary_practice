@@ -14,7 +14,7 @@ import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import { LearningService } from './learning.service';
 import { QuizGradingService } from './quiz-grading.service';
 import { HistoryQueryDto, LessonsQueryDto, MixedQuizStartDto } from './dto/learning.dto';
-import { SubmitQuizDto } from './dto/submit-quiz.dto';
+import { CheckQuizAnswerDto, SubmitQuizDto } from './dto/submit-quiz.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import {
   CurrentUser,
@@ -73,6 +73,16 @@ export class LearningController {
     @Body() dto?: MixedQuizStartDto,
   ) {
     return this.learningService.startMixedQuiz(user.id, dto?.totalQuestions ?? 20);
+  }
+
+  @Post('quizzes/:attemptId/check-answer')
+  @HttpCode(HttpStatus.OK)
+  async checkQuizAnswer(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('attemptId', ParseIntPipe) attemptId: number,
+    @Body() dto: CheckQuizAnswerDto,
+  ) {
+    return this.quizGradingService.checkQuizAnswer(user.id, attemptId, dto);
   }
 
   @Post('quizzes/:attemptId/submit')

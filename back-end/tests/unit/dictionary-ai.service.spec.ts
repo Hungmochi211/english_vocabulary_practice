@@ -383,4 +383,85 @@ describe('DictionaryAiService (006-dynamic-ai-dictionary)', () => {
     expect(dataSourceStub.transaction).not.toHaveBeenCalled();
     expect(locks.size).toBe(0);
   });
+
+  it('006-rejected: returns skipped (rejected_by_admin) with 0 AI calls when extended_vocabularies row is rejected', async () => {
+    dataSourceStub.query
+      .mockResolvedValueOnce([]) // oxford exact -> empty
+      .mockResolvedValueOnce([
+        // extended exact -> rejected
+        {
+          id: 99,
+          word: 'badword',
+          cefrLevel: 'B2',
+          estimatedCefr: 'B2',
+          partOfSpeech: 'n.',
+          phonetic: '/bædwɜːrd/',
+          vietnameseMeaning: 'từ bị từ chối',
+          exampleEn: 'Example.',
+          exampleVi: 'Ví dụ.',
+          topicId: 1,
+          topicName: 'Daily Life',
+          topicNameVi: 'Đời sống',
+          audioUrl: null,
+          status: 'rejected',
+          contextualNoteVi: null,
+        },
+      ]);
+
+    const res = await service.resolveWord(7, {
+      word: 'badword',
+      sourceContextType: 'pos_cloze',
+    });
+
+    expect(res.resolution).toBe('skipped');
+    expect(res.skipReason).toBe('rejected_by_admin');
+    expect(res.entry).toBeNull();
+    expect(mockAi.classifyCalls).toBe(0);
+    expect(quotaStub.consumeMinuteLimit).not.toHaveBeenCalled();
+    expect(quotaStub.consumeDailyQuota).not.toHaveBeenCalled();
+    // Must not bump lookup_count for rejected entries
+    expect(dataSourceStub.query).toHaveBeenCalledTimes(2);
+  });
+
+  it('006-rejected: returns skipped (rejected_by_admin) with 0 AI calls when alias targets a rejected extended word', async () => {
+    dataSourceStub.query
+      .mockResolvedValueOnce([]) // oxford exact
+      .mockResolvedValueOnce([]) // extended exact
+      .mockResolvedValueOnce([
+        // alias hit -> rejected extended entry
+        {
+          vocabularyId: null,
+          extendedVocabularyId: 99,
+          v_id: null,
+          ev_id: 99,
+          ev_word: 'badword',
+          ev_cefr_level: 'B2',
+          ev_estimated_cefr: 'B2',
+          ev_pos: 'n.',
+          ev_phonetic: '/bædwɜːrd/',
+          ev_meaning: 'từ bị từ chối',
+          ev_ex_en: 'Example.',
+          ev_ex_vi: 'Ví dụ.',
+          ev_topic_id: 1,
+          ev_topic_name: 'Daily Life',
+          ev_topic_name_vi: 'Đời sống',
+          ev_audio_url: null,
+          ev_status: 'rejected',
+          ev_note_vi: null,
+        },
+      ]);
+
+    const res = await service.resolveWord(7, {
+      word: 'badwords',
+      sourceContextType: 'pos_cloze',
+    });
+
+    expect(res.resolution).toBe('skipped');
+    expect(res.skipReason).toBe('rejected_by_admin');
+    expect(res.aliasFrom).toBe('badwords');
+    expect(res.entry).toBeNull();
+    expect(mockAi.classifyCalls).toBe(0);
+    expect(quotaStub.consumeDailyQuota).not.toHaveBeenCalled();
+    expect(dataSourceStub.query).toHaveBeenCalledTimes(3);
+  });
 });

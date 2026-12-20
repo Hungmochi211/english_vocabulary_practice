@@ -185,8 +185,11 @@ export class DictionaryAiService {
         ev.contextual_note_vi AS "contextualNoteVi"
       FROM extended_vocabularies ev
       LEFT JOIN topics t ON t.id = ev.topic_id
-      WHERE LOWER(ev.word) = $1 AND ev.status <> 'rejected'
-      ORDER BY ev.lookup_count DESC, ev.id ASC
+      WHERE ev.word = $1
+      ORDER BY
+        CASE WHEN ev.status = 'rejected' THEN 1 ELSE 0 END ASC,
+        ev.lookup_count DESC,
+        ev.id ASC
       LIMIT 1;
       `,
       [word],
@@ -233,7 +236,7 @@ export class DictionaryAiService {
       FROM word_lookup_aliases a
       LEFT JOIN vocabularies v ON v.id = a.vocabulary_id
       LEFT JOIN topics vt ON vt.id = v.topic_id
-      LEFT JOIN extended_vocabularies ev ON ev.id = a.extended_vocabulary_id AND ev.status <> 'rejected'
+      LEFT JOIN extended_vocabularies ev ON ev.id = a.extended_vocabulary_id
       LEFT JOIN topics evt ON evt.id = ev.topic_id
       WHERE a.surface_form = $1
       LIMIT 1;
@@ -342,7 +345,7 @@ export class DictionaryAiService {
         ev.contextual_note_vi AS "contextualNoteVi"
       FROM extended_vocabularies ev
       LEFT JOIN topics t ON t.id = ev.topic_id
-      WHERE LOWER(ev.word) = ANY($1::text[]) AND ev.status <> 'rejected'
+      WHERE ev.word = ANY($1::text[]) AND ev.status <> 'rejected'
       ORDER BY LENGTH(ev.word) DESC, ev.lookup_count DESC, ev.id ASC
       LIMIT 1;
       `,
@@ -356,10 +359,30 @@ export class DictionaryAiService {
   }
 
   private async incrementExtendedLookupCount(id: number): Promise<void> {
+    // Only update non-indexed lookup_count (combined with fillfactor=85) so PostgreSQL performs a HOT update
+    // without touching pg_trgm GIN indexes or mutating content updated_at.
     await this.dataSource.query(
-      `UPDATE extended_vocabularies SET lookup_count = lookup_count + 1, updated_at = NOW() WHERE id = $1;`,
+      `UPDATE extended_vocabularies SET lookup_count = lookup_count + 1 WHERE id = $1;`,
       [id],
     );
+  }
+
+  private buildRejectedSkipResponse(
+    surfaceWord: string,
+    aliasFrom: string | null,
+    quota: AiQuotaStatusDto | null = null,
+  ): ResolveWordResponseDto {
+    return {
+      resolution: 'skipped',
+      surfaceWord,
+      aliasFrom,
+      skipReason: 'rejected_by_admin',
+      contextualNoteVi: 'Từ này đã bị quản trị viên từ chối khỏi từ điển mở rộng.',
+      cached: false,
+      fallbackMode: false,
+      entry: null,
+      quota,
+    };
   }
 
   async resolveWord(userId: number, dto: ResolveWordDto): Promise<ResolveWordResponseDto> {
@@ -413,6 +436,12 @@ export class DictionaryAiService {
     // Tier 2: Exact match in extended_vocabularies (0 AI tokens, 0 quota)
     const extHit = await this.findExtendedByExactWord(surfaceWord);
     if (extHit) {
+      if (extHit.status === 'rejected') {
+        return this.buildRejectedSkipResponse(
+          surfaceWord,
+          token.strippedPossessive ? dto.word.trim().toLowerCase() : null,
+        );
+      }
       await this.incrementExtendedLookupCount(Number(extHit.id));
       return {
         resolution: 'extended_hit',
@@ -431,6 +460,9 @@ export class DictionaryAiService {
     const aliasHit = await this.findAliasTarget(surfaceWord);
     if (aliasHit) {
       if (aliasHit.sourceType === 'ai_extension') {
+        if (aliasHit.row.status === 'rejected') {
+          return this.buildRejectedSkipResponse(surfaceWord, surfaceWord);
+        }
         await this.incrementExtendedLookupCount(Number(aliasHit.row.id));
       }
       return {
@@ -501,6 +533,13 @@ export class DictionaryAiService {
       // Another concurrent request is already classifying this word; check DB once more
       const recheckExt = await this.findExtendedByExactWord(surfaceWord);
       if (recheckExt) {
+        if (recheckExt.status === 'rejected') {
+          return this.buildRejectedSkipResponse(
+            surfaceWord,
+            null,
+            await this.quotaService.getQuotaStatus(userId),
+          );
+        }
         return {
           resolution: 'extended_hit',
           surfaceWord,
@@ -636,6 +675,36 @@ export class DictionaryAiService {
         };
       }
 
+      // Recheck if AI-lemmatized headword already exists in extended_vocabularies (when lemma differs from surface)
+      if (cleanEntry.word !== surfaceWord) {
+        const extLemma = await this.findExtendedByExactWord(cleanEntry.word);
+        if (extLemma) {
+          if (extLemma.status === 'rejected') {
+            return this.buildRejectedSkipResponse(surfaceWord, surfaceWord, quota);
+          }
+          await this.incrementExtendedLookupCount(Number(extLemma.id));
+          await this.dataSource.query(
+            `
+            INSERT INTO word_lookup_aliases (surface_form, lemma_word, vocabulary_id, extended_vocabulary_id)
+            VALUES ($1, $2, NULL, $3)
+            ON CONFLICT (surface_form) DO NOTHING;
+            `,
+            [surfaceWord, cleanEntry.word, Number(extLemma.id)],
+          );
+          return {
+            resolution: 'alias_matched',
+            surfaceWord,
+            aliasFrom: surfaceWord,
+            skipReason: null,
+            contextualNoteVi: extLemma.contextualNoteVi ?? cleanEntry.contextualNoteVi,
+            cached: false,
+            fallbackMode: false,
+            entry: this.mapExtendedRow(extLemma),
+            quota,
+          };
+        }
+      }
+
       // Persist new entry atomically in extended_vocabularies + alias (never touches vocabularies!)
       const safeContextSample = dto.contextSentence
         ? dto.contextSentence.trim().slice(0, 400)
@@ -658,8 +727,10 @@ export class DictionaryAiService {
           )
           ON CONFLICT (word, part_of_speech, sense_number)
           DO UPDATE SET
-            lookup_count = extended_vocabularies.lookup_count + 1,
-            updated_at = NOW()
+            lookup_count = CASE
+              WHEN extended_vocabularies.status = 'rejected' THEN extended_vocabularies.lookup_count
+              ELSE extended_vocabularies.lookup_count + 1
+            END
           RETURNING id, status::text AS status;
           `,
           [
@@ -682,9 +753,9 @@ export class DictionaryAiService {
         );
 
         const extId = Number(insertedRows[0]?.id);
-        const status = (insertedRows[0]?.status as 'pending_review' | 'verified') ?? 'pending_review';
+        const status = (insertedRows[0]?.status as ExtendedVocabStatus) ?? 'pending_review';
 
-        if (surfaceWord !== cleanEntry.word) {
+        if (status !== 'rejected' && surfaceWord !== cleanEntry.word) {
           await manager.query(
             `
             INSERT INTO word_lookup_aliases (surface_form, lemma_word, vocabulary_id, extended_vocabulary_id)
@@ -697,6 +768,14 @@ export class DictionaryAiService {
 
         return { id: extId, status };
       });
+
+      if (persisted.status === 'rejected') {
+        return this.buildRejectedSkipResponse(
+          surfaceWord,
+          surfaceWord !== cleanEntry.word ? surfaceWord : null,
+          quota,
+        );
+      }
 
       const topicMeta = topicInfoById.get(cleanEntry.topicId);
 

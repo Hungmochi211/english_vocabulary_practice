@@ -1,9 +1,21 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { SearchVocabDto } from '../dto/search-vocab.dto';
+import { VALID_PARTS_OF_SPEECH } from '../entities/vocabulary.entity';
 
 export function escapeLikeWildcards(input: string): string {
   return input.replace(/[\\%_]/g, (match) => `\\${match}`);
+}
+
+export function resolvePartOfSpeechCandidates(rawPos: string): string[] {
+  const posClean = rawPos.trim().toLowerCase().replace(/\./g, '');
+  const matched = VALID_PARTS_OF_SPEECH.filter(
+    (pos) => pos.toLowerCase().replace(/\./g, '') === posClean,
+  );
+  if (matched.length > 0) {
+    return Array.from(new Set(matched));
+  }
+  return Array.from(new Set([posClean, `${posClean}.`]));
 }
 
 function stripVietnameseAccents(input: string): string {
@@ -41,117 +53,104 @@ export class VocabularyService {
     const page = dto.page ?? 1;
     const offset = (page - 1) * limit;
 
-    const filterClauses: string[] = [];
+    // Build index-friendly filter predicates to push directly into each branch of the UNION ALL
     const filterParams: unknown[] = [];
+    let levelParamIdx: number | null = null;
+    let posParamIdx: number | null = null;
+    let topicParamIdx: number | null = null;
 
     if (dto.level) {
-      filterParams.push(dto.level);
-      filterClauses.push(`v.cefr_level = $${filterParams.length}`);
+      levelParamIdx = filterParams.push(dto.level);
     }
-
     if (dto.partOfSpeech) {
-      const posClean = dto.partOfSpeech.trim().toLowerCase().replace(/\./g, '');
-      filterParams.push(posClean);
-      filterClauses.push(`REPLACE(LOWER(v.part_of_speech), '.', '') = $${filterParams.length}`);
+      posParamIdx = filterParams.push(resolvePartOfSpeechCandidates(dto.partOfSpeech));
     }
-
     if (dto.topicId) {
-      filterParams.push(dto.topicId);
-      filterClauses.push(`v.topic_id = $${filterParams.length}`);
+      topicParamIdx = filterParams.push(dto.topicId);
     }
 
-    const sourceCte =
-      source === 'oxford_3000'
-        ? `
-          WITH unified_vocab AS (
-            SELECT
-              v.id,
-              v.word,
-              v.cefr_level::text AS cefr_level,
-              v.cefr_level::text AS estimated_cefr,
-              v.part_of_speech,
-              v.sense_number,
-              v.phonetic,
-              v.vietnamese_meaning,
-              v.example_en,
-              v.example_vi,
-              v.topic_id,
-              v.audio_url,
-              'oxford_3000'::text AS source_type,
-              NULL::text AS verification_status,
-              NULL::text AS contextual_note_vi
-            FROM vocabularies v
-          )
-        `
-        : source === 'ai_extension'
-          ? `
-            WITH unified_vocab AS (
-              SELECT
-                ev.id,
-                ev.word,
-                ev.cefr_level::text AS cefr_level,
-                ev.estimated_cefr::text AS estimated_cefr,
-                ev.part_of_speech,
-                ev.sense_number,
-                ev.phonetic,
-                ev.vietnamese_meaning,
-                ev.example_en,
-                ev.example_vi,
-                ev.topic_id,
-                ev.audio_url,
-                'ai_extension'::text AS source_type,
-                ev.status::text AS verification_status,
-                ev.contextual_note_vi::text AS contextual_note_vi
-              FROM extended_vocabularies ev
-              WHERE ev.status <> 'rejected'
-            )
-          `
-          : `
-            WITH unified_vocab AS (
-              SELECT
-                v.id,
-                v.word,
-                v.cefr_level::text AS cefr_level,
-                v.cefr_level::text AS estimated_cefr,
-                v.part_of_speech,
-                v.sense_number,
-                v.phonetic,
-                v.vietnamese_meaning,
-                v.example_en,
-                v.example_vi,
-                v.topic_id,
-                v.audio_url,
-                'oxford_3000'::text AS source_type,
-                NULL::text AS verification_status,
-                NULL::text AS contextual_note_vi
-              FROM vocabularies v
-              UNION ALL
-              SELECT
-                ev.id,
-                ev.word,
-                ev.cefr_level::text AS cefr_level,
-                ev.estimated_cefr::text AS estimated_cefr,
-                ev.part_of_speech,
-                ev.sense_number,
-                ev.phonetic,
-                ev.vietnamese_meaning,
-                ev.example_en,
-                ev.example_vi,
-                ev.topic_id,
-                ev.audio_url,
-                'ai_extension'::text AS source_type,
-                ev.status::text AS verification_status,
-                ev.contextual_note_vi::text AS contextual_note_vi
-              FROM extended_vocabularies ev
-              WHERE ev.status <> 'rejected'
-            )
-          `;
+    const buildBranchWhere = (
+      alias: 'v' | 'ev',
+      extraPredicates: string[] = [],
+      excludeRejected = false,
+    ): string => {
+      const clauses: string[] = [];
+      if (excludeRejected) {
+        clauses.push(`${alias}.status <> 'rejected'::extended_vocab_status_enum`);
+      }
+      if (levelParamIdx !== null) {
+        clauses.push(`${alias}.cefr_level = $${levelParamIdx}::cefr_level_enum`);
+      }
+      if (posParamIdx !== null) {
+        clauses.push(`${alias}.part_of_speech = ANY($${posParamIdx}::text[])`);
+      }
+      if (topicParamIdx !== null) {
+        clauses.push(`${alias}.topic_id = $${topicParamIdx}`);
+      }
+      clauses.push(...extraPredicates);
+      return clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
+    };
+
+    const buildUnifiedCte = (
+      oxPredicates: string[] = [],
+      extPredicates: string[] = [],
+    ): string => {
+      const oxSelect = `
+        SELECT
+          v.id,
+          v.word,
+          v.cefr_level,
+          v.cefr_level::text AS estimated_cefr,
+          v.part_of_speech,
+          v.sense_number,
+          v.phonetic,
+          v.vietnamese_meaning,
+          v.example_en,
+          v.example_vi,
+          v.topic_id,
+          v.audio_url,
+          'oxford_3000'::text AS source_type,
+          NULL::text AS verification_status,
+          NULL::text AS contextual_note_vi
+        FROM vocabularies v
+        ${buildBranchWhere('v', oxPredicates, false)}
+      `;
+
+      const extSelect = `
+        SELECT
+          ev.id,
+          ev.word,
+          ev.cefr_level,
+          ev.estimated_cefr::text AS estimated_cefr,
+          ev.part_of_speech,
+          ev.sense_number,
+          ev.phonetic,
+          ev.vietnamese_meaning,
+          ev.example_en,
+          ev.example_vi,
+          ev.topic_id,
+          ev.audio_url,
+          'ai_extension'::text AS source_type,
+          ev.status::text AS verification_status,
+          ev.contextual_note_vi::text AS contextual_note_vi
+        FROM extended_vocabularies ev
+        ${buildBranchWhere('ev', extPredicates, true)}
+      `;
+
+      if (source === 'oxford_3000') {
+        return `WITH unified_vocab AS (${oxSelect})`;
+      }
+      if (source === 'ai_extension') {
+        return `WITH unified_vocab AS (${extSelect})`;
+      }
+      return `WITH unified_vocab AS (${oxSelect} UNION ALL ${extSelect})`;
+    };
 
     const baseSelect = `
       SELECT
         v.id,
         v.word,
-        v.cefr_level AS "cefrLevel",
+        v.cefr_level::text AS "cefrLevel",
         v.estimated_cefr AS "estimatedCefr",
         v.part_of_speech AS "partOfSpeech",
         v.sense_number AS "senseNumber",
@@ -171,9 +170,9 @@ export class VocabularyService {
 
     // Case 1: Browse by filters without search query
     if (!hasQuery) {
-      const whereSql = filterClauses.length ? `WHERE ${filterClauses.join(' AND ')}` : '';
+      const sourceCte = buildUnifiedCte();
       const countRows = await this.dataSource.query(
-        `${sourceCte} SELECT COUNT(*)::int AS total FROM unified_vocab v ${whereSql};`,
+        `${sourceCte} SELECT COUNT(*)::int AS total FROM unified_vocab v;`,
         filterParams,
       );
       const total = Number(countRows[0]?.total ?? 0);
@@ -182,7 +181,6 @@ export class VocabularyService {
         `
         ${sourceCte}
         ${baseSelect}
-        ${whereSql}
         ORDER BY
           CASE WHEN v.source_type = 'oxford_3000' THEN 0 ELSE 1 END ASC,
           v.cefr_level ASC,
@@ -206,26 +204,25 @@ export class VocabularyService {
       return rows;
     }
 
-    // Case 2: Search with query q (1: English prefix OR Vietnamese unaccent meaning)
+    // Case 2: Search with query q (English prefix OR Vietnamese unaccent meaning pushed into each branch)
     const params = [...filterParams];
     const pPrefixIdx = params.push(`${escapedQ}%`);
     const pViContainsIdx = params.push(`%${escapedUnaccentedQ}%`);
 
-    const searchPredicate = `(LOWER(v.word) LIKE $${pPrefixIdx} ESCAPE '\\' OR immutable_unaccent(LOWER(v.vietnamese_meaning)) LIKE $${pViContainsIdx} ESCAPE '\\')`;
-    const allClauses = [...filterClauses, searchPredicate];
-    const whereSql = `WHERE ${allClauses.join(' AND ')}`;
+    const oxSearchPred = `(LOWER(v.word) LIKE $${pPrefixIdx} ESCAPE '\\' OR immutable_unaccent(LOWER(v.vietnamese_meaning)) LIKE $${pViContainsIdx} ESCAPE '\\')`;
+    const extSearchPred = `(LOWER(ev.word) LIKE $${pPrefixIdx} ESCAPE '\\' OR immutable_unaccent(LOWER(ev.vietnamese_meaning)) LIKE $${pViContainsIdx} ESCAPE '\\')`;
+    const searchCte = buildUnifiedCte([oxSearchPred], [extSearchPred]);
 
     const countRows = await this.dataSource.query(
-      `${sourceCte} SELECT COUNT(*)::int AS total FROM unified_vocab v ${whereSql};`,
+      `${searchCte} SELECT COUNT(*)::int AS total FROM unified_vocab v;`,
       params,
     );
     let total = Number(countRows[0]?.total ?? 0);
 
     let rows = await this.dataSource.query(
       `
-      ${sourceCte}
+      ${searchCte}
       ${baseSelect}
-      ${whereSql}
       ORDER BY
         CASE WHEN LOWER(v.word) LIKE $${pPrefixIdx} ESCAPE '\\' THEN 0 ELSE 1 END ASC,
         CASE WHEN v.source_type = 'oxford_3000' THEN 0 ELSE 1 END ASC,
@@ -239,24 +236,24 @@ export class VocabularyService {
       [...params, limit, offset],
     );
 
-    // Case 3: Gentle English spelling typo fallback via pg_trgm (only pure ASCII letters >= 4 chars)
+    // Case 3: Gentle English spelling typo fallback via pg_trgm (pushed into each branch)
     if (rows.length === 0 && /^[a-z]{4,30}$/.test(normalizedQ)) {
       const trgmParams = [...filterParams];
       const pExactIdx = trgmParams.push(normalizedQ);
-      const trgmClauses = [...filterClauses, `similarity(LOWER(v.word), $${pExactIdx}) >= 0.45`];
-      const trgmWhere = `WHERE ${trgmClauses.join(' AND ')}`;
+      const oxTrgmPred = `similarity(LOWER(v.word), $${pExactIdx}) >= 0.45`;
+      const extTrgmPred = `similarity(LOWER(ev.word), $${pExactIdx}) >= 0.45`;
+      const trgmCte = buildUnifiedCte([oxTrgmPred], [extTrgmPred]);
 
       const trgmCount = await this.dataSource.query(
-        `${sourceCte} SELECT COUNT(*)::int AS total FROM unified_vocab v ${trgmWhere};`,
+        `${trgmCte} SELECT COUNT(*)::int AS total FROM unified_vocab v;`,
         trgmParams,
       );
       total = Number(trgmCount[0]?.total ?? 0);
 
       rows = await this.dataSource.query(
         `
-        ${sourceCte}
+        ${trgmCte}
         ${baseSelect}
-        ${trgmWhere}
         ORDER BY
           similarity(LOWER(v.word), $${pExactIdx}) DESC,
           CASE WHEN v.source_type = 'oxford_3000' THEN 0 ELSE 1 END ASC,

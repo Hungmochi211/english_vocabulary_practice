@@ -28,6 +28,7 @@ import { CreateUserSyncAndSupportTables1700000000003 } from "../database/migrati
 import { CreateAiChatAndSearchIndexTables1700000000004 } from "../database/migrations/1700000000004-CreateAiChatAndSearchIndexTables";
 import { CreatePosClozePracticeTables1700000000005 } from "../database/migrations/1700000000005-CreatePosClozePracticeTables";
 import { CreateExtendedDictionaryTables1700000000006 } from "../database/migrations/1700000000006-CreateExtendedDictionaryTables";
+import { OptimizePosAndExtendedDictionaryIndexes1700000000007 } from "../database/migrations/1700000000007-OptimizePosAndExtendedDictionaryIndexes";
 
 dotenv.config({ path: path.resolve(__dirname, "../../.env") });
 
@@ -67,6 +68,7 @@ export const dataSourceOptions: DataSourceOptions = {
     CreateAiChatAndSearchIndexTables1700000000004,
     CreatePosClozePracticeTables1700000000005,
     CreateExtendedDictionaryTables1700000000006,
+    OptimizePosAndExtendedDictionaryIndexes1700000000007,
   ],
   synchronize: false,
   logging: false,

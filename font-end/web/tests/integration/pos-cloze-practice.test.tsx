@@ -751,4 +751,121 @@ describe('005 - 4-POS Contextual Cloze UI & Inline AI Tutor Integration', () => 
     await user.click(screen.getByRole('button', { name: /Đặt lại bộ lọc/i }));
     expect(await screen.findByRole('button', { name: /Bắt đầu luyện \(5 câu\)/i })).toBeEnabled();
   });
+
+  it('intercepts sidebar navigation to another section during active POS session and asks exit confirmation before navigating', async () => {
+    window.sessionStorage.clear();
+    server.use(
+      http.get(`${API_BASE}/pos-practice/filters`, () =>
+        HttpResponse.json({
+          success: true,
+          data: {
+            totalQuestions: 254,
+            homographQuestions: 84,
+            sentenceInitialQuestions: 5,
+            topics: [],
+            levels: [{ level: 'B1', count: 76 }],
+            partsOfSpeech: [{ partOfSpeech: 'n.', count: 59 }],
+          },
+          error: null,
+        }),
+      ),
+      http.get(`${API_BASE}/pos-practice/confusion-matrix`, () =>
+        HttpResponse.json({
+          success: true,
+          data: {
+            totalAnswered: 0,
+            totalCorrect: 0,
+            overallAccuracyPercentage: 0,
+            matrix: {
+              'n.': { 'n.': 0, 'v.': 0, 'adj.': 0, 'adv.': 0 },
+              'v.': { 'n.': 0, 'v.': 0, 'adj.': 0, 'adv.': 0 },
+              'adj.': { 'n.': 0, 'v.': 0, 'adj.': 0, 'adv.': 0 },
+              'adv.': { 'n.': 0, 'v.': 0, 'adj.': 0, 'adv.': 0 },
+            },
+            accuracyByPos: [],
+            topConfusedPairs: [],
+            weakGrammarClues: [],
+          },
+          error: null,
+        }),
+      ),
+      http.get(`${API_BASE}/pos-practice/history`, () =>
+        HttpResponse.json({ success: true, data: [], error: null }),
+      ),
+      http.get(`${API_BASE}/pos-practice/attempts/in-progress`, () =>
+        HttpResponse.json({ success: true, data: [], error: null }),
+      ),
+      http.post(`${API_BASE}/pos-practice/attempts/start`, () =>
+        HttpResponse.json(
+          {
+            success: true,
+            data: {
+              attemptId: 88,
+              mode: 'standard',
+              status: 'in_progress',
+              totalQuestions: 1,
+              startedAt: '2026-12-20T09:00:00Z',
+              questions: [
+                {
+                  questionId: 1,
+                  questionCode: 'POS-001',
+                  wordFamilyId: 1,
+                  rootWord: 'predict',
+                  coreMeaningVi: 'dự đoán',
+                  topicId: 9,
+                  topicName: 'Academic & Education',
+                  topicNameVi: 'Học thuật & Giáo dục',
+                  cefrLevel: 'A2',
+                  sentenceTemplate: 'The bureau made an accurate _____ .',
+                  grammarClueTag: 'det_adj_NOUN',
+                  requiresPosLabel: false,
+                  capitalizeOptions: false,
+                  options: [
+                    {
+                      label: 'A',
+                      formId: 101,
+                      displayText: 'prediction',
+                      word: 'prediction',
+                      partOfSpeech: null,
+                      sourceType: 'oxford_3000',
+                      sourceTag: 'OX B1',
+                    },
+                  ],
+                },
+              ],
+            },
+            error: null,
+          },
+          { status: 201 },
+        ),
+      ),
+    );
+
+    const user = userEvent.setup();
+    renderPosClozeApp('/review/pos-cloze');
+
+    // Start an active session
+    await user.click(await screen.findByRole('button', { name: /Bắt đầu luyện/i }));
+    expect(
+      await screen.findByRole('heading', { name: /Chọn từ còn khuyết vào chỗ trống/i }),
+    ).toBeInTheDocument();
+
+    // Click another sidebar menu item ("Khóa học") -> must intercept & open exit confirmation dialog
+    await user.click(screen.getByRole('link', { name: /Khóa học/i }));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByText(/Bạn muốn rời khỏi phiên ôn tập/i)).toBeInTheDocument();
+
+    // Staying keeps user on the active POS practice session
+    await user.click(screen.getByRole('button', { name: /Ở lại luyện tiếp/i }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: /Chọn từ còn khuyết vào chỗ trống/i }),
+    ).toBeInTheDocument();
+
+    // Clicking "Ôn tập" in sidebar then confirming "Lưu tạm & Thoát" navigates cleanly to Review Center
+    await user.click(screen.getByRole('link', { name: /^Ôn tập$/i }));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Lưu tạm & Thoát/i }));
+    expect(await screen.findByRole('heading', { name: /Trung tâm Ôn tập/i })).toBeInTheDocument();
+  });
 });

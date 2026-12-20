@@ -21,6 +21,7 @@ import {
 import { ApiError } from '@/services/api/httpClient';
 import { useVocabularyAudio } from '@/hooks/useVocabularyAudio';
 import { InteractiveSentenceLookup } from '@/components/common/InteractiveSentenceLookup';
+import { useNavigationGuard } from '@/components/layout/NavigationGuardContext';
 import { CatCoachMascot, type CatCoachMood } from './CatCoachMascot';
 import { POS_THEME } from './posTheme';
 
@@ -167,6 +168,7 @@ export function PostCheckAiActions({
   onLoadingChange,
 }: PostCheckAiActionsProps) {
   const navigate = useNavigate();
+  const { requestNavigation } = useNavigationGuard();
   const { play } = useVocabularyAudio();
 
   const [mistakeData, setMistakeData] = useState<ExplainMistakeResponse | null>(null);
@@ -227,7 +229,7 @@ export function PostCheckAiActions({
       !result.isCorrect && selectedOpt
         ? `Trong câu "${result.sentenceTemplate}", mình chọn nhầm "${selectedOpt.word}" (${selectedOpt.partOfSpeech}) thay vì đáp án đúng (${result.expectedPos}). Hãy giải thích sâu hơn về họ từ "${result.rootWord}" và cho mình 2 câu luyện tập bổ sung nhé!`
         : `Hãy phân tích kỹ 4 từ loại của họ từ "${result.rootWord}" (${result.coreMeaningVi}) kèm collocation hay gặp và cho mình 2 câu điền từ loại luyện thêm.`;
-    navigate('/ai-chat', { state: { prefillPrompt: prompt } });
+    requestNavigation(() => navigate('/ai-chat', { state: { prefillPrompt: prompt } }));
   }
 
   return (

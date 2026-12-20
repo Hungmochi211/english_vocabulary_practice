@@ -31,6 +31,7 @@ import { invalidateLearningCaches } from '@/app/queryClient';
 import { useVocabularyAudio } from '@/hooks/useVocabularyAudio';
 import { ErrorRetryBox, Skeleton, useToast } from '@/components/common/CommonUi';
 import { DuoFlameIcon } from '@/components/common/DuoIcons';
+import { useNavigationGuard } from '@/components/layout/NavigationGuardContext';
 import type { CefrLevel } from '@/types/models';
 import { CatCoachMascot } from './CatCoachMascot';
 import { InteractiveClozeSentence } from './InteractiveClozeSentence';
@@ -146,6 +147,7 @@ export function PosClozePracticePage() {
   const queryClient = useQueryClient();
   const { showToast } = useToast();
   const { play } = useVocabularyAudio();
+  const { setGuard } = useNavigationGuard();
 
   // Filter / Setup states
   const [selectedPos, setSelectedPos] = useState<CorePartOfSpeech | ''>('');
@@ -187,6 +189,7 @@ export function PosClozePracticePage() {
   const [flyingChip, setFlyingChip] = useState<FlyingChipState | null>(null);
   const [justLanded, setJustLanded] = useState(false);
   const stayBtnRef = useRef<HTMLButtonElement | null>(null);
+  const pendingExitActionRef = useRef<(() => void) | null>(null);
   const questionStartRef = useRef<number>(Date.now());
   const autoResumedOnceRef = useRef(false);
 
@@ -306,6 +309,33 @@ export function PosClozePracticePage() {
     return () => window.clearInterval(timer);
   }, [attempt, summary]);
 
+  const isSessionActive = Boolean(attempt && !summary);
+
+  // Intercept sidebar / menu navigation while an active POS practice session is in progress
+  useEffect(() => {
+    if (!isSessionActive) {
+      pendingExitActionRef.current = null;
+      setGuard(null);
+      return undefined;
+    }
+
+    setGuard((proceed) => {
+      pendingExitActionRef.current = proceed;
+      setShowExitConfirm(true);
+    });
+
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+
+    return () => {
+      setGuard(null);
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+    };
+  }, [isSessionActive, setGuard]);
+
   // Focus primary "Ở lại luyện tiếp" button & support Escape close for exit confirm modal
   useEffect(() => {
     if (!showExitConfirm) return undefined;
@@ -313,6 +343,7 @@ export function PosClozePracticePage() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
+        pendingExitActionRef.current = null;
         setShowExitConfirm(false);
       }
     };
@@ -727,6 +758,11 @@ export function PosClozePracticePage() {
     }
   }
 
+  function handleCancelExit() {
+    pendingExitActionRef.current = null;
+    setShowExitConfirm(false);
+  }
+
   function handleExitToHub() {
     const wasInProgress = Boolean(attempt && !summary);
     setShowExitConfirm(false);
@@ -744,6 +780,16 @@ export function PosClozePracticePage() {
         'Đã lưu tiến độ phiên đang dở — bạn có thể quay lại làm tiếp bất cứ lúc nào!',
         'info',
       );
+    }
+  }
+
+  function handleConfirmExit() {
+    const pendingAction = pendingExitActionRef.current;
+    pendingExitActionRef.current = null;
+    setGuard(null);
+    handleExitToHub();
+    if (pendingAction) {
+      pendingAction();
     }
   }
 
@@ -975,7 +1021,10 @@ export function PosClozePracticePage() {
           <header className="flex items-center gap-4">
             <button
               type="button"
-              onClick={() => setShowExitConfirm(true)}
+              onClick={() => {
+                pendingExitActionRef.current = null;
+                setShowExitConfirm(true);
+              }}
               title="Lưu tạm và quay về bảng chọn"
               aria-label="Đóng bài tập và lưu tiến độ"
               className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[var(--lc-border)] bg-[var(--lc-surface)] text-[var(--lc-text-muted)] transition-colors duration-150 hover:bg-[var(--lc-surface-subtle)] hover:text-[var(--lc-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lc-accent)]"
@@ -1281,7 +1330,7 @@ export function PosClozePracticePage() {
         {showExitConfirm && (
           <div
             className="fixed inset-0 z-70 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]"
-            onClick={() => setShowExitConfirm(false)}
+            onClick={handleCancelExit}
           >
             <div
               role="dialog"
@@ -1320,14 +1369,14 @@ export function PosClozePracticePage() {
                   <button
                     ref={stayBtnRef}
                     type="button"
-                    onClick={() => setShowExitConfirm(false)}
+                    onClick={handleCancelExit}
                     className="flex-1 cursor-pointer rounded-[14px] bg-[var(--lc-accent)] px-5 py-3 text-sm font-bold text-white shadow-xs transition-colors hover:bg-[var(--lc-accent-hover)]"
                   >
                     Ở lại luyện tiếp
                   </button>
                   <button
                     type="button"
-                    onClick={handleExitToHub}
+                    onClick={handleConfirmExit}
                     className="flex-1 cursor-pointer rounded-[14px] border border-[var(--lc-border)] bg-[var(--lc-surface)] px-5 py-3 text-sm font-semibold text-[var(--lc-text-secondary)] transition-colors hover:bg-[var(--lc-surface-subtle)] hover:text-[var(--lc-text)]"
                   >
                     Lưu tạm &amp; Thoát

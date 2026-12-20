@@ -15,8 +15,8 @@ Xây dựng cơ chế **Tra cứu ngữ cảnh & Tự động làm giàu Từ đ
 2. **Mở rộng `user_saved_words`** (nullable `vocabulary_id` / `extended_vocabulary_id` kèm ràng buộc `CHECK` đúng 1 FK khác `NULL`) để người học lưu được cả từ Oxford 3000 lẫn từ `Mở rộng AI`.
 3. **Tra cứu 5 tầng tiết kiệm token & chống khớp sai** (`POST /api/v1/dictionary/resolve-word`):
    - Tầng 1: Khớp chính xác `vocabularies` (Oxford 3000) — **0 token, 0 quota**.
-   - Tầng 2: Khớp chính xác `extended_vocabularies` (`status <> 'rejected'`) — **0 token, 0 quota**, tăng `lookup_count`.
-   - Tầng 3: Khớp `word_lookup_aliases` (`surface_form → lemma`) — **0 token, 0 quota**.
+   - Tầng 2: Khớp chính xác `extended_vocabularies` — **0 token, 0 quota**: nếu `status <> 'rejected'` thì trả bản ghi và tăng `lookup_count`; nếu từ đã bị Admin đánh dấu `status = 'rejected'` thì trả ngay `resolution: "skipped"`, `skipReason: "rejected_by_admin"` (không gọi lại Gemini, giữ nguyên quyết định từ chối cho tới khi Admin tự mở lại).
+   - Tầng 3: Khớp `word_lookup_aliases` (`surface_form → lemma`) — **0 token, 0 quota** (nếu trỏ tới bản ghi `extended_vocabularies` có `status = 'rejected'` cũng trả ngay `resolution: "skipped"`, `skipReason: "rejected_by_admin"`).
    - Tầng 4: Local conservative stemmer khớp chính xác DB (loại trừ blacklist `-ly` đổi nghĩa) — **0 token, 0 quota**.
    - Tầng 5: Redis cache (30 ngày) + Redis lock (`SET NX EX 15`) + gọi **single-shot structured JSON** trên Gemini (`classifyContextualWord`, KHÔNG thêm tool thứ 4 cho Chatbot).
 4. **Phân loại từ hợp lý & chống rác**:

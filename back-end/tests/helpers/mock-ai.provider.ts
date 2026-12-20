@@ -2,6 +2,8 @@ import { ServiceUnavailableException } from '@nestjs/common';
 import {
   AiChatCompletionInput,
   AiChatCompletionOutput,
+  AiContextualWordClassificationInput,
+  AiContextualWordClassificationResult,
   AiPhoneticPredictionResult,
   AiProviderPort,
 } from '../../src/modules/ai-chat/providers/ai-provider.interface';
@@ -9,16 +11,22 @@ import {
 export class MockAiProvider implements AiProviderPort {
   public phoneticCalls = 0;
   public chatCalls = 0;
+  public classifyCalls = 0;
   public failNextWithUnavailable = false;
   public customPhoneticHandler?: (query: string) => Promise<AiPhoneticPredictionResult>;
   public customChatHandler?: (input: AiChatCompletionInput) => Promise<AiChatCompletionOutput>;
+  public customClassifyHandler?: (
+    input: AiContextualWordClassificationInput,
+  ) => Promise<AiContextualWordClassificationResult>;
 
   reset(): void {
     this.phoneticCalls = 0;
     this.chatCalls = 0;
+    this.classifyCalls = 0;
     this.failNextWithUnavailable = false;
     this.customPhoneticHandler = undefined;
     this.customChatHandler = undefined;
+    this.customClassifyHandler = undefined;
   }
 
   async predictVietnamesePhonetic(normalizedQuery: string): Promise<AiPhoneticPredictionResult> {
@@ -180,5 +188,39 @@ export class MockAiProvider implements AiProviderPort {
 
   async embedText(_text: string): Promise<number[]> {
     return Array.from({ length: 768 }, (_, i) => (i === 0 ? 1 : 0));
+  }
+
+  async classifyContextualWord(
+    input: AiContextualWordClassificationInput,
+  ): Promise<AiContextualWordClassificationResult> {
+    this.classifyCalls += 1;
+    if (this.failNextWithUnavailable) {
+      this.failNextWithUnavailable = false;
+      throw new ServiceUnavailableException({
+        code: 'AI_SERVICE_UNAVAILABLE',
+        message: 'Dịch vụ trợ lý AI đang tạm thời quá tải hoặc gián đoạn. Vui lòng thử lại sau ít phút.',
+        details: null,
+      });
+    }
+    if (this.customClassifyHandler) {
+      return this.customClassifyHandler(input);
+    }
+    const clean = input.word.trim().toLowerCase();
+    return {
+      shouldPersist: true,
+      skipReason: 'none',
+      lemma: clean,
+      partOfSpeech: 'n.',
+      estimatedCefr: 'B2',
+      topicCode: input.hintTopicCode ?? 'daily_life',
+      phonetic: `/${clean}/`,
+      vietnameseMeaning: `nghĩa ngữ cảnh của ${clean}`,
+      contextualNoteVi: null,
+      exampleEn: `This sentence uses ${clean} clearly.`,
+      exampleVi: `Câu này sử dụng từ ${clean} rõ ràng.`,
+      confidence: 0.9,
+      modelName: 'mock-gemini',
+      tokensUsed: 95,
+    };
   }
 }

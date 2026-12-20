@@ -83,15 +83,13 @@ export interface PosConfusionMatrixResult {
 
 export function formatOptionDisplayText(
   word: string,
-  partOfSpeech: CorePartOfSpeech,
-  capitalizeOptions: boolean,
-  requiresPosLabel: boolean,
+  _partOfSpeech?: CorePartOfSpeech,
+  capitalizeOptions = false,
+  _requiresPosLabel = false,
 ): string {
-  const base =
-    capitalizeOptions && word.length > 0
-      ? word.charAt(0).toUpperCase() + word.slice(1)
-      : word;
-  return requiresPosLabel ? `${base} (${partOfSpeech})` : base;
+  return capitalizeOptions && word.length > 0
+    ? word.charAt(0).toUpperCase() + word.slice(1)
+    : word;
 }
 
 export function stripAnswersFromPosSnapshot(
@@ -114,10 +112,10 @@ export function stripAnswersFromPosSnapshot(
     options: q.options.map((opt) => ({
       label: opt.label,
       formId: opt.formId,
-      displayText: opt.displayText,
+      // Never expose (n.)/(v.)/(adj.)/(adv.) labels on A/B/C/D buttons before submission
+      displayText: formatOptionDisplayText(opt.word, opt.partOfSpeech, q.capitalizeOptions, false),
       word: opt.word,
-      // Only expose POS tag before submission when homograph labeling is required
-      partOfSpeech: q.requiresPosLabel ? opt.partOfSpeech : null,
+      partOfSpeech: null,
       sourceType: opt.sourceType,
       sourceTag: opt.sourceTag,
     })),
@@ -230,6 +228,131 @@ export function buildConfusionMatrixResult(
   };
 }
 
+export interface LatestQuestionAnswerStatus {
+  questionId: number;
+  expectedPos: CorePartOfSpeech;
+  latestIsCorrect: boolean;
+  lastAnsweredAt: Date | string;
+}
+
+export interface PosFilterCombinationCount {
+  topicId: number;
+  cefrLevel: 'A1' | 'A2' | 'B1' | 'B2';
+  targetPos: CorePartOfSpeech;
+  requiresPosLabel: boolean;
+  count: number;
+}
+
+/**
+ * Prioritizes unseen questions first (Fisher-Yates shuffled), then previously seen
+ * questions ordered oldest-first in wave buckets of `waveSize` (each wave shuffled
+ * via Fisher-Yates) to prevent back-to-back session repeats while keeping randomness.
+ */
+export function rankByRecencyWithShuffle<T extends { questionId: number | string }>(
+  questions: T[],
+  lastAnsweredAtMsByQuestionId: Map<number, number>,
+  waveSize: number,
+): T[] {
+  if (questions.length <= 1) return [...questions];
+
+  const unseen: T[] = [];
+  const seen: Array<{ item: T; lastMs: number }> = [];
+
+  for (const q of questions) {
+    const lastMs = lastAnsweredAtMsByQuestionId.get(Number(q.questionId));
+    if (lastMs === undefined) {
+      unseen.push(q);
+    } else {
+      seen.push({ item: q, lastMs });
+    }
+  }
+
+  seen.sort((a, b) => a.lastMs - b.lastMs);
+
+  const safeWaveSize = Math.max(1, Math.floor(waveSize || 1));
+  const seenRanked: T[] = [];
+  for (let i = 0; i < seen.length; i += safeWaveSize) {
+    const wave = seen.slice(i, i + safeWaveSize).map((entry) => entry.item);
+    seenRanked.push(...fisherYatesShuffle(wave));
+  }
+
+  return [...fisherYatesShuffle(unseen), ...seenRanked];
+}
+
+/**
+ * Selects questions for a POS practice attempt:
+ * - `standard` / `homograph_focus`: unseen first, then least-recently-answered waves.
+ * - `weakness_drill`: unresolved mistakes (`latestIsCorrect === false`) first, then
+ *   questions matching top weak POS from unresolved mistakes, then remaining pool,
+ *   all ranked with anti-repeat recency waves.
+ */
+export function selectPosQuestionsForAttempt<
+  T extends { questionId: number | string; expectedPos: CorePartOfSpeech | string },
+>(
+  questionRows: T[],
+  mode: PosPracticeMode,
+  requestedCount: number,
+  latestHistory: LatestQuestionAnswerStatus[],
+): T[] {
+  const lastAnsweredAtMsByQuestionId = new Map<number, number>();
+  for (const row of latestHistory) {
+    const ts =
+      row.lastAnsweredAt instanceof Date
+        ? row.lastAnsweredAt.getTime()
+        : Date.parse(String(row.lastAnsweredAt));
+    lastAnsweredAtMsByQuestionId.set(
+      Number(row.questionId),
+      Number.isFinite(ts) ? ts : 0,
+    );
+  }
+
+  if (mode !== 'weakness_drill') {
+    return rankByRecencyWithShuffle(
+      questionRows,
+      lastAnsweredAtMsByQuestionId,
+      requestedCount,
+    ).slice(0, requestedCount);
+  }
+
+  const unresolvedRows = latestHistory.filter((r) => !Boolean(r.latestIsCorrect));
+  const unresolvedMissedIds = new Set(unresolvedRows.map((r) => Number(r.questionId)));
+
+  const weakPosCounts = new Map<string, number>();
+  for (const r of unresolvedRows) {
+    weakPosCounts.set(r.expectedPos, (weakPosCounts.get(r.expectedPos) ?? 0) + 1);
+  }
+  const topWeakPos = Array.from(weakPosCounts.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 2)
+    .map(([pos]) => pos);
+
+  const tierMissed = rankByRecencyWithShuffle(
+    questionRows.filter((q) => unresolvedMissedIds.has(Number(q.questionId))),
+    lastAnsweredAtMsByQuestionId,
+    requestedCount,
+  );
+  const tierWeakPos = rankByRecencyWithShuffle(
+    questionRows.filter(
+      (q) =>
+        !unresolvedMissedIds.has(Number(q.questionId)) &&
+        topWeakPos.includes(String(q.expectedPos)),
+    ),
+    lastAnsweredAtMsByQuestionId,
+    requestedCount,
+  );
+  const tierRest = rankByRecencyWithShuffle(
+    questionRows.filter(
+      (q) =>
+        !unresolvedMissedIds.has(Number(q.questionId)) &&
+        !topWeakPos.includes(String(q.expectedPos)),
+    ),
+    lastAnsweredAtMsByQuestionId,
+    requestedCount,
+  );
+
+  return [...tierMissed, ...tierWeakPos, ...tierRest].slice(0, requestedCount);
+}
+
 @Injectable()
 export class PosPracticeService {
   constructor(
@@ -238,7 +361,7 @@ export class PosPracticeService {
   ) {}
 
   async getFiltersOverview() {
-    const [totalsRow, topicRows, levelRows, posRows] = await Promise.all([
+    const [totalsRow, topicRows, levelRows, posRows, combinationRows] = await Promise.all([
       this.dataSource.query(`
         SELECT
           COUNT(*)::int AS "totalQuestions",
@@ -273,6 +396,18 @@ export class PosPracticeService {
         GROUP BY target_pos
         ORDER BY target_pos ASC;
       `),
+      this.dataSource.query(`
+        SELECT
+          topic_id AS "topicId",
+          cefr_level::text AS "cefrLevel",
+          target_pos::text AS "targetPos",
+          requires_pos_label AS "requiresPosLabel",
+          COUNT(*)::int AS count
+        FROM pos_cloze_questions
+        WHERE is_active = TRUE
+        GROUP BY topic_id, cefr_level, target_pos, requires_pos_label
+        ORDER BY topic_id ASC, cefr_level ASC, target_pos ASC;
+      `),
     ]);
 
     return {
@@ -294,6 +429,15 @@ export class PosPracticeService {
         partOfSpeech: String(r.partOfSpeech) as CorePartOfSpeech,
         count: Number(r.count),
       })),
+      combinations: (Array.isArray(combinationRows) ? combinationRows : []).map(
+        (r: Record<string, any>): PosFilterCombinationCount => ({
+          topicId: Number(r.topicId),
+          cefrLevel: String(r.cefrLevel) as 'A1' | 'A2' | 'B1' | 'B2',
+          targetPos: String(r.targetPos) as CorePartOfSpeech,
+          requiresPosLabel: Boolean(r.requiresPosLabel),
+          count: Number(r.count),
+        }),
+      ),
     };
   }
 
@@ -359,45 +503,46 @@ export class PosPracticeService {
     }
 
     let selectedQuestions: Array<Record<string, any>>;
-    if (mode === 'weakness_drill') {
-      const missedRows: Array<{ questionId: number; expectedPos: CorePartOfSpeech }> =
-        await this.dataSource.query(
-          `
-          SELECT question_id AS "questionId", expected_pos::text AS "expectedPos"
-          FROM pos_quiz_attempt_answers
-          WHERE user_id = $1 AND is_correct = FALSE
-          ORDER BY created_at DESC
-          LIMIT 60;
-          `,
-          [userId],
-        );
-      const missedIds = new Set(missedRows.map((r) => Number(r.questionId)));
-      const weakPosCounts = new Map<string, number>();
-      for (const r of missedRows) {
-        weakPosCounts.set(r.expectedPos, (weakPosCounts.get(r.expectedPos) ?? 0) + 1);
-      }
-      const topWeakPos = Array.from(weakPosCounts.entries())
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 2)
-        .map(([pos]) => pos);
-
-      const tierMissed = fisherYatesShuffle(
-        questionRows.filter((q) => missedIds.has(Number(q.questionId))),
-      );
-      const tierWeakPos = fisherYatesShuffle(
-        questionRows.filter(
-          (q) => !missedIds.has(Number(q.questionId)) && topWeakPos.includes(String(q.expectedPos)),
-        ),
-      );
-      const tierRest = fisherYatesShuffle(
-        questionRows.filter(
-          (q) => !missedIds.has(Number(q.questionId)) && !topWeakPos.includes(String(q.expectedPos)),
-        ),
-      );
-
-      selectedQuestions = [...tierMissed, ...tierWeakPos, ...tierRest].slice(0, requestedCount);
+    if (questionRows.length <= 1) {
+      selectedQuestions = [...questionRows];
     } else {
-      selectedQuestions = fisherYatesShuffle(questionRows).slice(0, requestedCount);
+      const latestHistoryRows: Array<Record<string, any>> = await this.dataSource.query(
+        `
+        SELECT
+          latest.question_id AS "questionId",
+          latest.expected_pos::text AS "expectedPos",
+          latest.is_correct AS "latestIsCorrect",
+          latest.created_at AS "lastAnsweredAt"
+        FROM (
+          SELECT DISTINCT ON (question_id)
+            question_id,
+            expected_pos,
+            is_correct,
+            created_at,
+            id
+          FROM pos_quiz_attempt_answers
+          WHERE user_id = $1
+          ORDER BY question_id, created_at DESC, id DESC
+        ) latest;
+        `,
+        [userId],
+      );
+
+      const latestHistory: LatestQuestionAnswerStatus[] = (
+        Array.isArray(latestHistoryRows) ? latestHistoryRows : []
+      ).map((r) => ({
+        questionId: Number(r.questionId),
+        expectedPos: String(r.expectedPos) as CorePartOfSpeech,
+        latestIsCorrect: Boolean(r.latestIsCorrect),
+        lastAnsweredAt: r.lastAnsweredAt,
+      }));
+
+      selectedQuestions = selectPosQuestionsForAttempt(
+        questionRows as Array<Record<string, any> & { questionId: number; expectedPos: CorePartOfSpeech }>,
+        mode,
+        requestedCount,
+        latestHistory,
+      );
     }
 
     const familyIds = Array.from(new Set(selectedQuestions.map((q) => Number(q.wordFamilyId))));
@@ -452,7 +597,7 @@ export class PosPracticeService {
           label: OPTION_LABELS[idx],
           formId: Number(f.formId),
           word,
-          displayText: formatOptionDisplayText(word, pos, capitalizeOptions, requiresPosLabel),
+          displayText: formatOptionDisplayText(word, pos, capitalizeOptions, false),
           partOfSpeech: pos,
           sourceType: String(f.sourceType) as 'oxford_3000' | 'extension',
           sourceTag: String(f.sourceTag),
@@ -574,7 +719,14 @@ export class PosPracticeService {
       });
     }
 
-    const isCorrect = selectedOption.formId === q.expectedFormId;
+    const expectedOption = q.options.find((opt) => opt.formId === q.expectedFormId);
+    const sameSurfaceWord =
+      Boolean(expectedOption) &&
+      selectedOption.word.trim().toLowerCase() === expectedOption!.word.trim().toLowerCase();
+    const isCorrect = selectedOption.formId === q.expectedFormId || sameSurfaceWord;
+    // Keep chk_pos_answer_consistency satisfied when homograph shares identical surface spelling
+    const resolvedFormId = isCorrect ? q.expectedFormId : selectedOption.formId;
+    const resolvedPos = isCorrect ? q.expectedPos : selectedOption.partOfSpeech;
     const hintUsed = Boolean(dto.hintUsed);
     const responseTimeMs = Math.min(
       300000,
@@ -601,9 +753,9 @@ export class PosPracticeService {
         q.questionId,
         q.wordFamilyId,
         q.expectedFormId,
-        selectedOption.formId,
+        resolvedFormId,
         q.expectedPos,
-        selectedOption.partOfSpeech,
+        resolvedPos,
         isCorrect,
         hintUsed,
         responseTimeMs,
@@ -624,8 +776,8 @@ export class PosPracticeService {
       grammarClueTag: q.grammarClueTag,
       expectedFormId: q.expectedFormId,
       expectedPos: q.expectedPos,
-      selectedFormId: selectedOption.formId,
-      selectedPos: selectedOption.partOfSpeech,
+      selectedFormId: resolvedFormId,
+      selectedPos: resolvedPos,
       isCorrect,
       hintUsed,
       responseTimeMs,
@@ -749,9 +901,28 @@ export class PosPracticeService {
           }
         }
 
+        const expectedOption = q.options.find((opt) => opt.formId === q.expectedFormId);
+        const sameSurfaceWord =
+          selectedOption !== null &&
+          Boolean(expectedOption) &&
+          selectedOption.word.trim().toLowerCase() === expectedOption!.word.trim().toLowerCase();
         const isCorrect =
-          selectedOption !== null && selectedOption.formId === q.expectedFormId;
+          selectedOption !== null &&
+          (selectedOption.formId === q.expectedFormId || sameSurfaceWord);
         if (isCorrect) correctCount += 1;
+
+        const resolvedFormId =
+          selectedOption === null
+            ? null
+            : isCorrect
+              ? q.expectedFormId
+              : selectedOption.formId;
+        const resolvedPos =
+          selectedOption === null
+            ? null
+            : isCorrect
+              ? q.expectedPos
+              : selectedOption.partOfSpeech;
 
         const hintUsed = Boolean(submitted?.hintUsed);
         const responseTimeMs = Math.min(
@@ -779,9 +950,9 @@ export class PosPracticeService {
             q.questionId,
             q.wordFamilyId,
             q.expectedFormId,
-            selectedOption ? selectedOption.formId : null,
+            resolvedFormId,
             q.expectedPos,
-            selectedOption ? selectedOption.partOfSpeech : null,
+            resolvedPos,
             isCorrect,
             hintUsed,
             responseTimeMs,
@@ -801,8 +972,8 @@ export class PosPracticeService {
           grammarClueTag: q.grammarClueTag,
           expectedFormId: q.expectedFormId,
           expectedPos: q.expectedPos,
-          selectedFormId: selectedOption ? selectedOption.formId : null,
-          selectedPos: selectedOption ? selectedOption.partOfSpeech : null,
+          selectedFormId: resolvedFormId,
+          selectedPos: resolvedPos,
           isCorrect,
           hintUsed,
           responseTimeMs,
@@ -903,6 +1074,184 @@ export class PosPracticeService {
     return buildConfusionMatrixResult(cellRows, clueRows);
   }
 
+  async getInProgressAttempts(userId: number) {
+    const rows = await this.dataSource.query(
+      `
+      SELECT
+        a.id AS "attemptId",
+        a.topic_id AS "topicId",
+        t.name AS "topicName",
+        t.name_vi AS "topicNameVi",
+        a.cefr_level::text AS "cefrLevel",
+        a.target_pos::text AS "targetPos",
+        a.mode,
+        a.status,
+        a.total_questions AS "totalQuestions",
+        (
+          SELECT COUNT(*)::int
+          FROM pos_quiz_attempt_answers ans
+          WHERE ans.attempt_id = a.id AND ans.user_id = a.user_id
+        ) AS "answeredCount",
+        a.started_at AS "startedAt"
+      FROM pos_quiz_attempts a
+      LEFT JOIN topics t ON t.id = a.topic_id
+      WHERE a.user_id = $1 AND a.status = 'in_progress'
+      ORDER BY a.started_at DESC, a.id DESC
+      LIMIT 5;
+      `,
+      [userId],
+    );
+
+    return rows.map((r: Record<string, any>) => ({
+      attemptId: Number(r.attemptId),
+      topicId: r.topicId != null ? Number(r.topicId) : null,
+      topicName: r.topicName ? String(r.topicName) : null,
+      topicNameVi: r.topicNameVi ? String(r.topicNameVi) : null,
+      cefrLevel: r.cefrLevel ? String(r.cefrLevel) : null,
+      targetPos: r.targetPos ? String(r.targetPos) : null,
+      mode: String(r.mode) as PosPracticeMode,
+      status: 'in_progress' as const,
+      totalQuestions: Number(r.totalQuestions),
+      answeredCount: Number(r.answeredCount ?? 0),
+      startedAt:
+        r.startedAt instanceof Date ? r.startedAt.toISOString() : String(r.startedAt),
+    }));
+  }
+
+  async getAttemptForResume(userId: number, attemptId: number) {
+    const attemptRows = await this.dataSource.query(
+      `
+      SELECT
+        id,
+        mode,
+        status,
+        questions_snapshot AS "questionsSnapshot",
+        total_questions AS "totalQuestions",
+        started_at AS "startedAt"
+      FROM pos_quiz_attempts
+      WHERE id = $1 AND user_id = $2
+      LIMIT 1;
+      `,
+      [attemptId, userId],
+    );
+
+    if (attemptRows.length === 0) {
+      throw new NotFoundException({
+        code: 'POS_ATTEMPT_NOT_FOUND',
+        message: 'Không tìm thấy phiên luyện tập từ loại này.',
+        details: null,
+      });
+    }
+
+    const attempt = attemptRows[0];
+    if (attempt.status !== 'in_progress') {
+      throw new ConflictException({
+        code: 'POS_ATTEMPT_ALREADY_SUBMITTED',
+        message: 'Phiên luyện tập này đã hoàn tất trước đó.',
+        details: null,
+      });
+    }
+
+    const snapshot: PosQuestionSnapshot[] = Array.isArray(attempt.questionsSnapshot)
+      ? attempt.questionsSnapshot
+      : [];
+
+    const answeredRows = await this.dataSource.query(
+      `
+      SELECT
+        question_id AS "questionId",
+        selected_form_id AS "selectedFormId",
+        selected_pos::text AS "selectedPos",
+        is_correct AS "isCorrect",
+        hint_used AS "hintUsed",
+        response_time_ms AS "responseTimeMs"
+      FROM pos_quiz_attempt_answers
+      WHERE attempt_id = $1 AND user_id = $2;
+      `,
+      [attemptId, userId],
+    );
+
+    const answeredByQId = new Map<number, Record<string, any>>();
+    for (const row of Array.isArray(answeredRows) ? answeredRows : []) {
+      answeredByQId.set(Number(row.questionId), row);
+    }
+
+    const checkedResults = [];
+    let firstUnansweredIndex = -1;
+
+    for (let i = 0; i < snapshot.length; i += 1) {
+      const q = snapshot[i];
+      const ans = answeredByQId.get(q.questionId);
+      if (!ans) {
+        if (firstUnansweredIndex === -1) firstUnansweredIndex = i;
+        continue;
+      }
+      checkedResults.push({
+        attemptId,
+        questionId: q.questionId,
+        questionCode: q.questionCode,
+        wordFamilyId: q.wordFamilyId,
+        rootWord: q.rootWord,
+        coreMeaningVi: q.coreMeaningVi,
+        sentenceTemplate: q.sentenceTemplate,
+        completedSentence: q.completedSentence,
+        translationVi: q.translationVi,
+        explanationVi: q.explanationVi,
+        grammarClueTag: q.grammarClueTag,
+        expectedFormId: q.expectedFormId,
+        expectedPos: q.expectedPos,
+        selectedFormId: ans.selectedFormId != null ? Number(ans.selectedFormId) : null,
+        selectedPos: (ans.selectedPos ?? null) as CorePartOfSpeech | null,
+        isCorrect: Boolean(ans.isCorrect),
+        hintUsed: Boolean(ans.hintUsed),
+        responseTimeMs: Number(ans.responseTimeMs ?? 0),
+        options: q.options.map((o) => ({
+          ...o,
+          displayText: formatOptionDisplayText(o.word, o.partOfSpeech, q.capitalizeOptions, false),
+        })),
+      });
+    }
+
+    const nextQuestionIndex =
+      firstUnansweredIndex >= 0
+        ? firstUnansweredIndex
+        : Math.max(0, snapshot.length - 1);
+
+    return {
+      attemptId: Number(attempt.id),
+      mode: String(attempt.mode) as PosPracticeMode,
+      status: 'in_progress' as const,
+      totalQuestions: snapshot.length,
+      answeredCount: checkedResults.length,
+      nextQuestionIndex,
+      startedAt:
+        attempt.startedAt instanceof Date
+          ? attempt.startedAt.toISOString()
+          : String(attempt.startedAt),
+      questions: stripAnswersFromPosSnapshot(snapshot),
+      checkedResults,
+    };
+  }
+
+  async discardInProgressAttempt(userId: number, attemptId: number) {
+    const rows = await this.dataSource.query(
+      `
+      DELETE FROM pos_quiz_attempts
+      WHERE id = $1 AND user_id = $2 AND status = 'in_progress'
+      RETURNING id;
+      `,
+      [attemptId, userId],
+    );
+    if (!rows || rows.length === 0) {
+      throw new NotFoundException({
+        code: 'POS_IN_PROGRESS_ATTEMPT_NOT_FOUND',
+        message: 'Không tìm thấy phiên đang dở để hủy.',
+        details: null,
+      });
+    }
+    return { deleted: true, attemptId };
+  }
+
   async getHistory(userId: number, limit = 20) {
     const safeLimit = Math.min(50, Math.max(1, Math.floor(limit || 20)));
     const rows = await this.dataSource.query(
@@ -917,6 +1266,11 @@ export class PosPracticeService {
         a.mode,
         a.status,
         a.total_questions AS "totalQuestions",
+        (
+          SELECT COUNT(*)::int
+          FROM pos_quiz_attempt_answers ans
+          WHERE ans.attempt_id = a.id AND ans.user_id = a.user_id
+        ) AS "answeredCount",
         a.correct_count AS "correctCount",
         a.score_percentage::float AS "scorePercentage",
         a.started_at AS "startedAt",
@@ -940,6 +1294,7 @@ export class PosPracticeService {
       mode: String(r.mode),
       status: String(r.status),
       totalQuestions: Number(r.totalQuestions),
+      answeredCount: Number(r.answeredCount ?? 0),
       correctCount: Number(r.correctCount),
       scorePercentage: Number(r.scorePercentage),
       startedAt:

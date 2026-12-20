@@ -70,7 +70,7 @@
 | `target_pos` | `pos_core_enum` | `NOT NULL` | Từ loại đáp án đúng (đồng bộ chặt bởi Composite FK) |
 | `topic_id` | `INT` | `NOT NULL, FK -> topics(id) ON DELETE RESTRICT` | Chủ đề ngữ cảnh |
 | `cefr_level` | `cefr_level_enum` | `NOT NULL` | Cấp độ câu hỏi |
-| `sentence_template` | `TEXT` | `NOT NULL, CHECK contains '_____'` | Câu có đúng chỗ trống `_____` |
+| `sentence_template` | `TEXT` | `NOT NULL, CHECK exact 1 '_____'` | Câu có đúng 1 chỗ trống `_____` (`array_length(string_to_array(sentence_template, '_____'), 1) = 2`) |
 | `completed_sentence` | `TEXT` | `NOT NULL` | Câu hoàn chỉnh sau khi điền |
 | `translation_vi` | `TEXT` | `NOT NULL` | Dịch nghĩa tiếng Việt toàn câu |
 | `explanation_vi` | `TEXT` | `NOT NULL` | Giải thích lý do ngữ pháp |
@@ -84,10 +84,12 @@
 ### 3.4. `pos_quiz_attempts`
 
 Lưu phiên luyện tập theo chuẩn `quiz_attempts`: `user_id`, bộ lọc (`topic_id`, `cefr_level`, `target_pos`), `mode` (`'standard' | 'weakness_drill' | 'homograph_focus'`), `status`, `questions_snapshot JSONB` (chứa 4 phương án đã xáo trộn bằng Fisher-Yates), `total_questions`, `correct_count`, `score_percentage`, `started_at`, `submitted_at`, khóa duy nhất tổ hợp `(id, user_id)`.
+- **Indexes (Migration `005` + `007`):** `idx_pos_attempts_user_started (user_id, started_at DESC)` và partial index `idx_pos_attempts_user_in_progress (user_id, started_at DESC) WHERE status = 'in_progress'` tối ưu truy vấn phiên làm dở.
 
 ### 3.5. `pos_quiz_attempt_answers`
 
-Lưu kết quả từng câu: `attempt_id`, `user_id` (Composite FK tới `pos_quiz_attempts(id, user_id)`), `question_id`, `word_family_id`, `expected_form_id`, `selected_form_id`, `expected_pos`, `selected_pos`, `is_correct`, `hint_used`, `response_time_ms`, `created_at`. Index `(user_id, is_correct, expected_pos, selected_pos)` phục vụ truy vấn **Ma trận nhầm lẫn 4×4**.
+Lưu kết quả từng câu: `attempt_id`, `user_id` (Composite FK tới `pos_quiz_attempts(id, user_id)`), `question_id`, `word_family_id`, `expected_form_id`, `selected_form_id`, `expected_pos`, `selected_pos`, `is_correct`, `hint_used`, `response_time_ms`, `created_at`.
+- **Indexes (Migration `005` + `007`):** `idx_pos_answers_user_confusion (user_id, is_correct, expected_pos, selected_pos)` phục vụ **Ma trận nhầm lẫn 4×4**, `idx_pos_answers_user_created (user_id, created_at DESC)`, và `idx_pos_answers_user_q_correct (user_id, question_id, is_correct)` tối ưu truy vấn mẫu cú pháp yếu (`weakGrammarClues`) và `weakness_drill`.
 
 ---
 

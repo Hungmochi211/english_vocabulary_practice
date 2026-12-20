@@ -115,4 +115,23 @@ describe('GeminiProvider Fast Lite Fallback & ThinkingLevel.LOW Unit Tests', () 
       thinkingLevel: ThinkingLevel.LOW,
     });
   });
+
+  it('Redacts API keys from error logs when provider throws an error containing secret tokens', async () => {
+    const errorSpy = jest.spyOn((provider as any).logger, 'error').mockImplementation(() => undefined);
+    provider.generateContentMock.mockRejectedValueOnce(
+      Object.assign(
+        new Error('Request failed for https://example.test?key=AQ.SecretToken1234567890 with AQ.SecretToken1234567890'),
+        { status: 400 },
+      ),
+    );
+
+    await expect(provider.predictVietnamesePhonetic('vi zít')).rejects.toThrow(
+      ServiceUnavailableException,
+    );
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+    const logged = String(errorSpy.mock.calls[0][0]);
+    expect(logged).not.toContain('AQ.SecretToken1234567890');
+    expect(logged).toContain('[REDACTED');
+    errorSpy.mockRestore();
+  });
 });

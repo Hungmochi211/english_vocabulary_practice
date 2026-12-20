@@ -4,6 +4,14 @@ import type { AiQuotaStatus, CefrLevel } from '@/types/models';
 export type CorePartOfSpeech = 'n.' | 'v.' | 'adj.' | 'adv.';
 export type PosPracticeMode = 'standard' | 'weakness_drill' | 'homograph_focus';
 
+export interface PosFilterCombinationCount {
+  topicId: number;
+  cefrLevel: CefrLevel;
+  targetPos: CorePartOfSpeech;
+  requiresPosLabel: boolean;
+  count: number;
+}
+
 export interface PosFiltersOverview {
   totalQuestions: number;
   homographQuestions: number;
@@ -23,6 +31,7 @@ export interface PosFiltersOverview {
     partOfSpeech: CorePartOfSpeech;
     count: number;
   }>;
+  combinations?: PosFilterCombinationCount[];
 }
 
 export interface PublicPosOption {
@@ -156,10 +165,37 @@ export interface PosHistoryItem {
   mode: PosPracticeMode;
   status: 'in_progress' | 'submitted';
   totalQuestions: number;
+  answeredCount?: number;
   correctCount: number;
   scorePercentage: number;
   startedAt: string;
   submittedAt: string | null;
+}
+
+export interface InProgressPosAttempt {
+  attemptId: number;
+  topicId: number | null;
+  topicName: string | null;
+  topicNameVi: string | null;
+  cefrLevel: CefrLevel | null;
+  targetPos: CorePartOfSpeech | null;
+  mode: PosPracticeMode;
+  status: 'in_progress';
+  totalQuestions: number;
+  answeredCount: number;
+  startedAt: string;
+}
+
+export interface ResumePosAttemptResponse {
+  attemptId: number;
+  mode: PosPracticeMode;
+  status: 'in_progress';
+  totalQuestions: number;
+  answeredCount: number;
+  nextQuestionIndex: number;
+  startedAt: string;
+  questions: PublicPosQuestion[];
+  checkedResults: CheckedPosAnswerResult[];
 }
 
 export interface SocraticHintResponse {
@@ -218,6 +254,20 @@ export const posPracticeApi = {
 
   startAttempt(payload: StartPosAttemptPayload): Promise<StartPosAttemptResponse> {
     return httpClient.post<StartPosAttemptResponse>('/pos-practice/attempts/start', payload);
+  },
+
+  getInProgressAttempts(): Promise<InProgressPosAttempt[]> {
+    return httpClient.get<InProgressPosAttempt[]>('/pos-practice/attempts/in-progress');
+  },
+
+  getAttemptForResume(attemptId: number): Promise<ResumePosAttemptResponse> {
+    return httpClient.get<ResumePosAttemptResponse>(`/pos-practice/attempts/${attemptId}`);
+  },
+
+  discardInProgressAttempt(attemptId: number): Promise<{ deleted: boolean; attemptId: number }> {
+    return httpClient.delete<{ deleted: boolean; attemptId: number }>(
+      `/pos-practice/attempts/${attemptId}`,
+    );
   },
 
   checkAnswer(

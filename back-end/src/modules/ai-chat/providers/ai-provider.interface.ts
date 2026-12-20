@@ -57,8 +57,45 @@ export interface AiChatCompletionOutput {
   tokensUsed?: number;
 }
 
+export type ContextualWordSkipReason =
+  | 'none'
+  | 'proper_noun'
+  | 'contraction'
+  | 'nonsense'
+  | 'symbol'
+  | 'offensive';
+
+export interface AiContextualWordClassificationInput {
+  word: string;
+  contextSentence?: string;
+  hasBlank?: boolean;
+  allowedPos: readonly string[];
+  allowedTopicCodes: readonly string[];
+  hintTopicCode?: string | null;
+}
+
+export interface AiContextualWordClassificationResult {
+  shouldPersist: boolean;
+  skipReason: ContextualWordSkipReason;
+  lemma: string;
+  partOfSpeech: string;
+  estimatedCefr: 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
+  topicCode: string;
+  phonetic: string;
+  vietnameseMeaning: string;
+  contextualNoteVi: string | null;
+  exampleEn: string;
+  exampleVi: string;
+  confidence: number;
+  modelName?: string;
+  tokensUsed?: number;
+}
+
 export interface AiProviderPort {
   predictVietnamesePhonetic(normalizedQuery: string): Promise<AiPhoneticPredictionResult>;
   generateChatTurn(input: AiChatCompletionInput): Promise<AiChatCompletionOutput>;
   embedText(text: string): Promise<number[]>;
+  classifyContextualWord(
+    input: AiContextualWordClassificationInput,
+  ): Promise<AiContextualWordClassificationResult>;
 }

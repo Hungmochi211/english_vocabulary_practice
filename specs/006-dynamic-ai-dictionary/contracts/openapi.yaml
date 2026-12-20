@@ -1,0 +1,192 @@
+openapi: 3.0.3
+info:
+  title: Dynamic AI Dictionary API (006-dynamic-ai-dictionary)
+  version: 1.0.0
+servers:
+  - url: /api/v1
+paths:
+  /dictionary/resolve-word:
+    post:
+      summary: Tra cứu chính xác từ ngữ cảnh; nếu chưa có sẽ nhờ AI dịch, phân loại và lưu vào extended_vocabularies
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResolveWordRequest'
+      responses:
+        '200':
+          description: Envelope chuẩn chứa kết quả tra cứu hoặc bản ghi vừa được AI tạo
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/ResolveWordResponse' }
+                  error: { nullable: true }
+  /dictionary/extended/{id}/save:
+    post:
+      summary: Lưu từ mở rộng AI vào Sổ từ cá nhân
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: Đã lưu thành công
+    delete:
+      summary: Bỏ lưu từ mở rộng AI khỏi Sổ từ cá nhân
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: Đã bỏ lưu thành công
+  /vocabularies/search:
+    get:
+      summary: Tìm kiếm từ điển (hỗ trợ filter source=all|oxford_3000|ai_extension)
+      parameters:
+        - in: query
+          name: q
+          schema: { type: string, minLength: 1, maxLength: 100 }
+        - in: query
+          name: source
+          schema: { type: string, enum: [all, oxford_3000, ai_extension], default: all }
+        - in: query
+          name: level
+          schema: { type: string, enum: [A1, A2, B1, B2] }
+        - in: query
+          name: partOfSpeech
+          schema: { type: string }
+        - in: query
+          name: topicId
+          schema: { type: integer, minimum: 1 }
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      responses:
+        '200':
+          description: Danh sách từ vựng kèm sourceType
+  /admin/extended-vocabularies:
+    get:
+      summary: Danh sách từ mở rộng AI phục vụ kiểm duyệt Admin
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: status
+          schema: { type: string, enum: [pending_review, verified, rejected] }
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 1, default: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      responses:
+        '200':
+          description: Danh sách phân trang
+  /admin/extended-vocabularies/{id}:
+    patch:
+      summary: Admin chỉnh sửa hoặc duyệt/từ chối từ mở rộng AI
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, minimum: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                vietnameseMeaning: { type: string, maxLength: 255 }
+                partOfSpeech: { type: string }
+                topicId: { type: integer, minimum: 1 }
+                cefrLevel: { type: string, enum: [A1, A2, B1, B2] }
+                estimatedCefr: { type: string, enum: [A1, A2, B1, B2, C1, C2] }
+                phonetic: { type: string, maxLength: 100 }
+                exampleEn: { type: string }
+                exampleVi: { type: string }
+                status: { type: string, enum: [pending_review, verified, rejected] }
+      responses:
+        '200':
+          description: Đã cập nhật
+    delete:
+      summary: Admin xóa từ mở rộng AI
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: Đã xóa
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    ResolveWordRequest:
+      type: object
+      required: [word, sourceContextType]
+      properties:
+        word: { type: string, minLength: 1, maxLength: 60 }
+        contextSentence: { type: string, maxLength: 400 }
+        sourceContextType:
+          type: string
+          enum: [pos_cloze, ai_chat, ai_explanation, review_example, dictionary]
+        hintTopicId: { type: integer, minimum: 1 }
+        hasBlank: { type: boolean, default: false }
+    ResolvedVocabEntry:
+      type: object
+      properties:
+        id: { type: integer }
+        word: { type: string }
+        sourceType: { type: string, enum: [oxford_3000, ai_extension] }
+        cefrLevel: { type: string, enum: [A1, A2, B1, B2] }
+        estimatedCefr: { type: string, nullable: true }
+        partOfSpeech: { type: string }
+        phonetic: { type: string }
+        vietnameseMeaning: { type: string }
+        exampleEn: { type: string }
+        exampleVi: { type: string }
+        topicId: { type: integer }
+        topicName: { type: string, nullable: true }
+        topicNameVi: { type: string, nullable: true }
+        audioUrl: { type: string, nullable: true }
+        verificationStatus: { type: string, enum: [pending_review, verified], nullable: true }
+    ResolveWordResponse:
+      type: object
+      properties:
+        resolution:
+          type: string
+          enum: [oxford_hit, extended_hit, alias_matched, created_by_ai, skipped, ai_unavailable]
+        surfaceWord: { type: string }
+        aliasFrom: { type: string, nullable: true }
+        skipReason: { type: string, nullable: true }
+        contextualNoteVi: { type: string, nullable: true }
+        cached: { type: boolean }
+        fallbackMode: { type: boolean }
+        entry: { $ref: '#/components/schemas/ResolvedVocabEntry', nullable: true }
+        quota: { type: object, nullable: true }
+

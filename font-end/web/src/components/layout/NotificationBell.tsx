@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CheckCheck, Trash2 } from 'lucide-react';
 import { DuoBellIcon } from '@/components/common/DuoIcons';
+import { useNavigationGuard } from '@/components/layout/NavigationGuardContext';
 import {
   NOTIFICATIONS_EVENT,
   notificationsAdapter,
@@ -17,6 +18,7 @@ const TONE_DOT: Record<NotificationItem['tone'], string> = {
 
 export function NotificationBell({ placement = 'down' }: { placement?: 'down' | 'up' }) {
   const navigate = useNavigate();
+  const { requestNavigation } = useNavigationGuard();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<'all' | 'unread'>('all');
@@ -60,7 +62,7 @@ export function NotificationBell({ placement = 'down' }: { placement?: 'down' | 
     setItems(notificationsAdapter.markRead(item.id));
     setOpen(false);
     if (item.targetRoute) {
-      navigate(item.targetRoute);
+      requestNavigation(() => navigate(item.targetRoute!));
     }
   }
 

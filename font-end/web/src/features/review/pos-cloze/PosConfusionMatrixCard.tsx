@@ -23,16 +23,16 @@ export function PosConfusionMatrixCard({
   }
 
   return (
-    <section className="rounded-3xl border-2 border-[#E5E5E5] border-b-4 bg-white p-5 sm:p-6">
+    <section className="rounded-[24px] border border-[var(--lc-border)] bg-[var(--lc-surface)] p-5 shadow-xs sm:p-6">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
           <div className="flex items-center gap-2">
-            <BarChart3 className="h-5 w-5 text-[#1CB0F6]" />
-            <h2 className="font-heading text-lg font-extrabold text-slate-900 sm:text-xl">
+            <BarChart3 className="h-5 w-5 text-[var(--lc-accent-strong)]" />
+            <h2 className="font-heading text-lg font-bold text-[var(--lc-text)] sm:text-xl">
               Ma trận Chẩn đoán Từ loại (4×4)
             </h2>
           </div>
-          <p className="mt-0.5 text-xs font-semibold text-slate-500 sm:text-sm">
+          <p className="mt-0.5 text-xs font-medium text-[var(--lc-text-muted)] sm:text-sm">
             {data.totalAnswered > 0
               ? `Tổng ${data.totalAnswered} câu đã làm • Chính xác ${data.overallAccuracyPercentage}%`
               : 'Hoàn thành phiên đầu tiên để mở khóa biểu đồ điểm mạnh / điểm yếu 4 từ loại.'}
@@ -44,7 +44,7 @@ export function PosConfusionMatrixCard({
             <button
               type="button"
               onClick={onStartWeaknessDrill}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-[#FFC800] border-b-4 bg-[#FFF2DC] px-4 py-2 text-xs font-extrabold text-[#9A5200] transition-transform duration-100 hover:brightness-95 active:translate-y-0.5 active:border-b-2"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--lc-accent-border)] bg-[var(--lc-accent-soft-2)] px-4 py-2 text-xs font-semibold text-[var(--lc-accent-fg)] transition-colors duration-150 hover:bg-[var(--lc-accent-soft-hover)]"
             >
               <Target className="h-4 w-4" />
               <span>Luyện bù điểm yếu</span>
@@ -54,7 +54,7 @@ export function PosConfusionMatrixCard({
           <button
             type="button"
             onClick={handleAskAiAboutWeakness}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-[#D8B4FE] border-b-4 bg-[#F4E8FF] px-4 py-2 text-xs font-extrabold text-[#6B21A8] transition-transform duration-100 hover:brightness-95 active:translate-y-0.5 active:border-b-2"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--lc-pos-adv-border)] bg-[var(--lc-pos-adv-bg)] px-4 py-2 text-xs font-semibold text-[var(--lc-pos-adv-fg)] transition-colors duration-150 hover:brightness-95"
           >
             <Sparkles className="h-4 w-4" />
             <span>Nhờ AI tư vấn điểm yếu</span>
@@ -69,25 +69,25 @@ export function PosConfusionMatrixCard({
           return (
             <div
               key={item.partOfSpeech}
-              className="rounded-2xl border-2 border-[#E5E5E5] bg-[#F7F9F4] p-3.5"
+              className="rounded-[16px] border border-[var(--lc-border)] bg-[var(--lc-surface-subtle)] p-3.5"
             >
               <div className="flex items-center justify-between gap-2">
                 <span
-                  className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-extrabold ${meta.badge}`}
+                  className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold ${meta.badge}`}
                 >
                   {meta.shortVi}
                 </span>
-                <strong className="font-heading text-base font-extrabold text-slate-900">
+                <strong className="font-heading text-base font-bold tabular-nums text-[var(--lc-text)]">
                   {item.total > 0 ? `${Math.round(item.accuracyPercentage)}%` : '—'}
                 </strong>
               </div>
-              <div className="mt-2.5 h-2.5 overflow-hidden rounded-full bg-slate-200/80">
+              <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-[var(--lc-track)]">
                 <div
                   className={`h-full rounded-full transition-all duration-300 ${meta.barColor}`}
                   style={{ width: `${item.total > 0 ? Math.max(6, item.accuracyPercentage) : 0}%` }}
                 />
               </div>
-              <p className="mt-1.5 text-[11px] font-bold text-slate-500">
+              <p className="mt-1.5 text-[11px] font-semibold text-[var(--lc-text-muted)]">
                 Đúng {item.correct}/{item.total} câu
               </p>
             </div>
@@ -99,16 +99,16 @@ export function PosConfusionMatrixCard({
       {data.totalAnswered > 0 && (
         <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-12">
           {/* Matrix Table */}
-          <div className="overflow-x-auto rounded-2xl border-2 border-[#E5E5E5] p-3 lg:col-span-7">
-            <p className="mb-2 text-xs font-extrabold uppercase tracking-wide text-slate-500">
+          <div className="overflow-x-auto rounded-[18px] border border-[var(--lc-border)] bg-[var(--lc-surface)] p-3.5 lg:col-span-7">
+            <p className="mb-2 text-xs font-bold uppercase tracking-wide text-[var(--lc-text-muted)]">
               Hàng = Đáp án đúng · Cột = Bạn đã chọn
             </p>
             <table className="w-full border-separate border-spacing-1.5 text-center text-xs">
               <thead>
                 <tr>
-                  <th className="p-1.5 text-left font-extrabold text-slate-500">Đúng \ Chọn</th>
+                  <th className="p-1.5 text-left font-bold text-[var(--lc-text-muted)]">Đúng \ Chọn</th>
                   {CORE_POS_ORDER.map((pos) => (
-                    <th key={pos} className="p-1.5 font-extrabold text-slate-700">
+                    <th key={pos} className="p-1.5 font-bold text-[var(--lc-text-secondary)]">
                       {POS_THEME[pos].labelVi}
                     </th>
                   ))}
@@ -117,7 +117,7 @@ export function PosConfusionMatrixCard({
               <tbody>
                 {CORE_POS_ORDER.map((expPos) => (
                   <tr key={expPos}>
-                    <td className="p-1.5 text-left font-extrabold text-slate-700">
+                    <td className="p-1.5 text-left font-bold text-[var(--lc-text-secondary)]">
                       {POS_THEME[expPos].shortVi}
                     </td>
                     {CORE_POS_ORDER.map((selPos) => {
@@ -125,16 +125,16 @@ export function PosConfusionMatrixCard({
                       const isDiag = expPos === selPos;
                       const cellClass =
                         val === 0
-                          ? 'bg-slate-50 text-slate-300'
+                          ? 'bg-[var(--lc-surface-subtle)] text-[var(--lc-text-muted)] opacity-50'
                           : isDiag
-                            ? 'bg-[#E5F9D6] text-[#2B6C00] border border-[#89E219] font-extrabold'
+                            ? 'bg-[var(--lc-ok-bg)] text-[var(--lc-ok-fg)] border border-[var(--lc-ok-border)] font-bold'
                             : val >= 3
-                              ? 'bg-[#FFDAD6] text-[#93000A] border border-[#BA1A1A]/40 font-extrabold'
-                              : 'bg-amber-50 text-amber-800 border border-amber-200 font-bold';
+                              ? 'bg-[var(--lc-err-bg)] text-[var(--lc-err-fg)] border border-[var(--lc-err-border)] font-bold'
+                              : 'bg-[var(--lc-warn-bg)] text-[var(--lc-warn-fg)] border border-[var(--lc-warn-border)] font-semibold';
                       return (
                         <td
                           key={`${expPos}-${selPos}`}
-                          className={`rounded-xl px-2 py-2 ${cellClass}`}
+                          className={`rounded-[12px] px-2 py-2 tabular-nums ${cellClass}`}
                         >
                           {val}
                         </td>
@@ -147,9 +147,9 @@ export function PosConfusionMatrixCard({
           </div>
 
           {/* Weak Clues & Top Confusion Summary */}
-          <div className="flex flex-col justify-between gap-3 rounded-2xl border-2 border-[#E5E5E5] bg-[#F7F9F4] p-4 lg:col-span-5">
+          <div className="flex flex-col justify-between gap-3 rounded-[18px] border border-[var(--lc-border)] bg-[var(--lc-surface-subtle)] p-4 lg:col-span-5">
             <div>
-              <h3 className="text-xs font-extrabold uppercase tracking-wide text-slate-500">
+              <h3 className="text-xs font-bold uppercase tracking-wide text-[var(--lc-text-muted)]">
                 Lỗi hay gặp nhất của bạn
               </h3>
               {data.topConfusedPairs.length > 0 ? (
@@ -157,20 +157,20 @@ export function PosConfusionMatrixCard({
                   {data.topConfusedPairs.slice(0, 3).map((pair) => (
                     <li
                       key={`${pair.expectedPos}-${pair.selectedPos}`}
-                      className="flex items-center justify-between rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs font-bold text-slate-700"
+                      className="flex items-center justify-between rounded-[12px] border border-[var(--lc-err-border)] bg-[var(--lc-surface)] px-3 py-2 text-xs font-semibold text-[var(--lc-text-secondary)]"
                     >
                       <span>
-                        Cần <strong className="text-[#2B6C00]">{POS_THEME[pair.expectedPos].labelVi}</strong>{' '}
-                        nhưng chọn <strong className="text-[#BA1A1A]">{POS_THEME[pair.selectedPos].labelVi}</strong>
+                        Cần <strong className="text-[var(--lc-ok-fg)]">{POS_THEME[pair.expectedPos].labelVi}</strong>{' '}
+                        nhưng chọn <strong className="text-[var(--lc-err-fg)]">{POS_THEME[pair.selectedPos].labelVi}</strong>
                       </span>
-                      <span className="rounded-full bg-[#FFDAD6] px-2 py-0.5 text-[11px] font-extrabold text-[#93000A]">
+                      <span className="rounded-full bg-[var(--lc-err-bg)] px-2 py-0.5 text-[11px] font-bold text-[var(--lc-err-fg)]">
                         {pair.count} lần
                       </span>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="mt-2 rounded-xl border border-[#89E219] bg-[#E5F9D6] px-3 py-2 text-xs font-bold text-[#2B6C00]">
+                <p className="mt-2 rounded-[12px] border border-[var(--lc-ok-border)] bg-[var(--lc-ok-bg)] px-3 py-2 text-xs font-semibold text-[var(--lc-ok-fg)]">
                   Chưa ghi nhận lỗi nhầm lẫn từ loại nào — phong độ rất tốt!
                 </p>
               )}
@@ -178,17 +178,17 @@ export function PosConfusionMatrixCard({
 
             {data.weakGrammarClues.length > 0 && (
               <div>
-                <h3 className="text-xs font-extrabold uppercase tracking-wide text-slate-500">
+                <h3 className="text-xs font-bold uppercase tracking-wide text-[var(--lc-text-muted)]">
                   Mẫu cú pháp cần ôn kỹ
                 </h3>
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {data.weakGrammarClues.slice(0, 3).map((c) => (
                     <span
                       key={c.grammarClueTag}
-                      className="inline-flex items-center gap-1 rounded-xl border border-amber-300 bg-[#FFF2DC] px-2.5 py-1 text-[11px] font-bold text-[#9A5200]"
+                      className="inline-flex items-center gap-1 rounded-[10px] border border-[var(--lc-warn-border)] bg-[var(--lc-warn-bg)] px-2.5 py-1 text-[11px] font-semibold text-[var(--lc-warn-fg)]"
                     >
                       <span>{formatGrammarClueTag(c.grammarClueTag)}</span>
-                      <span className="opacity-75">({c.wrongCount} sai)</span>
+                      <span className="opacity-80">({c.wrongCount} sai)</span>
                     </span>
                   ))}
                 </div>

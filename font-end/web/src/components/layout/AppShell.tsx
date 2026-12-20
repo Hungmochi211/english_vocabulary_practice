@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -13,6 +13,10 @@ import { formatXp, getInitials } from '@/utils/formatters';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
 import { LogoutModal } from '@/features/auth/LogoutModal';
 import { NotificationBell } from '@/components/layout/NotificationBell';
+import {
+  NavigationGuardProvider,
+  useNavigationGuard,
+} from '@/components/layout/NavigationGuardContext';
 import { OPEN_SUPPORT_WIDGET_EVENT } from '@/components/layout/AccountMenu';
 import { FloatingSupportWidget } from '@/components/support/FloatingSupportWidget';
 import { DuoBoltIcon, DuoFlameIcon } from '@/components/common/DuoIcons';
@@ -77,8 +81,17 @@ const FULL_BLEED_PATHS = new Set([
 ]);
 
 export function AppShell() {
+  return (
+    <NavigationGuardProvider>
+      <AppShellLayout />
+    </NavigationGuardProvider>
+  );
+}
+
+function AppShellLayout() {
   const { user, isAdmin, logout } = useAuth();
   const { isDark, toggleTheme } = useTheme();
+  const { requestNavigation } = useNavigationGuard();
   const navigate = useNavigate();
   const location = useLocation();
   const isFullBleedPage = FULL_BLEED_PATHS.has(location.pathname);
@@ -107,11 +120,31 @@ export function AppShell() {
     enabled: !isAdmin,
   });
 
+  function handleGuardedNavigate(to: string) {
+    if (location.pathname === to) return;
+    requestNavigation(() => navigate(to));
+  }
+
+  function handleNavLinkClick(e: ReactMouseEvent<HTMLAnchorElement>, to: string) {
+    setDrawerOpen(false);
+    // Allow browser default for new-tab / modifier clicks
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+      return;
+    }
+    if (location.pathname === to) {
+      return;
+    }
+    e.preventDefault();
+    requestNavigation(() => navigate(to));
+  }
+
   useKeyboardShortcuts({
     onQuickSearch: () => {
       if (isAdmin) return;
-      navigate('/dictionary');
-      window.setTimeout(() => searchInputRef.current?.focus(), 40);
+      requestNavigation(() => {
+        navigate('/dictionary');
+        window.setTimeout(() => searchInputRef.current?.focus(), 40);
+      });
     },
     onEscape: () => {
       setDrawerOpen(false);
@@ -123,7 +156,8 @@ export function AppShell() {
   function handleQuickSearch(e: FormEvent) {
     e.preventDefault();
     const q = searchText.trim();
-    navigate(q ? `/dictionary?q=${encodeURIComponent(q)}` : '/dictionary');
+    const target = q ? `/dictionary?q=${encodeURIComponent(q)}` : '/dictionary';
+    requestNavigation(() => navigate(target));
   }
 
   async function handleConfirmLogout() {
@@ -163,8 +197,8 @@ export function AppShell() {
           <button
             type="button"
             onClick={() => {
-              navigate(isAdmin ? '/admin' : '/');
               setDrawerOpen(false);
+              handleGuardedNavigate(isAdmin ? '/admin' : '/');
             }}
             className="flex cursor-pointer items-center gap-2.5 text-left"
           >
@@ -211,7 +245,7 @@ export function AppShell() {
                   key={to}
                   to={to}
                   end={end}
-                  onClick={() => setDrawerOpen(false)}
+                  onClick={(e) => handleNavLinkClick(e, to)}
                   className={({ isActive }) =>
                     `group flex items-center gap-3.5 rounded-2xl px-3.5 py-2.5 text-[15px] font-extrabold transition ${
                       isActive
@@ -244,7 +278,7 @@ export function AppShell() {
                   key={to}
                   to={to}
                   end={end}
-                  onClick={() => setDrawerOpen(false)}
+                  onClick={(e) => handleNavLinkClick(e, to)}
                   className={({ isActive }) =>
                     `group flex items-center gap-3.5 rounded-2xl px-3.5 py-2.5 text-[15px] font-extrabold transition ${
                       isActive
@@ -309,7 +343,7 @@ export function AppShell() {
                 onClick={() => {
                   setAccountOpen(false);
                   setDrawerOpen(false);
-                  navigate('/profile');
+                  handleGuardedNavigate('/profile');
                 }}
                 className="flex w-full cursor-pointer items-center rounded-xl px-3.5 py-2.5 text-left text-sm font-extrabold text-slate-800 transition hover:bg-slate-100"
               >
@@ -335,7 +369,7 @@ export function AppShell() {
                   onClick={() => {
                     setAccountOpen(false);
                     setDrawerOpen(false);
-                    navigate('/admin');
+                    handleGuardedNavigate('/admin');
                   }}
                   className="flex w-full cursor-pointer items-center rounded-xl px-3.5 py-2.5 text-left text-sm font-extrabold text-amber-700 transition hover:bg-amber-50"
                 >

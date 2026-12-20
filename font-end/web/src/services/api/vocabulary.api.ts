@@ -15,6 +15,7 @@ export interface SearchVocabParams {
   level?: CefrLevel | '';
   partOfSpeech?: string;
   topicId?: number | null;
+  source?: 'all' | 'oxford_3000' | 'ai_extension';
   page?: number;
   limit?: number;
 }
@@ -146,6 +147,7 @@ export const vocabularyApi = {
     if (params.level) query.level = params.level;
     if (params.partOfSpeech) query.partOfSpeech = params.partOfSpeech;
     if (params.topicId) query.topicId = params.topicId;
+    if (params.source && params.source !== 'all') query.source = params.source;
     if (params.page) query.page = page;
 
     try {

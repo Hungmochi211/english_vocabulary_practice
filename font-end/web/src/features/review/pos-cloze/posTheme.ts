@@ -14,11 +14,12 @@ export interface PosVisualMeta {
 }
 
 /**
- * Exact LingoQuest Stitch Design System color tokens for all 4 POS states:
- * - Danh từ (n.): Sky Blue (#E0F4FF / #0B6E99 / #84D8FF)
- * - Động từ (v.): Leaf Green (#E5F9D6 / #2B6C00 / #89E219)
- * - Tính từ (adj.): Warm Amber (#FFF2DC / #9A5200 / #FFC800)
- * - Trạng từ (adv.): Playful Violet (#F4E8FF / #6B21A8 / #D8B4FE)
+ * LingoCat Stitch Design System semantic CSS-token classes for all 4 POS states
+ * (auto-adapt seamlessly between Light Mode and Dark Mode via :root[data-theme='dark']):
+ * - Danh từ (n.): Sky Blue (--lc-pos-n-*)
+ * - Động từ (v.): Leaf Green (--lc-pos-v-*)
+ * - Tính từ (adj.): Warm Amber (--lc-pos-adj-*)
+ * - Trạng từ (adv.): Soft Violet (--lc-pos-adv-*)
  */
 export const POS_THEME: Record<CorePartOfSpeech, PosVisualMeta> = {
   'n.': {
@@ -27,14 +28,16 @@ export const POS_THEME: Record<CorePartOfSpeech, PosVisualMeta> = {
     labelEn: 'Noun',
     shortVi: 'Danh từ (n.)',
     pillActive:
-      'bg-[#E0F4FF] text-[#0B6E99] border-[#84D8FF] border-b-4 shadow-xs',
+      'bg-[var(--lc-pos-n-bg)] text-[var(--lc-pos-n-fg)] border-[var(--lc-pos-n-border)] ring-1 ring-[var(--lc-pos-n-border)]',
     pillIdle:
-      'bg-white text-slate-600 border-[#E5E5E5] hover:bg-[#F7F9F4] hover:border-[#84D8FF]',
-    badge: 'bg-[#E0F4FF] text-[#0B6E99] border-[#84D8FF]',
+      'bg-[var(--lc-surface)] text-[var(--lc-text-secondary)] border-[var(--lc-border)] hover:bg-[var(--lc-surface-subtle)] hover:border-[var(--lc-pos-n-border)]',
+    badge:
+      'bg-[var(--lc-pos-n-bg)] text-[var(--lc-pos-n-fg)] border-[var(--lc-pos-n-border)]',
     blankFilled:
-      'bg-[#E0F4FF] text-[#0B6E99] border-[#84D8FF] border-b-4',
-    cardSurface: 'bg-[#E0F4FF]/65 border-[#84D8FF] text-[#0B6E99]',
-    barColor: 'bg-[#1CB0F6]',
+      'bg-[var(--lc-pos-n-bg)] text-[var(--lc-pos-n-fg)] border-[var(--lc-pos-n-border)]',
+    cardSurface:
+      'bg-[var(--lc-pos-n-bg)] border-[var(--lc-pos-n-border)] text-[var(--lc-pos-n-fg)]',
+    barColor: 'bg-[var(--lc-pos-n-bar)]',
   },
   'v.': {
     code: 'v.',
@@ -42,14 +45,16 @@ export const POS_THEME: Record<CorePartOfSpeech, PosVisualMeta> = {
     labelEn: 'Verb',
     shortVi: 'Động từ (v.)',
     pillActive:
-      'bg-[#E5F9D6] text-[#2B6C00] border-[#89E219] border-b-4 shadow-xs',
+      'bg-[var(--lc-pos-v-bg)] text-[var(--lc-pos-v-fg)] border-[var(--lc-pos-v-border)] ring-1 ring-[var(--lc-pos-v-border)]',
     pillIdle:
-      'bg-white text-slate-600 border-[#E5E5E5] hover:bg-[#F7F9F4] hover:border-[#89E219]',
-    badge: 'bg-[#E5F9D6] text-[#2B6C00] border-[#89E219]',
+      'bg-[var(--lc-surface)] text-[var(--lc-text-secondary)] border-[var(--lc-border)] hover:bg-[var(--lc-surface-subtle)] hover:border-[var(--lc-pos-v-border)]',
+    badge:
+      'bg-[var(--lc-pos-v-bg)] text-[var(--lc-pos-v-fg)] border-[var(--lc-pos-v-border)]',
     blankFilled:
-      'bg-[#E5F9D6] text-[#2B6C00] border-[#89E219] border-b-4',
-    cardSurface: 'bg-[#E5F9D6]/65 border-[#89E219] text-[#2B6C00]',
-    barColor: 'bg-[#58CC02]',
+      'bg-[var(--lc-pos-v-bg)] text-[var(--lc-pos-v-fg)] border-[var(--lc-pos-v-border)]',
+    cardSurface:
+      'bg-[var(--lc-pos-v-bg)] border-[var(--lc-pos-v-border)] text-[var(--lc-pos-v-fg)]',
+    barColor: 'bg-[var(--lc-pos-v-bar)]',
   },
   'adj.': {
     code: 'adj.',
@@ -57,14 +62,16 @@ export const POS_THEME: Record<CorePartOfSpeech, PosVisualMeta> = {
     labelEn: 'Adjective',
     shortVi: 'Tính từ (adj.)',
     pillActive:
-      'bg-[#FFF2DC] text-[#9A5200] border-[#FFC800] border-b-4 shadow-xs',
+      'bg-[var(--lc-pos-adj-bg)] text-[var(--lc-pos-adj-fg)] border-[var(--lc-pos-adj-border)] ring-1 ring-[var(--lc-pos-adj-border)]',
     pillIdle:
-      'bg-white text-slate-600 border-[#E5E5E5] hover:bg-[#F7F9F4] hover:border-[#FFC800]',
-    badge: 'bg-[#FFF2DC] text-[#9A5200] border-[#FFC800]',
+      'bg-[var(--lc-surface)] text-[var(--lc-text-secondary)] border-[var(--lc-border)] hover:bg-[var(--lc-surface-subtle)] hover:border-[var(--lc-pos-adj-border)]',
+    badge:
+      'bg-[var(--lc-pos-adj-bg)] text-[var(--lc-pos-adj-fg)] border-[var(--lc-pos-adj-border)]',
     blankFilled:
-      'bg-[#FFF2DC] text-[#9A5200] border-[#FFC800] border-b-4',
-    cardSurface: 'bg-[#FFF2DC]/75 border-[#FFC800] text-[#9A5200]',
-    barColor: 'bg-[#FF9600]',
+      'bg-[var(--lc-pos-adj-bg)] text-[var(--lc-pos-adj-fg)] border-[var(--lc-pos-adj-border)]',
+    cardSurface:
+      'bg-[var(--lc-pos-adj-bg)] border-[var(--lc-pos-adj-border)] text-[var(--lc-pos-adj-fg)]',
+    barColor: 'bg-[var(--lc-pos-adj-bar)]',
   },
   'adv.': {
     code: 'adv.',
@@ -72,14 +79,16 @@ export const POS_THEME: Record<CorePartOfSpeech, PosVisualMeta> = {
     labelEn: 'Adverb',
     shortVi: 'Trạng từ (adv.)',
     pillActive:
-      'bg-[#F4E8FF] text-[#6B21A8] border-[#D8B4FE] border-b-4 shadow-xs',
+      'bg-[var(--lc-pos-adv-bg)] text-[var(--lc-pos-adv-fg)] border-[var(--lc-pos-adv-border)] ring-1 ring-[var(--lc-pos-adv-border)]',
     pillIdle:
-      'bg-white text-slate-600 border-[#E5E5E5] hover:bg-[#F7F9F4] hover:border-[#D8B4FE]',
-    badge: 'bg-[#F4E8FF] text-[#6B21A8] border-[#D8B4FE]',
+      'bg-[var(--lc-surface)] text-[var(--lc-text-secondary)] border-[var(--lc-border)] hover:bg-[var(--lc-surface-subtle)] hover:border-[var(--lc-pos-adv-border)]',
+    badge:
+      'bg-[var(--lc-pos-adv-bg)] text-[var(--lc-pos-adv-fg)] border-[var(--lc-pos-adv-border)]',
     blankFilled:
-      'bg-[#F4E8FF] text-[#6B21A8] border-[#D8B4FE] border-b-4',
-    cardSurface: 'bg-[#F4E8FF]/70 border-[#D8B4FE] text-[#6B21A8]',
-    barColor: 'bg-[#A55EEA]',
+      'bg-[var(--lc-pos-adv-bg)] text-[var(--lc-pos-adv-fg)] border-[var(--lc-pos-adv-border)]',
+    cardSurface:
+      'bg-[var(--lc-pos-adv-bg)] border-[var(--lc-pos-adv-border)] text-[var(--lc-pos-adv-fg)]',
+    barColor: 'bg-[var(--lc-pos-adv-bar)]',
   },
 };
 

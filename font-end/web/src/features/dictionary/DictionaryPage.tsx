@@ -12,6 +12,7 @@ import { aiChatApi } from '@/services/api/aiChat.api';
 import { ApiError } from '@/services/api/httpClient';
 import {
   SAVED_WORDS_EVENT,
+  savedWordKey,
   savedWordsAdapter,
 } from '@/services/adapters/savedWords.adapter';
 import {
@@ -41,6 +42,12 @@ const CEFR_FILTERS: Array<{ value: CefrLevel | ''; label: string }> = [
   { value: 'B2', label: 'B2' },
 ];
 
+const SOURCE_FILTERS: Array<{ value: 'all' | 'oxford_3000' | 'ai_extension'; label: string }> = [
+  { value: 'all', label: 'Tất cả nguồn' },
+  { value: 'oxford_3000', label: 'Oxford 3000' },
+  { value: 'ai_extension', label: 'Mở rộng AI' },
+];
+
 const POS_OPTIONS = [
   { value: '', label: 'Mọi loại từ' },
   { value: 'n', label: 'Danh từ (n)' },
@@ -59,11 +66,12 @@ export function DictionaryPage() {
   const [debouncedQuery, setDebouncedQuery] = useState(initialQuery);
   const lastUrlQRef = useRef(initialQuery);
   const [selectedLevel, setSelectedLevel] = useState<CefrLevel | ''>('');
+  const [selectedSource, setSelectedSource] = useState<'all' | 'oxford_3000' | 'ai_extension'>('all');
   const [selectedPos, setSelectedPos] = useState('');
   const [selectedTopicId, setSelectedTopicId] = useState<number | null>(null);
   const [onlySaved, setOnlySaved] = useState(false);
   const [limit, setLimit] = useState(20);
-  const [selectedWordId, setSelectedWordId] = useState<number | null>(null);
+  const [selectedWordKey, setSelectedWordKey] = useState<string | null>(null);
   const [savedRecords, setSavedRecords] = useState<SavedWordRecord[]>(() =>
     savedWordsAdapter.list(),
   );
@@ -117,6 +125,7 @@ export function DictionaryPage() {
     queryText.trim().length > 0 ||
     debouncedQuery.trim().length > 0 ||
     Boolean(selectedLevel) ||
+    selectedSource !== 'all' ||
     Boolean(selectedPos) ||
     selectedTopicId !== null;
 
@@ -126,6 +135,7 @@ export function DictionaryPage() {
       'search',
       debouncedQuery,
       selectedLevel,
+      selectedSource,
       selectedPos,
       selectedTopicId,
       limit,
@@ -134,6 +144,7 @@ export function DictionaryPage() {
       vocabularyApi.searchVocabularies({
         q: debouncedQuery,
         level: selectedLevel,
+        source: selectedSource,
         partOfSpeech: selectedPos,
         topicId: selectedTopicId,
         page: 1,
@@ -147,21 +158,32 @@ export function DictionaryPage() {
     [savedRecords],
   );
 
+  const savedKeySet = useMemo(
+    () => new Set(savedRecords.map((item) => savedWordKey(item.sourceType, item.vocabularyId))),
+    [savedRecords],
+  );
+
   const displayedItems = useMemo<VocabularyItem[]>(() => {
     const rawItems = searchQuery.data?.items ?? [];
     if (!onlySaved) return rawItems;
 
-    const knownById = new Map<number, VocabularyItem>();
-    for (const item of baselineQuery.data?.items ?? []) knownById.set(item.id, item);
-    for (const item of rawItems) knownById.set(item.id, item);
+    const knownByKey = new Map<string, VocabularyItem>();
+    for (const item of baselineQuery.data?.items ?? []) {
+      knownByKey.set(savedWordKey(item.sourceType, item.id), item);
+    }
+    for (const item of rawItems) {
+      knownByKey.set(savedWordKey(item.sourceType, item.id), item);
+    }
 
     const savedAsVocab: VocabularyItem[] = savedRecords.map((rec) => {
-      const enriched = knownById.get(rec.vocabularyId);
+      const recSource = rec.sourceType ?? 'oxford_3000';
+      const enriched = knownByKey.get(savedWordKey(recSource, rec.vocabularyId));
       if (enriched) return enriched;
       return {
         id: rec.vocabularyId,
         word: rec.word,
         cefrLevel: rec.cefrLevel,
+        estimatedCefr: rec.estimatedCefr ?? rec.cefrLevel,
         partOfSpeech: rec.partOfSpeech,
         phonetic: rec.phonetic,
         vietnameseMeaning: rec.vietnameseMeaning,
@@ -169,10 +191,14 @@ export function DictionaryPage() {
         exampleVi: '',
         topicId: 0,
         audioUrl: null,
+        sourceType: recSource,
       };
     });
 
     return savedAsVocab.filter((item) => {
+      if (selectedSource !== 'all' && (item.sourceType ?? 'oxford_3000') !== selectedSource) {
+        return false;
+      }
       if (selectedLevel && item.cefrLevel !== selectedLevel) return false;
       if (selectedPos) {
         const posList = item.partOfSpeech
@@ -193,17 +219,20 @@ export function DictionaryPage() {
     searchQuery.data?.items,
     selectedLevel,
     selectedPos,
+    selectedSource,
     selectedTopicId,
   ]);
 
   const selectedVocab = useMemo<VocabularyItem | null>(() => {
     if (displayedItems.length === 0) return null;
-    if (selectedWordId !== null) {
-      const found = displayedItems.find((item) => item.id === selectedWordId);
+    if (selectedWordKey !== null) {
+      const found = displayedItems.find(
+        (item) => savedWordKey(item.sourceType, item.id) === selectedWordKey,
+      );
       if (found) return found;
     }
     return displayedItems[0];
-  }, [displayedItems, selectedWordId]);
+  }, [displayedItems, selectedWordKey]);
 
   const spellingSuggestions = useMemo(() => {
     if (displayedItems.length > 0 || !queryText.trim() || !debouncedQuery.trim()) return [];
@@ -446,6 +475,16 @@ export function DictionaryPage() {
 
           <div className="flex flex-wrap items-center gap-2">
             <CustomSelect
+              ariaLabel="Lọc theo nguồn từ điển"
+              value={selectedSource}
+              onChange={(val) =>
+                setSelectedSource(val as 'all' | 'oxford_3000' | 'ai_extension')
+              }
+              options={SOURCE_FILTERS}
+              align="right"
+            />
+
+            <CustomSelect
               ariaLabel="Lọc theo loại từ"
               value={selectedPos}
               onChange={(val) => setSelectedPos(val)}
@@ -537,11 +576,15 @@ export function DictionaryPage() {
             ) : (
               <div className="max-h-[620px] space-y-2.5 overflow-y-auto pr-1">
                 {displayedItems.map((item) => {
-                  const isSelected = selectedVocab?.id === item.id;
-                  const isBookmarked = savedIdSet.has(item.id);
+                  const itemKey = savedWordKey(item.sourceType, item.id);
+                  const isSelected =
+                    selectedVocab !== null &&
+                    savedWordKey(selectedVocab.sourceType, selectedVocab.id) === itemKey;
+                  const isBookmarked = savedKeySet.has(itemKey);
+                  const isAiExt = item.sourceType === 'ai_extension';
                   return (
                     <div
-                      key={item.id}
+                      key={itemKey}
                       className={`flex w-full items-center justify-between gap-2 rounded-2xl border-2 border-b-[3px] pr-3 transition ${
                         isSelected
                           ? 'border-[#1CB0F6] bg-[#DDF4FF]/70'
@@ -550,7 +593,7 @@ export function DictionaryPage() {
                     >
                       <button
                         type="button"
-                        onClick={() => setSelectedWordId(item.id)}
+                        onClick={() => setSelectedWordKey(itemKey)}
                         className="min-w-0 flex-1 cursor-pointer p-3.5 text-left"
                       >
                         <div className="flex flex-wrap items-center gap-1.5">
@@ -559,6 +602,11 @@ export function DictionaryPage() {
                           </strong>
                           <CefrLevelBadge level={item.cefrLevel} variant="mini" size="sm" />
                           <PartOfSpeechBadge pos={item.partOfSpeech} variant="mini" size="sm" />
+                          {isAiExt && (
+                            <span className="rounded-lg bg-purple-100 px-2 py-0.5 text-[10px] font-extrabold text-[#7C3AED]">
+                              Mở rộng AI
+                            </span>
+                          )}
                         </div>
                         <p className="mt-1 truncate text-sm font-medium text-slate-600">
                           {item.vietnameseMeaning}
@@ -604,7 +652,7 @@ export function DictionaryPage() {
           <section className="lg:col-span-7">
             {selectedVocab ? (
               <article
-                key={selectedVocab.id}
+                key={savedWordKey(selectedVocab.sourceType, selectedVocab.id)}
                 className="duo-scene-pop sticky top-6 space-y-6 rounded-3xl border-2 border-[#E5E5E5] border-b-4 bg-white p-6 sm:p-8"
               >
                 <div className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-slate-100 pb-5">
@@ -612,6 +660,18 @@ export function DictionaryPage() {
                     <div className="flex flex-wrap items-center gap-2">
                       <CefrLevelBadge level={selectedVocab.cefrLevel} variant="icon" size="md" />
                       <PartOfSpeechBadge pos={selectedVocab.partOfSpeech} variant="icon" size="md" />
+                      {selectedVocab.sourceType === 'ai_extension' ? (
+                        <span className="rounded-xl border-2 border-purple-200 bg-purple-50 px-3 py-0.5 text-xs font-extrabold text-[#7C3AED]">
+                          Mở rộng AI
+                          {selectedVocab.verificationStatus === 'verified'
+                            ? ' · Đã kiểm duyệt'
+                            : ' · Chờ kiểm duyệt'}
+                        </span>
+                      ) : (
+                        <span className="rounded-xl border-2 border-emerald-200 bg-emerald-50 px-3 py-0.5 text-xs font-extrabold text-emerald-700">
+                          Oxford 3000
+                        </span>
+                      )}
                       {selectedVocab.topicName && (
                         <span className="rounded-xl bg-sky-50 px-3 py-1 text-xs font-extrabold text-[#0284C7]">
                           {selectedVocab.topicName}
@@ -632,10 +692,12 @@ export function DictionaryPage() {
                       type="button"
                       onClick={() => handleToggleBookmark(selectedVocab)}
                       className={`inline-flex items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-extrabold ${
-                        savedIdSet.has(selectedVocab.id) ? 'duo-btn-orange' : 'duo-btn-ghost'
+                        savedKeySet.has(savedWordKey(selectedVocab.sourceType, selectedVocab.id))
+                          ? 'duo-btn-orange'
+                          : 'duo-btn-ghost'
                       }`}
                     >
-                      {savedIdSet.has(selectedVocab.id) ? (
+                      {savedKeySet.has(savedWordKey(selectedVocab.sourceType, selectedVocab.id)) ? (
                         <>
                           <BookmarkCheck className="h-4.5 w-4.5" />
                           <span>Đã lưu trong Sổ từ</span>
@@ -708,7 +770,7 @@ export function DictionaryPage() {
                         <button
                           key={rel.id}
                           type="button"
-                          onClick={() => setSelectedWordId(rel.id)}
+                          onClick={() => setSelectedWordKey(savedWordKey(rel.sourceType, rel.id))}
                           className="duo-btn-ghost rounded-xl px-3.5 py-2 text-xs font-extrabold"
                         >
                           {rel.word} — {rel.vietnameseMeaning}

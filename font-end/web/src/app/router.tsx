@@ -18,8 +18,10 @@ const DictionaryPage = lazy(() =>
 const LeaderboardPage = lazy(() =>
   import('@/features/leaderboard/LeaderboardPage').then((m) => ({ default: m.LeaderboardPage })),
 );
-const AiChatPage = lazy(() =>
-  import('@/features/ai-chat/AiChatPage').then((m) => ({ default: m.AiChatPage })),
+const AiAssistantHubPage = lazy(() =>
+  import('@/features/ai-chat/AiAssistantHubPage').then((m) => ({
+    default: m.AiAssistantHubPage,
+  })),
 );
 const HistoryPage = lazy(() =>
   import('@/features/history/HistoryPage').then((m) => ({ default: m.HistoryPage })),
@@ -45,6 +47,11 @@ const PronunciationPracticePage = lazy(() =>
 const DictationPracticePage = lazy(() =>
   import('@/features/pronunciation/DictationPracticePage').then((m) => ({
     default: m.DictationPracticePage,
+  })),
+);
+const PersonalPracticePage = lazy(() =>
+  import('@/features/reading-import/pages/PersonalPracticePage').then((m) => ({
+    default: m.PersonalPracticePage,
   })),
 );
 const AdminDashboardPage = lazy(() =>
@@ -145,7 +152,10 @@ export function AppRoutes() {
             <Route path="/pronunciation/dictation" element={<DictationPracticePage />} />
             <Route path="/leaderboard" element={<LeaderboardPage />} />
             <Route path="/dictionary" element={<DictionaryPage />} />
-            <Route path="/ai-chat" element={<AiChatPage />} />
+            <Route path="/reading-import" element={<Navigate to="/ai-chat?tab=import" replace />} />
+            <Route path="/personal-library" element={<Navigate to="/ai-chat?tab=library" replace />} />
+            <Route path="/personal-library/practice" element={<PersonalPracticePage />} />
+            <Route path="/ai-chat" element={<AiAssistantHubPage />} />
             <Route path="/history" element={<HistoryPage />} />
             <Route path="/profile" element={<ProfilePage />} />
 

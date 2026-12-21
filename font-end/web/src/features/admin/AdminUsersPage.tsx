@@ -7,7 +7,6 @@ import {
   Sparkles,
   Unlock,
   UserPlus,
-  X,
 } from 'lucide-react';
 import { adminApi } from '@/services/api/admin.api';
 import { ApiError } from '@/services/api/httpClient';
@@ -18,6 +17,7 @@ import {
   Skeleton,
   useToast,
 } from '@/components/common/CommonUi';
+import { DuoCloseIcon } from '@/components/common/DuoIcons';
 import { CefrLevelBadge } from '@/components/common/VocabBadges';
 import type {
   AdminCreateUserPayload,
@@ -395,9 +395,9 @@ export function AdminUsersPage() {
                 type="button"
                 aria-label="Đóng"
                 onClick={() => setCreateOpen(false)}
-                className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border-b-[3px] border-[#D96500] bg-[#FF8C24] text-white shadow-xs transition hover:brightness-105 active:translate-y-px active:border-b-0"
+                className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-2xl transition-transform duration-100 hover:scale-105 active:scale-95"
               >
-                <X className="h-5 w-5" strokeWidth={3.2} />
+                <DuoCloseIcon size={34} />
               </button>
             </div>
 
@@ -540,9 +540,9 @@ export function AdminUsersPage() {
                 type="button"
                 aria-label="Đóng"
                 onClick={() => setResetTarget(null)}
-                className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border-b-[3px] border-[#D96500] bg-[#FF8C24] text-white shadow-xs transition hover:brightness-105 active:translate-y-px active:border-b-0"
+                className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-2xl transition-transform duration-100 hover:scale-105 active:scale-95"
               >
-                <X className="h-5 w-5" strokeWidth={3.2} />
+                <DuoCloseIcon size={34} />
               </button>
             </div>
 

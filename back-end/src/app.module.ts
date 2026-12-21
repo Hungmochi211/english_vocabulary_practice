@@ -19,6 +19,7 @@ import { AiChatModule } from './modules/ai-chat/ai-chat.module';
 import { PosPracticeModule } from './modules/pos-practice/pos-practice.module';
 import { DictionaryAiModule } from './modules/dictionary-ai/dictionary-ai.module';
 import { PronunciationModule } from './modules/pronunciation/pronunciation.module';
+import { ReadingImportModule } from './modules/reading-import/reading-import.module';
 import { TransformResponseInterceptor } from './common/interceptors/transform-response.interceptor';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 
@@ -44,6 +45,7 @@ import { HttpExceptionFilter } from './common/filters/http-exception.filter';
     PosPracticeModule,
     DictionaryAiModule,
     PronunciationModule,
+    ReadingImportModule,
   ],
 })
 export class AppModule {}

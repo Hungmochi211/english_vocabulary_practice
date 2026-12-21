@@ -90,7 +90,7 @@ export function RegisterPage() {
               />
             </div>
             <p className="mt-3 max-w-sm font-heading text-2xl font-extrabold leading-snug tracking-tight text-slate-800">
-              Bắt đầu hành trình chinh phục Oxford 3000 cùng Mèo Mimi!
+              Bắt đầu hành trình chinh phục English cùng Mèo Mimi!
             </p>
           </div>
 

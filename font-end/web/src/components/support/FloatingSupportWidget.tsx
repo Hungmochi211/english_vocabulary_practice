@@ -7,8 +7,8 @@ import {
   MessageSquareWarning,
   Send,
   Users,
+  X,
 } from 'lucide-react';
-import { DuoCloseIcon } from '@/components/common/DuoIcons';
 import { useAuth } from '@/app/AuthProvider';
 import { OPEN_SUPPORT_WIDGET_EVENT } from '@/components/layout/AccountMenu';
 import { SUPPORT_EVENT, supportAdapter } from '@/services/adapters/support.adapter';
@@ -136,9 +136,9 @@ export function FloatingSupportWidget() {
               type="button"
               aria-label="Đóng hộp hỗ trợ"
               onClick={() => setOpen(false)}
-              className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-2xl transition-transform duration-100 hover:scale-105 active:scale-95"
+              className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border-b-[3px] border-[#E2E8F0] bg-white text-[#FF7A00] shadow-xs transition hover:bg-amber-50 active:translate-y-px active:border-b-0"
             >
-              <DuoCloseIcon light size={34} />
+              <X className="h-5 w-5" strokeWidth={3.2} />
             </button>
           </div>
 

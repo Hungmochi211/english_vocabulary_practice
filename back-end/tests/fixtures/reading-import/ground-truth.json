@@ -1,0 +1,132 @@
+[
+  {
+    "id": "docx-01",
+    "filename": "sample-01-climate.docx",
+    "sourceType": "docx",
+    "expectedMarkedWords": [
+      "mitigate",
+      "resilient",
+      "emission",
+      "sustain",
+      "policy"
+    ],
+    "passage": "Governments adopt policies to mitigate risk and build resilient cities while cutting emission levels to sustain growth through clear policy."
+  },
+  {
+    "id": "docx-02",
+    "filename": "sample-02-education.docx",
+    "sourceType": "docx",
+    "expectedMarkedWords": [
+      "curriculum",
+      "foster",
+      "literacy",
+      "pedagogy",
+      "assess"
+    ],
+    "passage": "Modern curriculum frameworks foster digital literacy using evidence-based pedagogy to assess student mastery."
+  },
+  {
+    "id": "docx-03",
+    "filename": "sample-03-health.docx",
+    "sourceType": "docx",
+    "expectedMarkedWords": [
+      "prevent",
+      "chronic",
+      "nutrition",
+      "diagnose",
+      "therapy"
+    ],
+    "passage": "Early screening helps prevent chronic illness as balanced nutrition supports clinicians who diagnose conditions and design therapy."
+  },
+  {
+    "id": "docx-04",
+    "filename": "sample-04-economy.docx",
+    "sourceType": "docx",
+    "expectedMarkedWords": [
+      "inflation",
+      "incentive",
+      "allocate",
+      "revenue",
+      "deficit"
+    ],
+    "passage": "Central banks monitor inflation and create an incentive to allocate public revenue carefully without widening the fiscal deficit."
+  },
+  {
+    "id": "docx-05",
+    "filename": "sample-05-technology.docx",
+    "sourceType": "docx",
+    "expectedMarkedWords": [
+      "automate",
+      "encrypt",
+      "bandwidth",
+      "protocol",
+      "scalable"
+    ],
+    "passage": "Cloud engineers automate deployment, encrypt traffic, optimize bandwidth, follow security protocol, and build scalable platforms."
+  },
+  {
+    "id": "img-01",
+    "filename": "sample-06-reading.png",
+    "sourceType": "image",
+    "expectedMarkedWords": [
+      "abundant",
+      "conserve",
+      "ecosystem",
+      "habitat",
+      "renewable"
+    ],
+    "passage": "Abundant renewable energy helps conserve every ecosystem and wildlife habitat."
+  },
+  {
+    "id": "img-02",
+    "filename": "sample-07-reading.png",
+    "sourceType": "image",
+    "expectedMarkedWords": [
+      "collaborate",
+      "delegate",
+      "deadline",
+      "milestone",
+      "feedback"
+    ],
+    "passage": "Teams collaborate closely, delegate duties, hit each milestone before the deadline, and share feedback."
+  },
+  {
+    "id": "img-03",
+    "filename": "sample-08-reading.png",
+    "sourceType": "image",
+    "expectedMarkedWords": [
+      "hypothesis",
+      "empirical",
+      "correlate",
+      "variable",
+      "validate"
+    ],
+    "passage": "Scientists test a hypothesis with empirical data to correlate each variable and validate conclusions."
+  },
+  {
+    "id": "img-04",
+    "filename": "sample-09-reading.png",
+    "sourceType": "image",
+    "expectedMarkedWords": [
+      "urban",
+      "commute",
+      "congestion",
+      "transit",
+      "pedestrian"
+    ],
+    "passage": "Urban planners improve daily commute times by easing congestion with mass transit and pedestrian lanes."
+  },
+  {
+    "id": "img-05",
+    "filename": "sample-10-reading.png",
+    "sourceType": "image",
+    "expectedMarkedWords": [
+      "heritage",
+      "preserve",
+      "artifact",
+      "exhibit",
+      "archive"
+    ],
+    "passage": "Museums preserve cultural heritage, protect each artifact, curate an exhibit, and digitize every archive."
+  }
+]

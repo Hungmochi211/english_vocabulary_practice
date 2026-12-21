@@ -139,6 +139,13 @@ function toApiError(error: unknown): ApiError {
       return new ApiError(status, bodyErr.code, bodyErr.message, bodyErr.details ?? null);
     }
     if (!err.response) {
+      if (err.code === 'ECONNABORTED' || /timeout/i.test(err.message || '')) {
+        return new ApiError(
+          0,
+          'REQUEST_TIMEOUT',
+          'Yêu cầu xử lý quá thời gian chờ. Vui lòng thử lại (nếu là ảnh lớn hãy nén nhẹ hơn hoặc cắt bớt trang).',
+        );
+      }
       return new ApiError(
         0,
         'NETWORK_ERROR',

@@ -24,6 +24,10 @@ import { ExtendedVocabulary } from "../modules/dictionary-ai/entities/extended-v
 import { WordLookupAlias } from "../modules/dictionary-ai/entities/word-lookup-alias.entity";
 import { PronunciationProgress } from "../modules/pronunciation/entities/pronunciation-progress.entity";
 import { PronunciationAttempt } from "../modules/pronunciation/entities/pronunciation-attempt.entity";
+import { UserReadingImportSet } from "../modules/reading-import/entities/user-reading-import-set.entity";
+import { UserReadingVocabulary } from "../modules/reading-import/entities/user-reading-vocabulary.entity";
+import { UserReadingVocabAppearance } from "../modules/reading-import/entities/user-reading-vocab-appearance.entity";
+import { UserReadingSm2Review } from "../modules/reading-import/entities/user-reading-sm2-review.entity";
 import { CreateVocabularyCoreTables1700000000001 } from "../database/migrations/1700000000001-CreateVocabularyCoreTables";
 import { CreateCoreLearningTables1700000000002 } from "../database/migrations/1700000000002-CreateCoreLearningTables";
 import { CreateUserSyncAndSupportTables1700000000003 } from "../database/migrations/1700000000003-CreateUserSyncAndSupportTables";
@@ -32,6 +36,7 @@ import { CreatePosClozePracticeTables1700000000005 } from "../database/migration
 import { CreateExtendedDictionaryTables1700000000006 } from "../database/migrations/1700000000006-CreateExtendedDictionaryTables";
 import { OptimizePosAndExtendedDictionaryIndexes1700000000007 } from "../database/migrations/1700000000007-OptimizePosAndExtendedDictionaryIndexes";
 import { CreatePronunciationTables1700000000008 } from "../database/migrations/1700000000008-CreatePronunciationTables";
+import { CreateReadingImportLibraryTables1700000000008 } from "../database/migrations/1700000000008-CreateReadingImportLibraryTables";
 
 dotenv.config({ path: path.resolve(__dirname, "../../.env") });
 
@@ -65,6 +70,10 @@ export const dataSourceOptions: DataSourceOptions = {
     WordLookupAlias,
     PronunciationProgress,
     PronunciationAttempt,
+    UserReadingImportSet,
+    UserReadingVocabulary,
+    UserReadingVocabAppearance,
+    UserReadingSm2Review,
   ],
   migrations: [
     CreateVocabularyCoreTables1700000000001,
@@ -75,6 +84,7 @@ export const dataSourceOptions: DataSourceOptions = {
     CreateExtendedDictionaryTables1700000000006,
     OptimizePosAndExtendedDictionaryIndexes1700000000007,
     CreatePronunciationTables1700000000008,
+    CreateReadingImportLibraryTables1700000000008,
   ],
   synchronize: false,
   logging: false,

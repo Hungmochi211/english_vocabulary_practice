@@ -1,0 +1,769 @@
+openapi: 3.0.3
+info:
+  title: Reading Import & Personal Vocabulary Library API
+  version: 1.0.0
+  description: >
+    API nhập bài đọc (Ảnh/PDF/DOCX/TXT), trích xuất từ vựng qua AI & XML parser,
+    duyệt lưu vào thư viện cá nhân, tạo bài học/luyện tập theo chu trình sư phạm
+    và xuất dữ liệu ra .docx, .xlsx, .pdf.
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  responses:
+    UnauthorizedError:
+      description: Chưa đăng nhập hoặc JWT không hợp lệ
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiEnvelope'
+    ForbiddenError:
+      description: Không có quyền truy cập dữ liệu cá nhân của người khác (kể cả Admin)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiEnvelope'
+    NotFoundError:
+      description: Không tìm thấy bộ tài liệu hoặc mục từ cá nhân
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiEnvelope'
+
+  schemas:
+    ApiEnvelope:
+      type: object
+      required: [success, data, error]
+      properties:
+        success:
+          type: boolean
+        data:
+          nullable: true
+        error:
+          type: object
+          nullable: true
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+
+    DraftVocabularyItem:
+      type: object
+      required: [word, partOfSpeech, topicId, origin, aiMeaningVi, phonetic, confidence]
+      properties:
+        word:
+          type: string
+          example: mitigate
+        partOfSpeech:
+          type: string
+          example: v.
+        topicId:
+          type: integer
+          description: Mã chủ đề thuộc 16 topics chuẩn (từ Oxford 3000 hoặc phân loại AI)
+        origin:
+          type: string
+          enum: [annotated, suggested]
+        userNote:
+          type: string
+          nullable: true
+          example: giảm nhẹ
+        aiMeaningVi:
+          type: string
+          example: làm giảm nhẹ, làm dịu bớt
+        phonetic:
+          type: string
+          example: /ˈmɪt.ɪ.ɡeɪt/
+        contextSentence:
+          type: string
+          nullable: true
+          example: Policies were introduced to mitigate climate risks.
+        oxfordVocabularyId:
+          type: integer
+          nullable: true
+        audioUrl:
+          type: string
+          nullable: true
+        confidence:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 1
+        lowConfidenceWarning:
+          type: boolean
+        alreadyInLibrary:
+          type: boolean
+
+    CommitVocabularyItemInput:
+      type: object
+      required: [word, partOfSpeech, topicId, origin, vietnameseMeaning]
+      properties:
+        word:
+          type: string
+          maxLength: 100
+        partOfSpeech:
+          type: string
+          maxLength: 30
+        topicId:
+          type: integer
+          description: Mã chủ đề thuộc 16 topics chuẩn
+        origin:
+          type: string
+          enum: [annotated, suggested]
+        phonetic:
+          type: string
+          maxLength: 100
+        vietnameseMeaning:
+          type: string
+          maxLength: 255
+        userNote:
+          type: string
+          nullable: true
+          maxLength: 1000
+        contextSentence:
+          type: string
+          nullable: true
+          maxLength: 1000
+        oxfordVocabularyId:
+          type: integer
+          nullable: true
+        audioUrl:
+          type: string
+          nullable: true
+          maxLength: 500
+
+    CommitImportRequest:
+      type: object
+      required: [sourceTitle, sourceType, items]
+      properties:
+        clientRequestId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Mã idempotency từ màn hình Preview để chống tạo trùng khi bấm lưu đúp
+        sourceTitle:
+          type: string
+          minLength: 1
+          maxLength: 200
+        sourceType:
+          type: string
+          enum: [image, pdf, docx, txt]
+        originalFilename:
+          type: string
+          nullable: true
+          maxLength: 255
+        items:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/CommitVocabularyItemInput'
+
+    PersonalVocabularyRow:
+      type: object
+      properties:
+        id:
+          type: integer
+        word:
+          type: string
+        partOfSpeech:
+          type: string
+        topicId:
+          type: integer
+        phonetic:
+          type: string
+        vietnameseMeaning:
+          type: string
+        userNote:
+          type: string
+          nullable: true
+        latestContextSentence:
+          type: string
+          nullable: true
+        oxfordVocabularyId:
+          type: integer
+          nullable: true
+        audioUrl:
+          type: string
+          nullable: true
+        reviewStatus:
+          type: string
+          enum: [new, due, learning, mastered]
+        leitnerBox:
+          type: integer
+        nextReviewDate:
+          type: string
+          format: date
+        sources:
+          type: array
+          items:
+            type: object
+            properties:
+              importSetId:
+                type: integer
+              sourceTitle:
+                type: string
+              origin:
+                type: string
+                enum: [annotated, suggested]
+              contextSentence:
+                type: string
+                nullable: true
+
+    UpdatePersonalVocabularyRequest:
+      type: object
+      properties:
+        word:
+          type: string
+          maxLength: 100
+          description: Chuẩn hóa từ sạch; nếu đổi từ sẽ tự động đồng bộ lại Oxford 3000 / phiên âm / audioUrl
+        partOfSpeech:
+          type: string
+          maxLength: 30
+        vietnameseMeaning:
+          type: string
+          maxLength: 255
+        phonetic:
+          type: string
+          maxLength: 100
+        userNote:
+          type: string
+          nullable: true
+          maxLength: 1000
+        latestContextSentence:
+          type: string
+          nullable: true
+          maxLength: 500
+        autoSyncMetadata:
+          type: boolean
+          default: true
+          description: Tự động cập nhật phiên âm/nghĩa/audioUrl khi đổi từ
+
+    CreateManualVocabularyRequest:
+      type: object
+      required: [word, vietnameseMeaning]
+      properties:
+        word:
+          type: string
+          maxLength: 100
+        partOfSpeech:
+          type: string
+          maxLength: 30
+          default: n.
+        phonetic:
+          type: string
+          maxLength: 100
+        vietnameseMeaning:
+          type: string
+          maxLength: 255
+        userNote:
+          type: string
+          nullable: true
+          maxLength: 1000
+        contextSentence:
+          type: string
+          nullable: true
+          maxLength: 500
+        importSetId:
+          type: integer
+          nullable: true
+          description: Tùy chọn gắn từ vừa nhập thủ công vào một Bộ tài liệu nhập có sẵn
+
+    LookupVocabularyRequest:
+      type: object
+      required: [word]
+      properties:
+        word:
+          type: string
+          maxLength: 100
+        partOfSpeech:
+          type: string
+          maxLength: 30
+        contextSentence:
+          type: string
+          nullable: true
+          maxLength: 500
+        userNote:
+          type: string
+          nullable: true
+          maxLength: 500
+
+    SubmitPracticeAnswerRequest:
+      type: object
+      required: [userReadingVocabId, exerciseType, answer]
+      properties:
+        userReadingVocabId:
+          type: integer
+        exerciseType:
+          type: string
+          enum: [typing, multiple_choice, dictation]
+        answer:
+          type: string
+        qualityRating:
+          type: integer
+          minimum: 0
+          maximum: 5
+
+paths:
+  /reading-import/extract:
+    post:
+      summary: Tải lên ảnh hoặc file tài liệu để trích xuất danh sách từ nháp (Preview) — [US1, FR-001..FR-005, FR-007]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: Ảnh (JPG/PNG/WEBP, 1 trang) hoặc PDF (<= 5 trang) hoặc DOCX/TXT (<= 15.000 ký tự), dung lượng <= 5MB
+                targetLevel:
+                  type: string
+                  enum:
+                    - A1
+                    - A2
+                    - B1
+                    - B2
+                    - C1
+                    - C2
+                    - TOEIC_500
+                    - TOEIC_700
+                    - TOEIC_850
+                    - IELTS_5_5
+                    - IELTS_6_5
+                    - IELTS_7_5
+                  default: B1
+      responses:
+        '200':
+          description: Danh sách từ nháp để người học duyệt (hỗ trợ trích xuất một phần kèm warnings nếu có trang mờ)
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          sourceType:
+                            type: string
+                            enum: [image, pdf, docx, txt]
+                          originalFilename:
+                            type: string
+                          suggestedTitle:
+                            type: string
+                          warnings:
+                            type: array
+                            items:
+                              type: string
+                          annotatedItems:
+                            type: array
+                            items:
+                              $ref: '#/components/schemas/DraftVocabularyItem'
+                          suggestedItems:
+                            type: array
+                            items:
+                              $ref: '#/components/schemas/DraftVocabularyItem'
+        '400':
+          description: File sai định dạng, vượt 5MB, vượt 5 trang PDF hoặc vượt 15.000 ký tự DOCX/TXT
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '503':
+          description: Dịch vụ phân tích AI tạm thời gián đoạn hoặc quá thời gian chờ 30 giây
+
+  /reading-import/commit:
+    post:
+      summary: Xác nhận lưu danh sách từ đã duyệt vào Thư viện Cá nhân (gộp từ trùng, idempotent) — [US2, FR-006, FR-008, FR-010, FR-011]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommitImportRequest'
+      responses:
+        '201':
+          description: Lưu thành công (hoặc trả lại kết quả cũ nếu gửi lại đúng clientRequestId đã xử lý) và trả về thông tin bộ từ + các nhóm bài học (1-14 học 1 bài; >18 chunk 15-18, vét đuôi <=20)
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          importSetId:
+                            type: integer
+                          sourceTitle:
+                            type: string
+                          createdCount:
+                            type: integer
+                          mergedCount:
+                            type: integer
+                          lessonChunks:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                chunkIndex:
+                                  type: integer
+                                wordCount:
+                                  type: integer
+                                vocabIds:
+                                  type: array
+                                  items:
+                                    type: integer
+        '400':
+          description: Danh sách từ chọn rỗng (0 từ), vượt quá 100 từ/lượt hoặc dữ liệu không hợp lệ
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '409':
+          description: Mã clientRequestId đã được dùng với dấu vân tay payload (request_payload_hash SHA-256) khác biệt (idempotency conflict)
+
+  /reading-import/sets:
+    get:
+      summary: Danh sách các bộ tài liệu đã nhập của chủ sở hữu — [US3, US4, FR-012]
+      responses:
+        '200':
+          description: Danh sách bộ tài liệu nhập
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /reading-import/sets/{setId}:
+    patch:
+      summary: Đổi tên một bộ tài liệu nhập của chủ sở hữu — [US4, FR-012]
+      parameters:
+        - name: setId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sourceTitle]
+              properties:
+                sourceTitle:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+      responses:
+        '200':
+          description: Đổi tên thành công
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+    delete:
+      summary: Xóa bộ tài liệu nhập (tùy chọn xóa luôn các từ chỉ thuộc riêng bộ này hoặc chỉ gỡ tên bộ) — [US4, FR-012]
+      parameters:
+        - name: setId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: deleteExclusiveWords
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
+          description: Nếu true, xóa luôn các mục từ cá nhân (& SM-2) chỉ thuộc duy nhất bộ tài liệu này; các từ dùng chung với bộ khác vẫn giữ nguyên
+      responses:
+        '200':
+          description: Đã xóa bộ tài liệu (kèm số lượng từ riêng đã xóa trong deletedWordCount)
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /reading-import/sets/{setId}/practice-plan:
+    get:
+      summary: Lấy danh sách bài học đã chia nhóm cho một bộ tài liệu nhập — [US3, FR-010]
+      parameters:
+        - name: setId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Danh sách chunk kèm thẻ Flashcard và bài tập áp dụng (trả mảng rỗng nếu bộ có 0 từ)
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /personal-library/vocabularies:
+    get:
+      summary: Danh sách bảng từ vựng cá nhân (tìm kiếm & lọc đa điều kiện)
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+        - name: importSetId
+          in: query
+          schema:
+            type: integer
+        - name: origin
+          in: query
+          schema:
+            type: string
+            enum: [annotated, suggested]
+        - name: reviewStatus
+          in: query
+          schema:
+            type: string
+            enum: [new, due, learning, mastered]
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: Danh sách từ vựng cá nhân có phân trang
+    post:
+      summary: Thêm mới một từ vựng thủ công vào Thư viện Cá nhân (tự khớp Oxford 3000 / sinh phiên âm) — [US4, FR-012]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateManualVocabularyRequest'
+      responses:
+        '201':
+          description: Tạo mới hoặc gộp ghi chú vào mục từ có sẵn thành công
+        '400':
+          description: Từ vựng không hợp lệ hoặc thiếu nghĩa tiếng Việt
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /personal-library/vocabularies/lookup:
+    post:
+      summary: Tra cứu nhanh phiên âm, loại từ, nghĩa gợi ý và liên kết Oxford 3000/audio cho 1 từ (dùng khi sửa từ hoặc nhập thủ công) — [US2, US4, FR-006, FR-012]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LookupVocabularyRequest'
+      responses:
+        '200':
+          description: Metadata chuẩn hóa của từ từ Oxford 3000 hoặc AI
+        '400':
+          description: Từ vựng không đúng chuẩn từ sạch
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /personal-library/vocabularies/{id}:
+    patch:
+      summary: Chỉnh sửa từ, loại từ, nghĩa, phiên âm, ghi chú hoặc câu ngữ cảnh (tự đồng bộ metadata khi đổi từ) — [US4, FR-012]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePersonalVocabularyRequest'
+      responses:
+        '200':
+          description: Cập nhật thành công
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+    delete:
+      summary: Xóa một từ khỏi Thư viện Cá nhân (xóa luôn liên kết nguồn & SM-2) — [US4, FR-012]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Xóa thành công
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /personal-library/export:
+    get:
+      summary: Xuất danh sách từ (toàn bộ hoặc theo bộ lọc) ra .docx, .xlsx hoặc .pdf
+      parameters:
+        - name: format
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [docx, xlsx, pdf]
+        - name: q
+          in: query
+          schema:
+            type: string
+        - name: importSetId
+          in: query
+          schema:
+            type: integer
+        - name: origin
+          in: query
+          schema:
+            type: string
+            enum: [annotated, suggested]
+        - name: reviewStatus
+          in: query
+          schema:
+            type: string
+            enum: [new, due, learning, mastered]
+      responses:
+        '200':
+          description: File nhị phân tải xuống hỗ trợ đầy đủ tiếng Việt (tối đa 2.000 từ/lượt)
+          content:
+            application/vnd.openxmlformats-officedocument.wordprocessingml.document:
+              schema:
+                type: string
+                format: binary
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '400':
+          description: Danh sách lọc rỗng (0 từ) hoặc vượt trần 2.000 từ/lượt xuất
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /personal-library/practice/session:
+    post:
+      summary: Tạo phiên học 2 bước (Flashcard -> Bài tập áp dụng) cho tập từ cá nhân — [US3, FR-009, FR-010]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                importSetId:
+                  type: integer
+                  nullable: true
+                chunkIndex:
+                  type: integer
+                  default: 1
+                vocabIds:
+                  type: array
+                  items:
+                    type: integer
+      responses:
+        '200':
+          description: Dữ liệu thẻ Flashcard và câu hỏi Gõ từ / Trắc nghiệm / Nghe chép kèm ngưỡng qua bài >= 80%
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          passingThresholdPercent:
+                            type: integer
+                            example: 80
+                          flashcards:
+                            type: array
+                            items:
+                              type: object
+                          questions:
+                            type: array
+                            items:
+                              type: object
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /personal-library/practice/submit:
+    post:
+      summary: Chấm điểm bài tập áp dụng (Damerau-Levenshtein / Soundex) và cập nhật SM-2 — [US3, FR-009, FR-011, FR-012]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitPracticeAnswerRequest'
+      responses:
+        '200':
+          description: Kết quả chấm điểm (exact/near_match/wrong) và trạng thái SM-2 mới; trả skipped=true nếu từ đã bị xóa giữa phiên
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          skipped:
+                            type: boolean
+                            description: true nếu từ đã bị xóa giữa phiên (câu bị bỏ qua không tính vào mẫu số điểm qua bài)
+                          skipReason:
+                            type: string
+                            nullable: true
+                            example: word_deleted
+                          evaluation:
+                            type: string
+                            nullable: true
+                            enum: [exact, near_match, wrong]
+                          countsAsCorrect:
+                            type: boolean
+                            description: true khi evaluation là exact hoặc near_match (dùng tính điểm qua bài >= 80%)
+                          sm2:
+                            type: object
+                            nullable: true
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'

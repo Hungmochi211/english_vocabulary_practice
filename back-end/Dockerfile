@@ -19,6 +19,7 @@ COPY package*.json ./
 RUN npm ci --omit=dev --no-audit --no-fund
 
 COPY --from=builder /app/dist ./dist
+COPY --from=builder /app/src/modules/reading-import/assets ./dist/modules/reading-import/assets
 
 EXPOSE 3000
 

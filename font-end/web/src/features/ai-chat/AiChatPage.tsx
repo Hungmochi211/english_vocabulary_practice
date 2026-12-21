@@ -210,8 +210,14 @@ export function AiChatPage() {
     if (state?.prefillPrompt && typeof state.prefillPrompt === 'string') {
       setInputText(state.prefillPrompt);
       navigate('/ai-chat', { replace: true, state: null });
+      return;
     }
-  }, [location.state, navigate]);
+    const queryPrompt = new URLSearchParams(location.search).get('prompt');
+    if (queryPrompt && queryPrompt.trim()) {
+      setInputText(queryPrompt.trim());
+      navigate('/ai-chat?tab=chat', { replace: true });
+    }
+  }, [location.state, location.search, navigate]);
   const [sending, setSending] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [savedRecords, setSavedRecords] = useState<SavedWordRecord[]>(() =>

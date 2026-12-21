@@ -1,19 +1,15 @@
 <!--
 Sync Impact Report
-- Version change: 1.1.0 → 2.0.0 (MAJOR: Chuyển đổi hệ quản trị CSDL chuẩn từ MySQL 8.0 sang PostgreSQL 16+ kèm extension pgvector trong Docker để phục vụ VectorDB cho phần AI RAG)
+- Version change: 3.0.0 → 3.1.0 (MINOR: Làm rõ đầy đủ phạm vi ngoại lệ chia bài cho feature `008-reading-import-library` — gom theo Bộ tài liệu nhập và chia cân bằng khi rơi vào khoảng toán học không thể chia đều 15–18 như 21–29, 39–44, 57–59)
 - Modified principles:
-  - I. Quy tắc nghiệp vụ và kho từ vựng từ spec: Cập nhật ranh giới cấm lưu Blob/Base64 audio vào PostgreSQL
-  - IV. Hợp đồng API & Ranh giới Kiến trúc: Chuyển stack CSDL từ MySQL 8.0 (`utf8mb4_unicode_ci`) sang PostgreSQL 16+ (Docker `pgvector/pgvector:pg16`, mã hóa `UTF-8`, múi giờ `Asia/Ho_Chi_Minh` / `+07:00`); cho phép tích hợp truy xuất ngữ nghĩa RAG qua `pgvector` trong phạm vi ranh giới AI Level 2
-  - V. Bảo mật cơ bản & Đơn giản trước: Cập nhật tham chiếu chuỗi kết nối PostgreSQL
+  - II. Chuẩn mực sư phạm & Thuật toán chính xác: Mở rộng câu ngoại lệ dành riêng cho `008-reading-import-library` để cho phép gom theo Bộ tài liệu nhập (thay vì bắt buộc cùng Level và Topic) và chia cân bằng mỗi bài ≤ 18 từ ở các khoảng dư không thể tách mọi bài ≥ 15 từ
 - Added principles: Không có
 - Modified sections:
-  - Governance: Đồng bộ tham chiếu `AGENTS.md` / `AGENT.md`
+  - Không có
 - Removed sections: Không có
 - Templates: Không sửa
 - Follow-up TODOs:
-  - AGENTS.md & AGENT.md: Đồng bộ PostgreSQL + pgvector
-  - back-end/README.md: Đồng bộ schema PostgreSQL + pgvector
-  - specs/001-vocabulary-data/: Đồng bộ spec.md, plan.md, research.md, data-model.md, quickstart.md, tasks.md sang PostgreSQL 16+
+  - Đồng bộ `specs/008-reading-import-library/spec.md`, `plan.md`, `tasks.md` với phiên bản 3.1.0
 -->
 
 # english-vocabulary-practice Constitution
@@ -37,7 +33,7 @@ Lý do: Kho dữ liệu từ vựng và quy tắc bài học là nền tảng c�
 ### II. Chuẩn mực sư phạm & Thuật toán chính xác (KHÔNG THƯƠNG LƯỢNG)
 
 - Mọi luồng bài học MUST tuân thủ nghiêm ngặt chu trình sư phạm 2 bước: **Học nạp kiến thức (Acquisition)** qua Thẻ Flashcard trước $\rightarrow$ **Học áp dụng (Application)** qua bài tập phản xạ (Gõ từ, Nghe chép chính tả, Trắc nghiệm) sau.
-- Thuật toán chia bài học (`Lesson`) MUST gom từ cùng Level và cùng Topic, chia đều thành các nhóm từ **15 đến 18 từ/bài** (chấp nhận tối đa $\le 20$ từ cho nhóm vét đuôi) để tối ưu dung lượng trí nhớ làm việc (Cognitive Load).
+- Thuật toán chia bài học (`Lesson`) MUST gom từ cùng Level và cùng Topic, chia đều thành các nhóm từ **15 đến 18 từ/bài** (chấp nhận tối đa $\le 20$ từ cho nhóm vét đuôi) để tối ưu dung lượng trí nhớ làm việc (Cognitive Load). Riêng feature `008-reading-import-library`, áp dụng ngoại lệ phạm vi sau (MUST NOT áp dụng cho feature khác nếu Hiến pháp chưa được sửa đổi thêm): (1) bộ từ cá nhân được gom theo **Bộ tài liệu nhập** thay vì tách lại theo cùng Level và Topic; (2) bộ từ gồm **1–14 từ** MUST được phép học như một bài riêng; (3) với $N > 20$ rơi vào các khoảng toán học không thể tách toàn bộ các bài đều đạt 15–18 từ kèm tối đa 1 đuôi $\le 20$ (cụ thể $N \in [21..29] \cup [39..44] \cup [57..59]$), hệ thống chia đều thành $\lceil N / 18 \rceil$ bài cân bằng (chênh lệch tối đa 1 từ, mọi bài $\le 18$ từ) để không bài nào vượt quá tải nhận thức.
 - Thuật toán Lặp lại Ngắt quãng (SuperMemo SM-2) MUST tính toán chính xác hệ số độ dễ $EF$ theo công thức chuẩn:
   $$EF' = EF + (0.1 - (5 - q) \times (0.08 + (5 - q) \times 0.02)) \quad (EF_{min} = 1.3)$$
   Nếu chất lượng phản hồi $q < 3$: MUST reset số lần lặp về 0 và chu kỳ về 1 ngày; đồng thời đồng bộ trạng thái trực quan với mô hình 5 Hộp Leitner.
@@ -137,4 +133,4 @@ Lý do: Phân định ranh giới rõ ràng giữa các phần của hệ thốn
 
 ---
 
-**Version**: 2.0.0 | **Ratified**: 2026-11-17 | **Last Amended**: 2026-11-21
+**Version**: 3.1.0 | **Ratified**: 2026-11-17 | **Last Amended**: 2026-12-21

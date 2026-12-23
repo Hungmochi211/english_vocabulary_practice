@@ -1,34 +1,59 @@
-# LexiTag — Smart English Vocabulary Learning Platform
+# LexiTag — Website Hỗ trợ Học Từ Vựng Tiếng Anh Thông Minh
 
-Nền tảng web hỗ trợ học từ vựng tiếng Anh thông minh theo chuẩn **Oxford 3000 (CEFR A1–B2)**, kết hợp thuật toán ghi nhớ khoa học (**SM-2**, **Leitner 5 hộp**), chấm điểm phản xạ (**Damerau-Levenshtein**, **Soundex/Double Metaphone**), nhập tài liệu đọc hiểu bằng **AI (Gemini/OpenRouter)** và phát triển theo quy trình **Spec-Driven Development**.
+> **Đề tài Thực tập Chuyên ngành — Nhóm 51**  
+> **Khoa Công nghệ Thông tin — Học viện Nông nghiệp Việt Nam (VNUA)**  
+> **Giảng viên hướng dẫn:** Th.S. Nguyễn Thị Huyền
 
----
-
-## 1. Tính năng chính
-
-- **Lộ trình học Oxford 3000 chuẩn hóa (A1–B2):**
-  - **138 bài học (2.303 thẻ từ)** chia cân bằng 15–18 từ/bài kèm **4.537 URL phát âm**.
-  - Chu trình sư phạm 2 bước: **Học nạp kiến thức** (Flashcard 3D, IPA, audio US/UK, ví dụ song ngữ) → **Luyện tập áp dụng** (Trắc nghiệm, Gõ từ, Nghe chép chính tả), mở khóa bài kế tiếp khi đạt >= 80%.
-- **Thuật toán học tập & kiểm tra tự động:**
-  - **SuperMemo SM-2 + 5 hộp Leitner:** Lên lịch ôn tập cá nhân hóa theo chất lượng phản hồi `q` (0–5), tự động reset chu kỳ khi quên (`q < 3`).
-  - **Damerau-Levenshtein:** Nhận diện lỗi gõ sai <= 1 ký tự hoặc hoán vị 2 ký tự liền kề để phản hồi *"Gần đúng"* thay vì đánh rớt oan.
-  - **Soundex & Double Metaphone:** Phân biệt lỗi chính tả với lỗi nghe trong bài Dictation.
-  - **Distractor Selection + Fisher-Yates:** Sinh 3 đáp án nhiễu cùng từ loại & chủ đề, xáo trộn đồng đều.
-- **Nhập tài liệu đọc hiểu bằng AI & Kho từ cá nhân (`008-reading-import-library`):**
-  - Upload **DOCX / PDF / ảnh** có kiểm tra magic bytes và bóc tách trực tiếp các đoạn highlight từ XML trong file `.docx`.
-  - Trích xuất từ vựng qua **Gemini API**, màn hình duyệt nháp trước khi lưu, luyện tập SM-2 riêng theo bộ tài liệu và xuất kho từ ra **PDF (font tiếng Việt Roboto) / DOCX / XLSX / CSV**.
-- **AI Chatbot, Từ điển & Luyện kỹ năng mở rộng:**
-  - Chatbot AI sử dụng Function Calling (`lookup_vocabulary`, `get_user_study_status`, `generate_quick_quiz`) kết hợp truy xuất ngữ nghĩa trên `pgvector` (hỗ trợ **Gemini API / OpenRouter**).
-  - Tra cứu từ điển mở rộng & phiên âm, luyện điền từ loại (`pos-practice`), luyện Nghe & Nói dictation (`pronunciation`).
-- **Gamification, Tác vụ nền & Quản trị:**
-  - Chuỗi ngày học (Streak), bảng xếp hạng tuần, biểu đồ tiến độ, lịch sử làm bài chi tiết, từ đã lưu, thông báo đồng bộ server và **Cron + BullMQ (Redis)** nhắc học tự động không chặn luồng chính.
-  - Hệ thống ticket hỗ trợ người học và **Admin Portal** quản lý người dùng, kho từ vựng, bài học và yêu cầu hỗ trợ.
-- **Xác thực & Bảo mật:**
-  - JWT (Access/Refresh token rotation), Google OAuth 2.0, quên/đặt lại mật khẩu bằng **OTP 6 số** qua email, rate limiting, audit log và kiểm tra đầu vào bằng DTO (`class-validator`).
+**LexiTag** là nền tảng web học và ôn luyện từ vựng tiếng Anh thông minh theo chuẩn **Oxford 3000 (CEFR A1–B2)**, kết hợp các thuật toán ghi nhớ khoa học (**SM-2**, **Leitner 5 hộp**), thuật toán xử lý chuỗi/phát âm (**Damerau-Levenshtein**, **Soundex/Double Metaphone**), luyện **Nghe & Nói (Dictation)**, luyện **từ loại theo ngữ cảnh (POS-Cloze)** và hệ sinh thái **AI (Gemini / OpenRouter + `pgvector`)**.
 
 ---
 
-## 2. Công nghệ sử dụng
+## 1. Tính năng nổi bật
+
+### Học tập & Lộ trình Oxford 3000 (CEFR A1–B2)
+- **Kho từ vựng chuẩn hóa:** 138 bài học (2.303 thẻ từ), 4.537 URL phát âm US/UK, phân bổ 15–18 từ/bài tối ưu tải nhận thức.
+- **Chu trình sư phạm 2 bước:** Học nạp kiến thức qua **Flashcard 3D** (IPA, audio US/UK, ví dụ song ngữ) → Luyện tập phản xạ (Trắc nghiệm 4 đáp án, Gõ từ, Nghe chép chính tả), mở khóa bài kế tiếp khi đạt >= 80%.
+
+### Thuật toán học tập & chấm điểm thông minh
+- **SuperMemo SM-2 + 5 hộp Leitner:** Tự động tính hệ số độ dễ `EF` và chu kỳ ôn tập cá nhân hóa theo chất lượng phản hồi `q` (0–5), đồng bộ trực quan lên 5 hộp Leitner.
+- **Damerau-Levenshtein:** Nhận diện lỗi gõ sai <= 1 ký tự hoặc hoán vị 2 ký tự liền kề để phản hồi *"Gần đúng"* thay vì đánh rớt oan.
+- **Soundex & Double Metaphone:** Phân biệt lỗi chính tả với lỗi nghe trong bài tập Dictation.
+- **Distractor Selection + Fisher-Yates:** Tự động tuyển chọn 3 đáp án nhiễu cùng từ loại/chủ đề và xáo trộn xác suất đồng đều.
+
+### Luyện Nghe & Nói Dictation (`pronunciation`)
+- Tích hợp **YouTube InnerTube** cho bài luyện nghe chép chính tả theo ngữ cảnh thực tế.
+- Công cụ AI chuyển đổi bài đọc, file Word hoặc hình ảnh sang bài luyện Dictation, hỗ trợ lưu/tiếp tục tiến độ (progress resume), hiệu ứng âm thanh phản hồi và điều khiển audio US/UK mượt mà.
+
+### Luyện Từ Loại theo Ngữ Cảnh (`pos-practice`)
+- Hệ thống bài tập **POS-Cloze** (điền đúng dạng từ loại vào ngữ cảnh câu) gắn với bảng **Word Family** (họ từ) và **POS AI Tutor** giải thích chi tiết từng câu.
+
+### AI Chatbot, Từ điển Động & Tra cứu Phiên âm (`ai-chat`, `dictionary-ai`)
+- **AI Chatbot (Function Calling + RAG):** Tích hợp Google Gemini / OpenRouter ở cấp độ Tool Use (`lookup_vocabulary`, `get_user_study_status`, `generate_quick_quiz`) kết hợp truy xuất ngữ nghĩa trên **`pgvector`**, có guardrail và giới hạn quota theo ngày/phút.
+- **Từ điển động & Tra cứu phiên âm:** Chuẩn hóa từ vựng, tra cứu thông minh theo phiên âm và tự động mở rộng kho từ điển.
+
+### Nhập Tài liệu Đọc hiểu bằng AI & Kho từ Cá nhân (`reading-import`)
+- Hỗ trợ upload **DOCX / PDF / ảnh** có kiểm tra magic bytes và bóc tách trực tiếp các đoạn highlight từ XML trong `.docx`.
+- Trích xuất từ vựng qua **Gemini API** kèm bảng duyệt nháp, luyện tập SM-2 riêng theo bộ tài liệu và xuất kho từ ra **PDF (font tiếng Việt Roboto) / DOCX / XLSX / CSV**.
+
+### Gamification, Trải nghiệm người dùng & Quản trị
+- Giao diện gamification (màu sắc trực quan, Dark/Light mode, phím tắt, biểu đồ tiến độ tuần, chuỗi ngày học **Streak**, bảng xếp hạng **Leaderboard**).
+- Tác vụ nền **Cron + BullMQ (Redis)** quét streak và gửi email nhắc học tự động.
+- Xác thực **JWT (Access/Refresh)**, **Google OAuth 2.0**, quên mật khẩu **OTP 6 số**, đồng bộ lịch sử học/từ đã lưu/thông báo, hệ thống **Ticket hỗ trợ** và **Admin Portal** quản trị toàn diện.
+
+---
+
+## 2. Nhóm thực hiện (Nhóm 51 — Lớp K68CNTTF)
+
+| STT | Thành viên | MSSV | Đóng góp chính trong dự án |
+| --- | --- | --- | --- |
+| 1 | **Trần Mạnh Hùng** | `687643` | Kiến trúc hệ thống & Spec-Driven workflow, Backend cốt lõi (Auth/OAuth/OTP, thuật toán SM-2/Leitner/Levenshtein/Soundex/Fisher-Yates, Cron/BullMQ), ETL pipeline Oxford 3000, hệ thống Support & Admin Portal, phân hệ Reading Import AI, redesign UI & chuyển đổi OpenRouter, Docker Compose |
+| 2 | **Nguyễn Hoài Nam** | `683520` | Xây dựng nền tảng Frontend Web App (React 19, Dashboard, luồng học/ôn tập, Dark mode, US/UK audio, phím tắt, API normalizer), phát triển phân hệ Nghe & Nói Dictation (YouTube InnerTube, AI chuyển tài liệu/ảnh sang bài nghe, progress resume, hiệu ứng âm thanh) |
+| 3 | **Trần Đức Văn** | `687875` | Đặc tả SRS, thiết kế ERD & Database schema ban đầu, chuẩn hóa dữ liệu từ vựng A1/B1, phát triển AI Chatbot Gemini (Function Calling + RAG), tra cứu phiên âm & từ điển mở rộng AI, bảng xếp hạng (Leaderboard) và luồng email đặt lại mật khẩu |
+| 4 | **Lại Hoàng Vũ** | `687887` | Phát triển phân hệ luyện điền từ loại theo ngữ cảnh (POS-Cloze, Word Family, POS AI Tutor), tối ưu hóa SQL, xây dựng animation giao diện và hỗ trợ phát triển/kiểm thử Frontend |
+
+---
+
+## 3. Công nghệ sử dụng
 
 | Lớp hệ thống | Công nghệ |
 | --- | --- |
@@ -41,7 +66,7 @@ Nền tảng web hỗ trợ học từ vựng tiếng Anh thông minh theo chu�
 
 ---
 
-## 3. Kiến trúc & Cấu trúc thư mục
+## 4. Cấu trúc thư mục
 
 ```text
 english_vocabulary_practice/
@@ -52,19 +77,19 @@ english_vocabulary_practice/
 ├── font-end/
 │   └── web/                  # React 19 + Vite + TailwindCSS web app & Vitest tests
 ├── tools/
-│   ├── pipeline/             # Pipeline ETL 5 bước chuẩn hóa Oxford 3000 + unit test từng bước
+│   ├── pipeline/             # Pipeline ETL 5 bước chuẩn hóa Oxford 3000 + test từng bước
 │   ├── oxford_3000_vocabulary.xlsx
 │   ├── lesson_curriculum.json
 │   └── audio_url_map.json
-├── specs/                    # Tài liệu Spec-Driven Development (001 -> 008: spec, plan, contracts, tasks)
+├── specs/                    # Đặc tả Spec-Driven Development (001 -> 008: spec, plan, contracts, tasks)
 ├── docs/                     # Sơ đồ Use Case, ERD và tài liệu thiết kế hệ thống
-├── .specify/                 # Hiến pháp dự án (constitution.md) và cấu hình Spec Kit
+├── .specify/                 # Hiến pháp kỹ thuật (constitution.md) và cấu hình Spec Kit
 └── docker-compose.yml        # PostgreSQL (pgvector), Redis, Backend, Frontend
 ```
 
 ---
 
-## 4. Hướng dẫn cài đặt & chạy
+## 5. Hướng dẫn cài đặt & chạy
 
 ### Yêu cầu môi trường
 - **Docker & Docker Compose** (khuyên dùng), hoặc:
@@ -77,14 +102,14 @@ english_vocabulary_practice/
    Copy-Item back-end\.env.example back-end\.env
    Copy-Item font-end\web\.env.example font-end\web\.env
    ```
-   Cập nhật các biến cần thiết trong `back-end/.env` (`JWT_ACCESS_SECRET`, `GEMINI_API_KEY`, `GOOGLE_CLIENT_ID`, cấu hình SMTP nếu test email).
+   Cập nhật các khóa cấu hình trong `back-end/.env` (`JWT_ACCESS_SECRET`, `GEMINI_API_KEY`, `GOOGLE_CLIENT_ID`, cấu hình SMTP/YouTube nếu cần).
 
-2. Khởi chạy toàn bộ stack (container backend tự chạy migration trước khi start):
+2. Khởi chạy toàn bộ dịch vụ (Backend tự động chạy migration khi khởi động):
    ```powershell
    docker compose up -d --build
    ```
 
-3. Nạp dữ liệu từ vựng và giáo trình lần đầu:
+3. Nạp dữ liệu từ vựng, giáo trình và bộ câu hỏi POS-Cloze lần đầu:
    ```powershell
    docker exec -it vocab-backend node dist/database/seeds/run-seed.js
    docker exec -it vocab-backend node dist/database/seeds/run-lessons-seed.js
@@ -124,7 +149,7 @@ english_vocabulary_practice/
 
 ---
 
-## 5. Kiểm thử & Pipeline dữ liệu
+## 6. Kiểm thử & Tài liệu tham khảo
 
 ```powershell
 # Backend unit & integration tests (30 suites)
@@ -140,16 +165,16 @@ cd back-end
 npm run bench
 ```
 
-- Pipeline làm sạch dữ liệu Oxford 3000 nằm trong `tools/pipeline/step1_prepare.js` → `step5_build_curriculum.js` kèm bộ test tương ứng `test_step1.js` → `test_step5.js`.
-- Tài liệu chi tiết từng phần:
-  - [Backend README](./back-end/README.md)
-  - [Frontend README](./font-end/README.md)
-  - [Data Tools README](./tools/README.md)
-  - [Hiến pháp kỹ thuật (Constitution)](./.specify/memory/constitution.md)
+- [Backend README](./back-end/README.md)
+- [Frontend README](./font-end/README.md)
+- [Data Tools README](./tools/README.md)
+- [Hiến pháp kỹ thuật (Constitution)](./.specify/memory/constitution.md)
+- [Đặc tả yêu cầu phần mềm (SRS)](./SOFTWARE_REQUIREMENTS_SPECIFICATION.md)
+- [Thiết kế cơ sở dữ liệu (ERD)](./DATABASE_DESIGN_ERD.md)
 
 ---
 
-## 6. Lưu ý bảo mật
+## 7. Lưu ý bảo mật
 
-- Không commit file `.env`, API key (`GEMINI_API_KEY`, `YOUTUBE_API_KEY`), secret JWT hay mật khẩu SMTP lên Git.
-- Toàn bộ API trả về định dạng thống nhất `{ success, data, error }` và có hợp đồng đặc tả OpenAPI trong `specs/<feature>/contracts/`.
+- Không commit file `.env`, API key (`GEMINI_API_KEY`, `YOUTUBE_API_KEY`), secret JWT hay mật khẩu SMTP lên kho lưu trữ.
+- Toàn bộ API phản hồi theo định dạng thống nhất `{ success, data, error }` và có đặc tả OpenAPI trong `specs/<feature>/contracts/`.

@@ -3,6 +3,7 @@ import { RotateCcw } from 'lucide-react';
 import { AudioPlayerControls } from '@/components/common/AudioPlayerControls';
 import { CefrLevelBadge, PartOfSpeechBadge } from '@/components/common/VocabBadges';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
+import { playSfx } from '@/services/audio/soundEffects';
 import type { DueReviewItem } from '@/types/models';
 
 export interface SrsFlashcardStageProps {
@@ -44,12 +45,22 @@ const RATINGS: Array<{ key: 1 | 2 | 3 | 4; label: string; hint: string; style: s
 export function SrsFlashcardStage({ item, onRate }: SrsFlashcardStageProps) {
   const [flipped, setFlipped] = useState(false);
 
+  function toggleFlip() {
+    playSfx('flip');
+    setFlipped((prev) => !prev);
+  }
+
+  function handleRate(rating: 1 | 2 | 3 | 4) {
+    playSfx(rating >= 3 ? 'correct' : rating === 1 ? 'retry' : 'click');
+    onRate(rating);
+    setFlipped(false);
+  }
+
   useKeyboardShortcuts({
-    onSpace: () => setFlipped((prev) => !prev),
+    onSpace: toggleFlip,
     onDigit: (digit) => {
       if (flipped) {
-        onRate(digit);
-        setFlipped(false);
+        handleRate(digit);
       }
     },
   });
@@ -97,7 +108,8 @@ export function SrsFlashcardStage({ item, onRate }: SrsFlashcardStageProps) {
           <div className="mt-7">
             <button
               type="button"
-              onClick={() => setFlipped(true)}
+              data-no-click-sfx
+              onClick={toggleFlip}
               className="duo-btn-orange inline-flex items-center gap-2 rounded-2xl px-7 py-3.5 text-base font-extrabold"
             >
               <RotateCcw className="h-5 w-5" />
@@ -113,10 +125,7 @@ export function SrsFlashcardStage({ item, onRate }: SrsFlashcardStageProps) {
             <button
               key={r.key}
               type="button"
-              onClick={() => {
-                onRate(r.key);
-                setFlipped(false);
-              }}
+              onClick={() => handleRate(r.key)}
               className={`cursor-pointer rounded-2xl border-2 border-b-4 px-4 py-3.5 text-center transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0.5 active:border-b-2 ${r.style}`}
             >
               <strong className="block text-base font-extrabold">{r.label}</strong>

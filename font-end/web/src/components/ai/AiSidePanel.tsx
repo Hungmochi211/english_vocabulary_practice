@@ -12,6 +12,7 @@ import {
 import { aiTutorAdapter } from '@/services/adapters/aiTutor.adapter';
 import { ApiError } from '@/services/api/httpClient';
 import { useVocabularyAudio } from '@/hooks/useVocabularyAudio';
+import { playSfx } from '@/services/audio/soundEffects';
 import type { AiConversation, AiQuotaStatus } from '@/types/models';
 
 export const OPEN_AI_SIDE_PANEL_EVENT = 'lexitag:open-ai-side-panel';
@@ -105,10 +106,19 @@ export function AiSidePanel({ docked = true, contextHints }: AiSidePanelProps) {
   const [draft, setDraft] = useState('');
 
   const loadedRef = useRef(false);
+  const prevOpenRef = useRef(false);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
 
   const activeConversation = conversations.find((c) => c.id === activeId) ?? conversations[0] ?? null;
+
+  useEffect(() => {
+    const wasOpen = prevOpenRef.current;
+    prevOpenRef.current = open;
+    if (!wasOpen && open) {
+      playSfx('mimi');
+    }
+  }, [open]);
 
   useEffect(() => {
     const onOpenEvent = (ev: Event) => {
@@ -219,6 +229,7 @@ export function AiSidePanel({ docked = true, contextHints }: AiSidePanelProps) {
       );
 
       const reply = await aiTutorAdapter.sendMessage(targetId, clean);
+      playSfx('reply');
       setConversations((prev) =>
         prev.map((c) => (c.id === reply.conversation.id ? reply.conversation : c)),
       );
@@ -289,6 +300,7 @@ export function AiSidePanel({ docked = true, contextHints }: AiSidePanelProps) {
     return (
       <button
         type="button"
+        data-no-click-sfx
         onClick={() => setOpen(true)}
         aria-label="Mở bảng Hỏi Mimi AI"
         title="Hỏi Mimi AI"

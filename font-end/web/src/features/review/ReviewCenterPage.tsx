@@ -30,6 +30,7 @@ import {
 } from '@/services/adapters/savedWords.adapter';
 import { historyAdapter } from '@/services/adapters/history.adapter';
 import { notificationsAdapter } from '@/services/adapters/notifications.adapter';
+import { playSfx, playSfxSequence } from '@/services/audio/soundEffects';
 import type {
   DueReviewItem,
   GradedAnswerResult,
@@ -530,6 +531,7 @@ export function ReviewCenterPage() {
         results,
       };
       setSummary(localSummary);
+      playSfx(localSummary.passed ? (localSummary.scorePercent === 100 ? 'level' : 'finish') : 'retry');
       historyAdapter.record({
         type: 'typing',
         title: session.title,
@@ -564,6 +566,14 @@ export function ReviewCenterPage() {
     try {
       const result = await learningApi.submitAttempt(session.attemptId, payload);
       setSummary(result);
+      if (result.passed) {
+        playSfxSequence([
+          { kind: result.scorePercent === 100 ? 'level' : 'finish', delayMs: 0 },
+          ...(result.xpEarned > 0 ? [{ kind: 'xp' as const, delayMs: 650 }] : []),
+        ]);
+      } else {
+        playSfx('retry');
+      }
       await invalidateLearningCaches(queryClient);
       const historyType =
         session.uiMode === 'mixed'

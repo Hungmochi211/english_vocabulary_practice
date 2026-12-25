@@ -17,6 +17,7 @@ import { ErrorRetryBox, Skeleton, useToast } from '@/components/common/CommonUi'
 import { ApiError } from '@/services/api/httpClient';
 import { historyAdapter } from '@/services/adapters/history.adapter';
 import { notificationsAdapter } from '@/services/adapters/notifications.adapter';
+import { playSfx } from '@/services/audio/soundEffects';
 
 function HighlightedSentence({ sentence, word }: { sentence: string; word: string }) {
   if (!word.trim()) return <>{sentence}</>;
@@ -100,6 +101,7 @@ export function LessonStudyPage() {
         !serverLessonProgress?.acquisitionCompleted
       ) {
         completedRecordedRef.current = true;
+        playSfx('xp');
         showToast('Bạn đã mở đủ 100% thẻ từ! Sẵn sàng làm bài thực hành nhé.', 'success');
         historyAdapter.record({
           type: 'study',
@@ -149,6 +151,7 @@ export function LessonStudyPage() {
 
   function handleFlipCard() {
     if (!currentVocab) return;
+    playSfx('flip');
     const nextFlipped = !isFlipped;
     setIsFlipped(nextFlipped);
     if (nextFlipped && !openedIds.includes(currentVocab.id)) {
@@ -371,6 +374,7 @@ export function LessonStudyPage() {
 
             <button
               type="button"
+              data-no-click-sfx
               onClick={handleFlipCard}
               className="duo-btn-orange inline-flex items-center gap-2 rounded-2xl px-7 py-3.5 text-base font-extrabold"
             >

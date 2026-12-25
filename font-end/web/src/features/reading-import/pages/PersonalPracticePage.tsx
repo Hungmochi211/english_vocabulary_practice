@@ -17,6 +17,7 @@ import {
   type PracticeLabCheckOutcome,
 } from '@/components/common/PracticeLabCard';
 import { readingImportApi } from '../api/readingImportApi';
+import { playSfx } from '@/services/audio/soundEffects';
 import type {
   PersonalPracticeModeOption,
   PracticeSessionPayload,
@@ -174,6 +175,7 @@ export function PersonalPracticePage() {
 
   function handleFlipCard() {
     if (!currentCard) return;
+    playSfx('flip');
     setFlipped((prev) => !prev);
     markCardViewed(currentCard.userReadingVocabId);
   }
@@ -252,6 +254,14 @@ export function PersonalPracticePage() {
       setInputValue('');
       setLastFeedback(null);
     } else {
+      const finalOutcome = computePracticeOutcome(recorded, session?.passingThresholdPercent ?? 80);
+      if (finalOutcome.status === 'passed') {
+        playSfx(finalOutcome.scorePercent === 100 ? 'level' : 'finish');
+      } else if (finalOutcome.status === 'failed') {
+        playSfx('retry');
+      } else {
+        playSfx('finish');
+      }
       setStage('summary');
     }
   }
@@ -399,7 +409,7 @@ export function PersonalPracticePage() {
                 Thẻ {cardIdx + 1} / {flashcards.length}
               </span>
               <div className="flex gap-2">
-                <button type="button" onClick={handleFlipCard} className="plab-btn">
+                <button type="button" data-no-click-sfx onClick={handleFlipCard} className="plab-btn">
                   <RotateCw className="h-4 w-4" />
                   <span>Lật thẻ</span>
                 </button>

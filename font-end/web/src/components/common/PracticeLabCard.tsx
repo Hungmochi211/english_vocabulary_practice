@@ -13,6 +13,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useVocabularyAudio, type AccentCode } from '@/hooks/useVocabularyAudio';
+import { playSfx } from '@/services/audio/soundEffects';
 import { PartOfSpeechBadge } from '@/components/common/VocabBadges';
 import './PracticeLabStyles.css';
 
@@ -95,7 +96,9 @@ export function PracticeLabModeNav({
           type="button"
           disabled={disabled}
           aria-pressed={selectedMode === id}
-          onClick={() => onSelect(id)}
+          onClick={() => {
+            onSelect(id);
+          }}
           className="plab-btn"
         >
           <Icon className="h-[18px] w-[18px] shrink-0" />
@@ -221,10 +224,27 @@ export function PracticeLabVocabCard({
     return () => window.clearTimeout(t);
   }, [tapPulse]);
 
+  const prevCheckedRef = useRef(checked);
+
   useEffect(() => {
     setShowHint(false);
     setTapPulse(false);
+    prevCheckedRef.current = false;
   }, [questionKey]);
+
+  useEffect(() => {
+    const wasChecked = prevCheckedRef.current;
+    prevCheckedRef.current = checked;
+    if (!wasChecked && checked) {
+      if (outcome === 'exact') {
+        playSfx(comboCount >= 3 ? 'combo' : 'correct');
+      } else if (outcome === 'near_match') {
+        playSfx('near');
+      } else {
+        playSfx('retry');
+      }
+    }
+  }, [checked, outcome, comboCount]);
 
   useEffect(() => {
     if (
@@ -329,7 +349,7 @@ export function PracticeLabVocabCard({
   }
 
   const audioBar = (
-    <div className="plab-audio">
+    <div className="plab-audio" data-no-click-sfx>
       <button
         type="button"
         onClick={() => handlePlay(1)}
@@ -376,7 +396,9 @@ export function PracticeLabVocabCard({
   const hintButton = vietnameseMeaning ? (
     <button
       type="button"
-      onClick={() => setShowHint(true)}
+      onClick={() => {
+        setShowHint(true);
+      }}
       className={`plab-btn plab-hint ${showHint ? 'plab-pop' : ''}`}
     >
       <Lightbulb className="h-[17px] w-[17px] shrink-0" />
@@ -487,7 +509,9 @@ export function PracticeLabVocabCard({
                 type="button"
                 disabled={checked}
                 aria-pressed={!checked ? selected : undefined}
-                onClick={() => onChange(opt)}
+                onClick={() => {
+                  onChange(opt);
+                }}
                 className={`plab-btn plab-choice-btn ${stateClass}`}
               >
                 <span className="plab-choice-num">{idx + 1}</span>

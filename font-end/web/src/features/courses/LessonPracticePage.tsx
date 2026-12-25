@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, MicOff, RefreshCw, X } from 'lucide-react';
 import { PracticeActionDock } from '@/components/common/PracticeActionDock';
+import { playSfx, playSfxSequence } from '@/services/audio/soundEffects';
 import { AiSidePanel } from '@/components/ai/AiSidePanel';
 import {
   PracticeLabModeNav,
@@ -512,6 +513,22 @@ export function LessonPracticePage() {
       }
       setReflexBonusXp(totalBonusXp);
       setSubmitResult(result);
+      const totalEarnedXp = result.xpEarned + totalBonusXp;
+      if (result.passed) {
+        if (result.scorePercent === 100) {
+          playSfxSequence([
+            { kind: 'level', delayMs: 0 },
+            ...(totalEarnedXp > 0 ? [{ kind: 'xp' as const, delayMs: 750 }] : []),
+          ]);
+        } else {
+          playSfxSequence([
+            { kind: 'finish', delayMs: 0 },
+            ...(totalEarnedXp > 0 ? [{ kind: 'xp' as const, delayMs: 650 }] : []),
+          ]);
+        }
+      } else {
+        playSfx('retry');
+      }
       await invalidateLearningCaches(queryClient);
       void queryClient.invalidateQueries({ queryKey: ['stats', 'overview'] });
       void queryClient.invalidateQueries({ queryKey: ['stats', 'leaderboard'] });

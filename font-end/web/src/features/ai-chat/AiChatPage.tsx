@@ -19,6 +19,7 @@ import {
 } from '@/services/adapters/savedWords.adapter';
 import { ApiError } from '@/services/api/httpClient';
 import { useVocabularyAudio } from '@/hooks/useVocabularyAudio';
+import { playSfx } from '@/services/audio/soundEffects';
 import { Skeleton, useToast } from '@/components/common/CommonUi';
 import { DuoAiIcon, DuoSpeakerIcon } from '@/components/common/DuoIcons';
 import { InteractiveSentenceLookup } from '@/components/common/InteractiveSentenceLookup';
@@ -339,6 +340,7 @@ export function AiChatPage() {
 
       setInputText('');
       const reply = await aiTutorAdapter.sendMessage(targetConvId, clean);
+      playSfx('reply');
       setConversations((prev) => [
         reply.conversation,
         ...prev.filter((c) => c.id !== reply.conversation.id),

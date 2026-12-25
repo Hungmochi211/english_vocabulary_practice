@@ -4,8 +4,11 @@ import { useQuery } from '@tanstack/react-query';
 import {
   ChevronUp,
   Menu,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
+import { isSfxEnabled, playSfx, setSfxEnabled } from '@/services/audio/soundEffects';
 import { useAuth } from '@/app/AuthProvider';
 import { useTheme } from '@/app/ThemeProvider';
 import { statsApi } from '@/services/api/stats.api';
@@ -110,6 +113,7 @@ function AppShellLayout() {
   const accountMenuRef = useRef<HTMLDivElement | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [sfxOn, setSfxOn] = useState<boolean>(() => isSfxEnabled());
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
@@ -374,6 +378,52 @@ function AppShellLayout() {
               >
                 Trang cá nhân
               </button>
+
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-no-click-sfx
+                  onClick={() => {
+                    const next = !sfxOn;
+                    setSfxOn(next);
+                    setSfxEnabled(next);
+                    if (next) playSfx('mimi');
+                  }}
+                  className="flex flex-1 cursor-pointer items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-left text-sm font-extrabold text-slate-700 transition hover:bg-slate-100"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    {sfxOn ? (
+                      <Volume2 className="h-4 w-4 text-[#1899D6]" />
+                    ) : (
+                      <VolumeX className="h-4 w-4 text-slate-400" />
+                    )}
+                    <span>Âm thanh</span>
+                  </span>
+                  <span
+                    className={`rounded-md px-1.5 py-0.5 text-[11px] font-extrabold ${
+                      sfxOn ? 'bg-sky-100 text-sky-700' : 'bg-slate-100 text-slate-500'
+                    }`}
+                  >
+                    {sfxOn ? 'Bật' : 'Tắt'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  data-no-click-sfx
+                  title="Nghe thử âm thanh Mimi"
+                  onClick={() => {
+                    if (!sfxOn) {
+                      setSfxOn(true);
+                      setSfxEnabled(true);
+                    }
+                    playSfx('mimi');
+                  }}
+                  className="shrink-0 cursor-pointer rounded-xl bg-sky-50 px-2.5 py-2 text-xs font-extrabold text-sky-700 transition hover:bg-sky-100"
+                >
+                  Thử
+                </button>
+              </div>
 
               {!isAdmin && (
                 <button

@@ -1,0 +1,1439 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LexiTag — Báo Cáo Ứng Dụng AI & Nâng Cấp Hệ Thống</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-canvas: #f8fafc;
+      --surface: #ffffff;
+      --surface-soft: #f1f5f9;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+
+      --text-main: #0f172a;
+      --text-body: #334155;
+      --text-muted: #64748b;
+
+      --green: #16a34a;
+      --green-soft: #ecfdf5;
+      --green-fg: #047857;
+
+      --sky: #0284c7;
+      --sky-soft: #eff6ff;
+      --sky-fg: #1d4ed8;
+
+      --indigo: #4f46e5;
+      --indigo-soft: #eef2ff;
+      --indigo-fg: #4338ca;
+
+      --amber: #d97706;
+      --amber-soft: #fffbeb;
+      --amber-fg: #b45309;
+
+      --rose: #e11d48;
+      --rose-soft: #fff1f2;
+      --rose-fg: #be123c;
+
+      --violet: #7c3aed;
+      --violet-soft: #f5f3ff;
+      --violet-fg: #6d28d9;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at 20% 15%, #1e293b 0%, #0f172a 65%, #020617 100%);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      color: var(--text-main);
+      overflow: hidden;
+      user-select: none;
+    }
+
+    #deck-viewport {
+      position: fixed;
+      inset: 0 0 54px 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+
+    #stage {
+      width: 1280px;
+      height: 720px;
+      position: relative;
+      transform-origin: center center;
+      border-radius: 22px;
+      overflow: hidden;
+      box-shadow: 0 30px 90px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.08);
+      background: var(--bg-canvas);
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      width: 1280px;
+      height: 720px;
+      padding: 44px 58px 40px;
+      background:
+        radial-gradient(640px 360px at 96% 4%, rgba(28, 176, 246, 0.08), transparent 65%),
+        radial-gradient(560px 340px at 4% 96%, rgba(88, 204, 2, 0.07), transparent 65%),
+        var(--bg-canvas);
+      display: flex;
+      flex-direction: column;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateX(28px) scale(0.99);
+      transition: opacity 0.32s ease, transform 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    .slide.active {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(0) scale(1);
+      z-index: 2;
+    }
+
+    .slide.prev { transform: translateX(-28px) scale(0.99); }
+
+    .slide-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+      flex-shrink: 0;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 16px;
+      border-radius: 999px;
+      font-size: 13.5px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      border: 1.5px solid transparent;
+    }
+    .eyebrow.indigo { background: var(--indigo-soft); color: var(--indigo-fg); border-color: #c7d2fe; }
+    .eyebrow.sky    { background: var(--sky-soft);    color: var(--sky-fg);    border-color: #bfdbfe; }
+    .eyebrow.green  { background: var(--green-soft);  color: var(--green-fg);  border-color: #a7f3d0; }
+    .eyebrow.amber  { background: var(--amber-soft);  color: var(--amber-fg);  border-color: #fde68a; }
+    .eyebrow.rose   { background: var(--rose-soft);   color: var(--rose-fg);   border-color: #fecdd3; }
+    .eyebrow.violet { background: var(--violet-soft); color: var(--violet-fg); border-color: #ddd6fe; }
+
+    .brand-mini {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-weight: 800;
+      font-size: 15px;
+      color: var(--text-muted);
+    }
+    .brand-mini img { height: 24px; width: auto; }
+    .slide-num-pill {
+      font-size: 13px;
+      font-weight: 700;
+      padding: 4px 11px;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      color: var(--text-muted);
+    }
+
+    h1, h2, h3 {
+      font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+      letter-spacing: -0.025em;
+      color: var(--text-main);
+    }
+
+    .slide-title {
+      font-size: 38px;
+      line-height: 1.16;
+      font-weight: 800;
+      margin-bottom: 10px;
+    }
+
+    .slide-subtitle {
+      font-size: 18px;
+      color: var(--text-muted);
+      line-height: 1.45;
+      margin-bottom: 26px;
+      max-width: 960px;
+    }
+
+    .accent-green  { color: var(--green); }
+    .accent-sky    { color: var(--sky); }
+    .accent-indigo { color: var(--indigo); }
+    .accent-amber  { color: var(--amber); }
+    .accent-rose   { color: var(--rose); }
+    .accent-violet { color: var(--violet); }
+
+    .card {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-bottom: 5px solid var(--border-strong);
+      border-radius: 20px;
+      padding: 24px 26px;
+    }
+    .card.indigo { border-color: #c7d2fe; border-bottom-color: #818cf8; }
+    .card.sky    { border-color: #bae6fd; border-bottom-color: #38bdf8; }
+    .card.green  { border-color: #bbf7d0; border-bottom-color: #4ade80; }
+    .card.amber  { border-color: #fde68a; border-bottom-color: #f59e0b; }
+    .card.rose   { border-color: #fecdd3; border-bottom-color: #fb7185; }
+    .card.violet { border-color: #ddd6fe; border-bottom-color: #a78bfa; }
+    .card.dark   {
+      background: linear-gradient(145deg, #0f172a, #1e293b);
+      border-color: #334155;
+      border-bottom-color: #020617;
+      color: #f8fafc;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 12px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 700;
+      background: var(--surface-soft);
+      color: var(--text-body);
+      border: 1px solid var(--border);
+    }
+    .tag.green  { background: var(--green-soft);  color: var(--green-fg);  border-color: #a7f3d0; }
+    .tag.sky    { background: var(--sky-soft);    color: var(--sky-fg);    border-color: #bfdbfe; }
+    .tag.indigo { background: var(--indigo-soft); color: var(--indigo-fg); border-color: #c7d2fe; }
+    .tag.amber  { background: var(--amber-soft);  color: var(--amber-fg);  border-color: #fde68a; }
+    .tag.rose   { background: var(--rose-soft);   color: var(--rose-fg);   border-color: #fecdd3; }
+    .tag.violet { background: var(--violet-soft); color: var(--violet-fg); border-color: #ddd6fe; }
+
+    .clean-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+    }
+    .clean-list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      font-size: 17px;
+      line-height: 1.48;
+      color: var(--text-body);
+    }
+    .dot {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 800;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+    .dot.green  { background: var(--green-soft);  color: var(--green-fg);  border: 1px solid #86efac; }
+    .dot.sky    { background: var(--sky-soft);    color: var(--sky-fg);    border: 1px solid #93c5fd; }
+    .dot.indigo { background: var(--indigo-soft); color: var(--indigo-fg); border: 1px solid #a5b4fc; }
+    .dot.amber  { background: var(--amber-soft);  color: var(--amber-fg);  border: 1px solid #fcd34d; }
+    .dot.rose   { background: var(--rose-soft);   color: var(--rose-fg);   border: 1px solid #fda4af; }
+    .dot.violet { background: var(--violet-soft); color: var(--violet-fg); border: 1px solid #c4b5fd; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+    .grid-2-wide { display: grid; grid-template-columns: 0.96fr 1.04fr; gap: 26px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    .flex-1 { flex: 1; min-height: 0; }
+
+    .stat-card {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-bottom: 4px solid var(--border-strong);
+      border-radius: 16px;
+      padding: 16px 18px;
+    }
+    .stat-val {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 32px;
+      font-weight: 800;
+      line-height: 1.1;
+    }
+    .stat-lbl {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-top: 5px;
+    }
+
+    /* Slide 1 Hero */
+    .hero-slide {
+      background:
+        radial-gradient(700px 440px at 88% 18%, rgba(79, 70, 229, 0.12), transparent 62%),
+        radial-gradient(600px 400px at 10% 90%, rgba(88, 204, 2, 0.10), transparent 60%),
+        #ffffff;
+    }
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.18fr 0.82fr;
+      gap: 36px;
+      align-items: center;
+      flex: 1;
+    }
+    .hero-title {
+      font-size: 50px;
+      line-height: 1.12;
+      font-weight: 800;
+      margin: 12px 0 16px;
+    }
+    .hero-desc {
+      font-size: 19px;
+      line-height: 1.55;
+      color: var(--text-body);
+      margin-bottom: 24px;
+    }
+    .evolution-strip {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 14px 18px;
+      background: var(--bg-canvas);
+      border: 2px solid var(--border);
+      border-radius: 16px;
+      margin-bottom: 24px;
+    }
+    .evo-pill {
+      padding: 9px 15px;
+      border-radius: 11px;
+      font-size: 14.5px;
+      font-weight: 700;
+    }
+    .evo-old { background: #e2e8f0; color: #475569; }
+    .evo-new { background: linear-gradient(135deg, #4f46e5, #0284c7); color: #fff; }
+
+    .mascot-stage {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+    }
+    .mascot-ring {
+      width: 346px;
+      height: 346px;
+      border-radius: 42px;
+      background: linear-gradient(145deg, #eef2ff 0%, #eff6ff 50%, #ecfdf5 100%);
+      border: 2.5px solid #c7d2fe;
+      border-bottom: 8px solid #818cf8;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      position: relative;
+      box-shadow: 0 20px 50px rgba(79, 70, 229, 0.14);
+    }
+    .mascot-ring img {
+      width: 195px;
+      height: 195px;
+      object-fit: contain;
+      filter: drop-shadow(0 12px 18px rgba(15, 23, 42, 0.14));
+    }
+    .float-badge {
+      position: absolute;
+      background: #fff;
+      border: 2px solid var(--border);
+      border-bottom: 4px solid var(--border-strong);
+      border-radius: 14px;
+      padding: 9px 14px;
+      font-size: 13.5px;
+      font-weight: 700;
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+    }
+    .fb-1 { top: -16px; left: -24px; color: var(--indigo-fg); border-color: #c7d2fe; }
+    .fb-2 { bottom: 26px; right: -26px; color: var(--green-fg); border-color: #a7f3d0; }
+    .fb-3 { bottom: -16px; left: 22px; color: var(--amber-fg); border-color: #fde68a; }
+
+    /* Pain point cards */
+    .pain-card {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .pain-head {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .pain-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+    .pain-title { font-size: 20px; font-weight: 800; }
+    .pain-body  { font-size: 16px; line-height: 1.5; color: var(--text-body); }
+    .pain-sol {
+      padding: 11px 14px;
+      border-radius: 12px;
+      font-size: 14.5px;
+      font-weight: 700;
+    }
+
+    /* Flow diagrams */
+    .flow-row {
+      display: flex;
+      align-items: stretch;
+      gap: 12px;
+    }
+    .flow-node {
+      flex: 1;
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-bottom: 5px solid var(--border-strong);
+      border-radius: 18px;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .flow-arrow {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    /* Visual Mockup frames */
+    .mock-window {
+      background: #ffffff;
+      border: 2px solid var(--border-strong);
+      border-bottom: 6px solid #94a3b8;
+      border-radius: 20px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+    }
+    .mock-bar {
+      background: #f1f5f9;
+      border-bottom: 1.5px solid var(--border);
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+    .mock-dots { display: flex; gap: 6px; }
+    .mock-dots span { width: 10px; height: 10px; border-radius: 50%; display: block; }
+    .mock-body {
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+      flex: 1;
+    }
+
+    .bubble {
+      padding: 12px 15px;
+      border-radius: 16px;
+      font-size: 14.8px;
+      line-height: 1.48;
+      max-width: 92%;
+    }
+    .bubble.user {
+      align-self: flex-end;
+      background: var(--indigo);
+      color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+    .bubble.ai {
+      align-self: flex-start;
+      background: #f8fafc;
+      border: 1.5px solid #c7d2fe;
+      color: var(--text-main);
+      border-bottom-left-radius: 4px;
+    }
+    .helper-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: #eef2ff;
+      color: #4338ca;
+      border: 1px solid #c7d2fe;
+      margin-bottom: 7px;
+    }
+
+    .mini-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    .mini-table th {
+      text-align: left;
+      padding: 8px 10px;
+      background: #f1f5f9;
+      color: var(--text-muted);
+      font-weight: 700;
+      border-bottom: 1.5px solid var(--border);
+    }
+    .mini-table td {
+      padding: 9px 10px;
+      border-bottom: 1px solid #f1f5f9;
+      color: var(--text-body);
+    }
+    .hl-yellow { background: #fef08a; padding: 1px 6px; border-radius: 5px; font-weight: 700; color: #854d0e; }
+
+    .quiz-opt {
+      padding: 11px 14px;
+      border-radius: 12px;
+      border: 2px solid var(--border);
+      border-bottom: 3px solid var(--border-strong);
+      font-size: 15px;
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .quiz-opt.correct {
+      background: var(--green-soft);
+      border-color: #4ade80;
+      border-bottom-color: #16a34a;
+      color: var(--green-fg);
+    }
+    .quiz-opt.wrong {
+      background: var(--rose-soft);
+      border-color: #fda4af;
+      color: var(--rose-fg);
+    }
+
+    /* Bottom HUD */
+    #hud {
+      position: fixed;
+      left: 0; right: 0; bottom: 0;
+      height: 54px;
+      background: rgba(15, 23, 42, 0.94);
+      border-top: 1px solid rgba(255, 255, 255, 0.10);
+      backdrop-filter: blur(12px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 22px;
+      z-index: 50;
+      color: #e2e8f0;
+    }
+    .hud-group { display: flex; align-items: center; gap: 8px; }
+    .hud-btn {
+      background: rgba(255, 255, 255, 0.08);
+      color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 9px;
+      padding: 6px 12px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .hud-btn:hover { background: rgba(255, 255, 255, 0.16); }
+    .hud-btn.primary { background: var(--indigo); border-color: #6366f1; }
+
+    #dots { display: flex; align-items: center; gap: 7px; }
+    .hud-dot {
+      width: 10px; height: 10px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.24); border: none; cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .hud-dot.active { width: 28px; background: #38bdf8; }
+
+    #counter { font-size: 13px; font-weight: 700; color: #94a3b8; min-width: 58px; text-align: center; }
+
+    #progress-line {
+      position: fixed; left: 0; bottom: 54px; height: 3px;
+      background: linear-gradient(90deg, #58cc02, #1cb0f6, #6366f1);
+      transition: width 0.3s ease; z-index: 51;
+    }
+
+    /* Overview Modal */
+    #overview-modal {
+      position: fixed; inset: 0;
+      background: rgba(2, 6, 23, 0.92);
+      backdrop-filter: blur(10px);
+      z-index: 100; display: none; flex-direction: column;
+      padding: 28px 36px; overflow-y: auto;
+    }
+    #overview-modal.open { display: flex; }
+    .ov-head { display: flex; justify-content: space-between; align-items: center; color: #f8fafc; margin-bottom: 20px; }
+    .ov-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; }
+    .ov-item {
+      background: #1e293b; border: 2px solid #334155; border-radius: 14px;
+      padding: 15px; color: #f8fafc; cursor: pointer;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .ov-item:hover { border-color: #38bdf8; }
+    .ov-item.current { border-color: #58cc02; background: #0f172a; }
+    .ov-num { font-size: 12px; color: #38bdf8; font-weight: 700; }
+    .ov-title { font-size: 14.5px; font-weight: 700; line-height: 1.35; }
+    .ov-tag { font-size: 12px; color: #94a3b8; }
+
+    @media print {
+      @page { size: 1280px 720px; margin: 0; }
+      html, body { background: #fff !important; overflow: visible !important; height: auto !important; }
+      #hud, #progress-line, #overview-modal { display: none !important; }
+      #deck-viewport { position: static !important; display: block !important; padding: 0 !important; }
+      #stage { width: 1280px !important; height: auto !important; transform: none !important; box-shadow: none !important; border-radius: 0 !important; overflow: visible !important; }
+      .slide { position: relative !important; opacity: 1 !important; pointer-events: auto !important; transform: none !important; page-break-after: always; break-after: page; }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="progress-line"></div>
+
+  <div id="deck-viewport">
+    <main id="stage">
+
+      <!-- ==================== SLIDE 1: BỐI CẢNH ==================== -->
+      <section class="slide hero-slide active" data-title="Vì sao học từ vựng cần AI?" data-part="Phần 1 · Bối cảnh">
+        <div class="slide-top">
+          <span class="eyebrow indigo">Báo cáo tiến độ · Nhóm 51 (VNUA)</span>
+          <div class="brand-mini">
+            <img src="../font-end/web/public/icons/logo/lexitag.svg" alt="" onerror="this.style.display='none'" />
+            <span>LexiTag</span>
+            <span class="slide-num-pill">01 / 10</span>
+          </div>
+        </div>
+
+        <div class="hero-grid">
+          <div>
+            <h1 class="hero-title">
+              Vì sao học từ vựng<br/>cần có <span class="accent-indigo">AI đồng hành</span>?
+            </h1>
+            <p class="hero-desc">
+              AI đang giúp việc học tiếng Anh chuyển từ <strong>học thuộc theo danh sách có sẵn</strong>
+              sang <strong>học đúng thứ mình cần, ngay trên tài liệu thật</strong>.
+            </p>
+
+            <div class="evolution-strip">
+              <span class="evo-pill evo-old">Bản đầu tiên: Giáo trình cố định</span>
+              <span style="font-weight:800;color:var(--indigo);font-size:20px;">→</span>
+              <span class="evo-pill evo-new">LexiTag mới: Cá nhân hóa cùng AI</span>
+            </div>
+
+            <div class="grid-4">
+              <div class="stat-card">
+                <div class="stat-val accent-indigo">4</div>
+                <div class="stat-lbl">Tính năng AI mới</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-val accent-green">138</div>
+                <div class="stat-lbl">Bài học chuẩn</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-val accent-sky">2.303</div>
+                <div class="stat-lbl">Thẻ từ vựng</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-val accent-amber">4.537</div>
+                <div class="stat-lbl">Giọng đọc mẫu</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="mascot-stage">
+            <div class="mascot-ring">
+              <span class="float-badge fb-1">✨ Hỏi đáp &amp; Giải thích</span>
+              <img src="../font-end/web/public/icons/hub/mimi-ai.svg" alt="Mimi AI" onerror="this.src='../font-end/web/public/mascot/orange/orange-hello.svg'" />
+              <div style="margin-top:12px;text-align:center;">
+                <div style="font-weight:800;font-size:18px;">Trợ lý học tập Mimi</div>
+                <br>
+                <br>
+              </div>
+              <span class="float-badge fb-2">📄 Lọc từ từ Word / PDF</span>
+              <span class="float-badge fb-3">🎧 Luyện nghe từ Video</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 2: 4 VẤN ĐỀ THỰC TẾ ==================== -->
+      <section class="slide" data-title="4 khó khăn thực tế của người học" data-part="Phần 1 · Bài toán">
+        <div class="slide-top">
+          <span class="eyebrow rose">Phần 1 · Khó khăn thực tế</span>
+          <div class="brand-mini">
+            <span>LexiTag</span>
+            <span class="slide-num-pill">02 / 10</span>
+          </div>
+        </div>
+
+        <h2 class="slide-title">4 khó khăn khiến người học dễ bỏ cuộc</h2>
+        <p class="slide-subtitle">
+          Từ thực tế sử dụng bản đầu tiên, nhóm xác định đúng 4 vấn đề cần AI và giao diện mới giải quyết.
+        </p>
+
+        <div class="grid-2 flex-1">
+          <div class="card indigo pain-card">
+            <div>
+              <div class="pain-head">
+                <div class="pain-icon" style="background:var(--indigo-soft);color:var(--indigo-fg);">01</div>
+                <div class="pain-title">Tra từ rời rạc, nhớ âm quên chữ</div>
+              </div>
+              <p class="pain-body" style="margin-top:12px;">
+                Khó phân biệt các từ gần nghĩa khi đặt vào câu, hoặc nhớ cách đọc nhưng không biết gõ sao cho đúng để tra.
+              </p>
+            </div>
+            <div class="pain-sol" style="background:var(--indigo-soft);color:var(--indigo-fg);">
+              → Giải pháp 1: Trợ lý AI hỏi đáp &amp; Tra từ theo âm đọc
+            </div>
+          </div>
+
+          <div class="card green pain-card">
+            <div>
+              <div class="pain-head">
+                <div class="pain-icon" style="background:var(--green-soft);color:var(--green-fg);">02</div>
+                <div class="pain-title">Đọc tài liệu phải chép tay từng từ</div>
+              </div>
+              <p class="pain-body" style="margin-top:12px;">
+                Đọc bài Word, PDF hay ảnh chụp phải tự tra nghĩa rồi nhập tay lại từng thẻ học rất tốn công.
+              </p>
+            </div>
+            <div class="pain-sol" style="background:var(--green-soft);color:var(--green-fg);">
+              → Giải pháp 2: AI tự đọc tài liệu &amp; tạo bộ thẻ ôn tập
+            </div>
+          </div>
+
+          <div class="card amber pain-card">
+            <div>
+              <div class="pain-head">
+                <div class="pain-icon" style="background:var(--amber-soft);color:var(--amber-fg);">03</div>
+                <div class="pain-title">Học một kiểu dễ chán, khó dùng vào câu</div>
+              </div>
+              <p class="pain-body" style="margin-top:12px;">
+                Chỉ lật thẻ và làm trắc nghiệm lặp lại khiến người học nhớ vẹt mặt chữ, vào câu thật vẫn dùng sai từ loại.
+              </p>
+            </div>
+            <div class="pain-sol" style="background:var(--amber-soft);color:var(--amber-fg);">
+              → Giải pháp 3: AI đa dạng dạng bài học theo ngữ cảnh &amp; giải thích ngay
+            </div>
+          </div>
+
+          <div class="card sky pain-card">
+            <div>
+              <div class="pain-head">
+                <div class="pain-icon" style="background:var(--sky-soft);color:var(--sky-fg);">04</div>
+                <div class="pain-title">Thiếu nguồn nghe thật &amp; dễ nản</div>
+              </div>
+              <p class="pain-body" style="margin-top:12px;">
+                Chỉ nghe từng từ lẻ nhanh chán; giao diện cũ đơn điệu, ít động lực quay lại học mỗi ngày.
+              </p>
+            </div>
+            <div class="pain-sol" style="background:var(--sky-soft);color:var(--sky-fg);">
+              → Giải pháp 4: Luyện nghe từ video/AI &amp; Lột xác giao diện
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 3: CÁCH KIỂM SOÁT AI ==================== -->
+      <section class="slide" data-title="Cách nhóm kiểm soát AI an toàn" data-part="Phần 1 · Cách làm AI">
+        <div class="slide-top">
+          <span class="eyebrow indigo">Phần 1 · Nguyên tắc áp dụng AI</span>
+          <div class="brand-mini">
+            <span>LexiTag</span>
+            <span class="slide-num-pill">03 / 10</span>
+          </div>
+        </div>
+
+        <h2 class="slide-title">Dùng AI có kiểm soát — Không để AI trả lời bừa</h2>
+        <p class="slide-subtitle">
+          Thay vì cho AI trả lời tự do dễ sai lệch và tốn chi phí, mọi tính năng AI trong LexiTag đều đi qua 3 lớp bảo vệ.
+        </p>
+
+        <div class="flow-row" style="margin-bottom:24px;">
+          <div class="flow-node" style="border-color:#bae6fd;border-bottom-color:#38bdf8;">
+            <span class="tag sky" style="align-self:flex-start;">1. Yêu cầu</span>
+            <div style="font-weight:800;font-size:17px;">Người học thao tác</div>
+            <div style="font-size:14px;color:var(--text-muted);">Hỏi bài, gửi file tài liệu hoặc nhờ giải thích lỗi sai</div>
+          </div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-node" style="border-color:#fecdd3;border-bottom-color:#fb7185;">
+            <span class="tag rose" style="align-self:flex-start;">2. Kiểm soát</span>
+            <div style="font-weight:800;font-size:17px;">Lọc an toàn &amp; Giới hạn</div>
+            <div style="font-size:14px;color:var(--text-muted);">Chặn hỏi lạc đề, kiểm tra định dạng file và số lượt dùng</div>
+          </div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-node" style="border-color:#bbf7d0;border-bottom-color:#4ade80;">
+            <span class="tag green" style="align-self:flex-start;">3. Đối chiếu</span>
+            <div style="font-weight:800;font-size:17px;">Lấy dữ liệu thật</div>
+            <div style="font-size:14px;color:var(--text-muted);">Tra trực tiếp kho từ Oxford &amp; tiến độ học của chính bạn</div>
+          </div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-node" style="border-color:#c7d2fe;border-bottom-color:#818cf8;">
+            <span class="tag indigo" style="align-self:flex-start;">4. Trả kết quả</span>
+            <div style="font-weight:800;font-size:17px;">Phản hồi chuẩn xác</div>
+            <div style="font-size:14px;color:var(--text-muted);">Trả lời đúng trọng tâm, cho phép người dùng xem &amp; sửa</div>
+          </div>
+        </div>
+
+        <div class="grid-3 flex-1">
+          <div class="card indigo">
+            <span class="tag indigo">Chống bịa kiến thức</span>
+            <h3 style="font-size:20px;margin:14px 0 10px;">Bám sát kho từ thật</h3>
+            <p style="font-size:16px;line-height:1.55;color:var(--text-body);">
+              AI chỉ dùng đúng 3 công cụ cố định để đọc kho từ chuẩn, xem lịch sử học và tạo bài tập ngắn — không tự suy diễn lan man.
+            </p>
+          </div>
+
+          <div class="card amber">
+            <span class="tag amber">Tối ưu vận hành</span>
+            <h3 style="font-size:20px;margin:14px 0 10px;">Tiết kiệm &amp; ổn định</h3>
+            <p style="font-size:16px;line-height:1.55;color:var(--text-body);">
+              Có giới hạn lượt hỏi theo ngày/phút, lưu lại kết quả hay tra cứu và dễ dàng chuyển đổi giữa nhiều nhà cung cấp AI.
+            </p>
+          </div>
+
+          <div class="card green">
+            <span class="tag green">Đảm bảo chất lượng</span>
+            <h3 style="font-size:20px;margin:14px 0 10px;">Người học duyệt cuối</h3>
+            <p style="font-size:16px;line-height:1.55;color:var(--text-body);">
+              Từ vựng AI lọc từ tài liệu luôn hiện ở bảng nháp để người học chỉnh sửa trước khi lưu, kèm bộ đề mẫu để đo độ chính xác.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 4: AI #1 TRỢ LÝ MIMI & TỪ ĐIỂN ==================== -->
+      <section class="slide" data-title="AI #1: Trợ lý Mimi & Tra từ theo âm đọc" data-part="Phần 2 · Ứng dụng AI">
+        <div class="slide-top">
+          <span class="eyebrow indigo">Phần 2 · Ứng dụng AI (1 / 4)</span>
+          <div class="brand-mini">
+            <span>LexiTag</span>
+            <span class="slide-num-pill">04 / 10</span>
+          </div>
+        </div>
+
+        <h2 class="slide-title">AI #1: Trợ lý hỏi đáp Mimi &amp; Tra từ theo âm đọc</h2>
+        <p class="slide-subtitle">
+          Giải quyết khó khăn <strong>#1</strong> — hiểu rõ cách dùng từ theo ngữ cảnh và tìm được từ ngay cả khi quên cách viết.
+        </p>
+
+        <div class="grid-2-wide flex-1">
+          <div style="display:flex;flex-direction:column;gap:18px;justify-content:center;">
+            <div class="card indigo">
+              <h3 style="font-size:20px;margin-bottom:12px;">Trợ lý học tập Mimi</h3>
+              <ul class="clean-list">
+                <li><span class="dot indigo">✓</span><span>Phân biệt từ gần nghĩa và lấy ví dụ sát thực tế.</span></li>
+                <li><span class="dot indigo">✓</span><span>Đọc tiến độ học của bạn để tự tạo câu hỏi ôn ngay những từ hay quên.</span></li>
+              </ul>
+            </div>
+
+            <div class="card sky">
+              <h3 style="font-size:20px;margin-bottom:12px;">Từ điển mở rộng &amp; Tra theo âm</h3>
+              <ul class="clean-list">
+                <li><span class="dot sky">✓</span><span>Gõ thẳng theo cách đọc tiếng Việt (như <em>"bờ rếch phớt"</em>) vẫn tìm ra đúng từ tiếng Anh.</span></li>
+                <li><span class="dot sky">✓</span><span>Gặp từ mới ngoài bộ Oxford, AI tự bổ sung nghĩa &amp; lưu lại cho lần sau.</span></li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="mock-window">
+            <div class="mock-bar">
+              <div class="mock-dots">
+                <span style="background:#ff5f56"></span>
+                <span style="background:#ffbd2e"></span>
+                <span style="background:#27c93f"></span>
+              </div>
+              <span>Hỏi đáp cùng Trợ lý Mimi</span>
+              <span class="tag indigo" style="padding:2px 9px;font-size:11.5px;">Hiểu tiến độ học</span>
+            </div>
+            <div class="mock-body">
+              <div class="bubble user">
+                Phân biệt giúp mình <strong>effective</strong> và <strong>efficient</strong>, rồi ra 1 câu hỏi ôn nhé!
+              </div>
+              <div class="bubble ai">
+                <div class="helper-pill">🔎 Đã tra kho từ chuẩn &amp; lịch sử bài học của bạn</div>
+                <div>
+                  • <strong>effective:</strong> đạt kết quả mong muốn.<br/>
+                  • <strong>efficient:</strong> làm nhanh, ít tốn thời gian &amp; công sức.<br/><br/>
+                  <strong style="color:var(--indigo-fg);">Câu hỏi ôn nhanh cho bạn:</strong><br/>
+                  <em>"The new tool is very ___ — it cuts our work time in half."</em>
+                </div>
+              </div>
+              <div style="margin-top:auto;padding:12px 14px;border-radius:13px;background:#eff6ff;border:1.5px solid #bfdbfe;display:flex;align-items:center;justify-content:space-between;gap:10px;">
+                <div style="font-size:14.2px;font-weight:700;line-height:1.4;">
+                  Gõ tiếng Việt: <em>"bờ rếch phớt"</em> → <span class="accent-sky">breakfast</span> <span style="color:var(--text-muted);font-weight:500;">/ˈbrek.fəst/ · bữa sáng</span>
+                </div>
+                <span class="tag green" style="flex-shrink:0;">Gần âm nhất</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 5: AI #2 NHẬP TÀI LIỆU ĐỌC HIỂU ==================== -->
+      <section class="slide" data-title="AI #2: Lọc từ từ Word, PDF & Ảnh" data-part="Phần 2 · Ứng dụng AI">
+        <div class="slide-top">
+          <span class="eyebrow green">Phần 2 · Ứng dụng AI (2 / 4)</span>
+          <div class="brand-mini">
+            <span>LexiTag</span>
+            <span class="slide-num-pill">05 / 10</span>
+          </div>
+        </div>
+
+        <h2 class="slide-title">AI #2: Đọc tài liệu thật &amp; Tự tạo kho từ cá nhân</h2>
+        <p class="slide-subtitle">
+          Giải quyết khó khăn <strong>#2</strong> — chỉ cần tải lên file Word, PDF hoặc ảnh chụp bài đọc, AI tự tạo thành bài ôn tập.
+        </p>
+
+        <div class="flow-row" style="margin-bottom:20px;">
+          <div class="flow-node" style="padding:14px 16px;">
+            <span class="tag green" style="align-self:flex-start;">Bước 1</span>
+            <div style="font-weight:800;font-size:16px;">Tải file lên</div>
+            <div style="font-size:13.5px;color:var(--text-muted);">Hỗ trợ Word, PDF hoặc ảnh chụp tài liệu</div>
+          </div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-node" style="padding:14px 16px;">
+            <span class="tag amber" style="align-self:flex-start;">Bước 2</span>
+            <div style="font-weight:800;font-size:16px;">AI lọc từ mới</div>
+            <div style="font-size:13.5px;color:var(--text-muted);">Tự nhận diện các từ bạn đã bôi màu trong Word</div>
+          </div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-node" style="padding:14px 16px;">
+            <span class="tag sky" style="align-self:flex-start;">Bước 3</span>
+            <div style="font-weight:800;font-size:16px;">Xem &amp; chỉnh sửa</div>
+            <div style="font-size:13.5px;color:var(--text-muted);">Chọn giữ hoặc bỏ từ trên bảng nháp trước khi lưu</div>
+          </div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-node" style="padding:14px 16px;">
+            <span class="tag indigo" style="align-self:flex-start;">Bước 4</span>
+            <div style="font-weight:800;font-size:16px;">Ôn tập &amp; xuất file</div>
+            <div style="font-size:13.5px;color:var(--text-muted);">Luyện nhớ theo lịch riêng · Xuất PDF / Word / Excel</div>
+          </div>
+        </div>
+
+        <div class="grid-2-wide flex-1">
+          <div class="card green" style="display:flex;flex-direction:column;justify-content:space-between;">
+            <div>
+              <h3 style="font-size:20px;margin-bottom:14px;">Lợi ích cho người học</h3>
+              <ul class="clean-list">
+                <li><span class="dot green">✓</span><span><strong>Tiết kiệm thời gian:</strong> biến bài đọc thành bộ thẻ học chỉ trong vài giây.</span></li>
+                <li><span class="dot green">✓</span><span><strong>Học đúng từ mình cần:</strong> ưu tiên lọc đúng những từ đã bôi vàng khi đọc Word.</span></li>
+                <li><span class="dot green">✓</span><span><strong>Tự chia bài vừa sức:</strong> tách thành từng bài nhỏ để học và ôn tập không bị ngợp.</span></li>
+              </ul>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+              <span class="tag green">Xuất PDF tiếng Việt</span>
+              <span class="tag sky">Word (.docx)</span>
+              <span class="tag amber">Excel (.xlsx)</span>
+            </div>
+          </div>
+
+          <div class="mock-window">
+            <div class="mock-bar">
+              <div class="mock-dots">
+                <span style="background:#ff5f56"></span>
+                <span style="background:#ffbd2e"></span>
+                <span style="background:#27c93f"></span>
+              </div>
+              <span>Bảng duyệt từ trích xuất · BaiDoc_IELTS.docx</span>
+              <span class="tag green" style="padding:2px 9px;font-size:11.5px;">3 từ bôi vàng</span>
+            </div>
+            <div class="mock-body" style="gap:12px;">
+              <div style="padding:11px 13px;background:#f8fafc;border:1.5px solid var(--border);border-radius:11px;font-size:14px;line-height:1.5;color:var(--text-body);">
+                "...governments must <span class="hl-yellow">mitigate</span> emissions and build <span class="hl-yellow">resilient</span> systems for <span class="hl-yellow">unprecedented</span> changes."
+              </div>
+              <table class="mini-table">
+                <thead>
+                  <tr><th>Từ vựng</th><th>Loại</th><th>Nghĩa tiếng Việt</th><th>Lưu</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td><strong>mitigate</strong></td><td>Động từ</td><td>giảm thiểu</td><td><span class="tag green" style="padding:2px 8px;font-size:11.5px;">✓ Chọn</span></td></tr>
+                  <tr><td><strong>resilient</strong></td><td>Tính từ</td><td>kiên cường, phục hồi tốt</td><td><span class="tag green" style="padding:2px 8px;font-size:11.5px;">✓ Chọn</span></td></tr>
+                  <tr><td><strong>unprecedented</strong></td><td>Tính từ</td><td>chưa từng có tiền lệ</td><td><span class="tag green" style="padding:2px 8px;font-size:11.5px;">✓ Chọn</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 6: AI #3 ĐA DẠNG DẠNG BÀI HỌC ==================== -->
+      <section class="slide" data-title="AI #3: Đa dạng dạng bài học giúp hiểu & nhớ lâu" data-part="Phần 2 · Ứng dụng AI">
+        <div class="slide-top">
+          <span class="eyebrow amber">Phần 2 · Ứng dụng AI (3 / 4)</span>
+          <div class="brand-mini">
+            <span>LexiTag</span>
+            <span class="slide-num-pill">06 / 10</span>
+          </div>
+        </div>
+
+        <h2 class="slide-title">AI #3: Đa dạng dạng bài học để hiểu sâu &amp; nhớ lâu</h2>
+        <p class="slide-subtitle">
+          Giải quyết khó khăn <strong>#3</strong> — thay vì lặp lại một kiểu trắc nghiệm nhàm chán, AI biến từ vựng thành nhiều dạng bài tập gắn với ngữ cảnh thật.
+        </p>
+
+        <div class="grid-2-wide flex-1">
+          <div class="grid-2" style="gap:14px;">
+            <div class="card amber" style="padding:18px 18px;display:flex;flex-direction:column;gap:8px;">
+              <span class="tag amber" style="align-self:flex-start;">Cách 1 · Từ loại</span>
+              <h3 style="font-size:17.5px;">Điền từ vào câu thật</h3>
+              <p style="font-size:14.5px;line-height:1.48;color:var(--text-body);">
+                Luyện phân biệt danh, động, tính, trạng từ; chọn sai được AI chỉ ngay dấu hiệu ngữ pháp.
+              </p>
+            </div>
+
+            <div class="card indigo" style="padding:18px 18px;display:flex;flex-direction:column;gap:8px;">
+              <span class="tag indigo" style="align-self:flex-start;">Cách 2 · Đổi ngữ cảnh</span>
+              <h3 style="font-size:17.5px;">Sinh câu mới mỗi lần ôn</h3>
+              <p style="font-size:14.5px;line-height:1.48;color:var(--text-body);">
+                AI tạo biến thể câu hỏi mới ở lần ôn sau để người học hiểu nghĩa thật, không nhớ vẹt vị trí đáp án.
+              </p>
+            </div>
+
+            <div class="card green" style="padding:18px 18px;display:flex;flex-direction:column;gap:8px;">
+              <span class="tag green" style="align-self:flex-start;">Cách 3 · Ghép chuyện</span>
+              <h3 style="font-size:17.5px;">Đọc đoạn văn ngắn có từ mới</h3>
+              <p style="font-size:14.5px;line-height:1.48;color:var(--text-body);">
+                AI ghép 5–7 từ vừa học thành một đoạn hội thoại hoặc mẩu chuyện ngắn để nhớ từ theo mạch câu.
+              </p>
+            </div>
+
+            <div class="card sky" style="padding:18px 18px;display:flex;flex-direction:column;gap:8px;">
+              <span class="tag sky" style="align-self:flex-start;">Cách 4 · Phản hồi</span>
+              <h3 style="font-size:17.5px;">Tự đặt câu &amp; AI góp ý</h3>
+              <p style="font-size:14.5px;line-height:1.48;color:var(--text-body);">
+                Người học thử viết câu với từ vừa học, AI sửa cách dùng tự nhiên hơn và gợi ý mẹo nhớ nhanh.
+              </p>
+            </div>
+          </div>
+
+          <div class="mock-window">
+            <div class="mock-bar">
+              <div class="mock-dots">
+                <span style="background:#ff5f56"></span>
+                <span style="background:#ffbd2e"></span>
+                <span style="background:#27c93f"></span>
+              </div>
+              <span>Minh họa bài học có AI hỗ trợ</span>
+              <span class="tag amber" style="padding:2px 9px;font-size:11.5px;">Học theo ngữ cảnh</span>
+            </div>
+            <div class="mock-body" style="gap:12px;">
+              <div style="font-size:15.5px;font-weight:700;line-height:1.48;">
+                1. Điền đúng từ loại: "The team made a quick <span style="display:inline-block;padding:0 10px;border-bottom:2.5px solid var(--indigo);color:var(--indigo);font-weight:800;">decision</span>."
+              </div>
+              <div class="grid-2" style="gap:8px;">
+                <div class="quiz-opt wrong" style="padding:8px 12px;font-size:14px;"><span>A. decide (động từ)</span><span>✕</span></div>
+                <div class="quiz-opt correct" style="padding:8px 12px;font-size:14px;"><span>B. decision (danh từ)</span><span>✓</span></div>
+              </div>
+              <div style="padding:11px 13px;border-radius:12px;background:#fffbeb;border:1.5px solid #fcd34d;font-size:13.8px;line-height:1.48;color:#78350f;">
+                <strong style="color:var(--amber-fg);">✨ AI giải thích:</strong> Sau <strong>"a quick"</strong> cần một <strong>danh từ</strong> → chọn <strong>decision</strong> (quyết định).
+              </div>
+              <div style="margin-top:auto;padding:12px 14px;border-radius:13px;background:#f0fdf4;border:1.5px solid #86efac;font-size:13.8px;line-height:1.5;color:#14532d;">
+                <div style="font-weight:800;margin-bottom:4px;color:var(--green-fg);">📖 Đoạn văn ngắn AI ghép từ bạn vừa học:</div>
+                "Lan had to make a quick <span class="hl-yellow">decision</span> to find an <span class="hl-yellow">efficient</span> way to finish her project before <span class="hl-yellow">breakfast</span>."
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 7: AI #4 LUYỆN NGHE & CHÉP CHÍNH TẢ ==================== -->
+      <section class="slide" data-title="AI #4: Luyện Nghe & Chép chính tả" data-part="Phần 2 · Ứng dụng AI">
+        <div class="slide-top">
+          <span class="eyebrow sky">Phần 2 · Ứng dụng AI (4 / 4)</span>
+          <div class="brand-mini">
+            <span>LexiTag</span>
+            <span class="slide-num-pill">07 / 10</span>
+          </div>
+        </div>
+
+        <h2 class="slide-title">AI #4: Luyện Nghe &amp; Chép chính tả từ nguồn thực tế</h2>
+        <p class="slide-subtitle">
+          Giải quyết khó khăn <strong>#4</strong> — luyện nghe theo câu thực tế từ video và biến bất kỳ tài liệu nào thành bài luyện nghe.
+        </p>
+
+        <div class="grid-2-wide flex-1">
+          <div class="card sky" style="display:flex;flex-direction:column;justify-content:center;gap:18px;">
+            <h3 style="font-size:21px;">Học nghe linh hoạt theo sở thích</h3>
+            <ul class="clean-list">
+              <li><span class="dot sky">1</span><span><strong>Nghe từ video YouTube:</strong> tự động tách từng câu ngắn để nghe và chép lại chuẩn xác.</span></li>
+              <li><span class="dot sky">2</span><span><strong>AI tạo bài nghe từ tài liệu:</strong> chuyển bài đọc, file Word hoặc ảnh chụp thành bài tập nghe chép.</span></li>
+              <li><span class="dot sky">3</span><span><strong>Tiện lợi khi học:</strong> tự lưu tiến độ câu đang làm dở, chọn giọng Anh–Mỹ rõ ràng, phản hồi âm thanh vui tai.</span></li>
+            </ul>
+          </div>
+
+          <div class="mock-window">
+            <div class="mock-bar">
+              <div class="mock-dots">
+                <span style="background:#ff5f56"></span>
+                <span style="background:#ffbd2e"></span>
+                <span style="background:#27c93f"></span>
+              </div>
+              <span>Phòng luyện Nghe &amp; Chép chính tả</span>
+              <span class="tag sky" style="padding:2px 9px;font-size:11.5px;">Câu 4 / 12 · Đã lưu</span>
+            </div>
+            <div class="mock-body">
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <span class="tag rose">▶ Từ video YouTube</span>
+                <span class="tag indigo">✨ AI tạo từ Word / Ảnh</span>
+                <span class="tag green">🔊 Giọng Anh / Mỹ</span>
+              </div>
+              <div style="padding:16px;border-radius:14px;background:#0f172a;color:#f8fafc;display:flex;align-items:center;gap:14px;">
+                <div style="width:44px;height:44px;border-radius:50%;background:#1cb0f6;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:17px;flex-shrink:0;">▶</div>
+                <div style="flex:1;">
+                  <div style="font-size:13px;color:#94a3b8;margin-bottom:7px;">00:24 / 00:31 · Nghe chậm 0.75x</div>
+                  <div style="height:8px;background:#334155;border-radius:999px;overflow:hidden;">
+                    <div style="width:72%;height:100%;background:linear-gradient(90deg,#1cb0f6,#58cc02);"></div>
+                  </div>
+                </div>
+              </div>
+              <div style="padding:14px 16px;border-radius:13px;border:2px solid #86efac;background:#f0fdf4;font-size:15.5px;line-height:1.5;">
+                <div style="font-size:12.5px;font-weight:700;color:var(--green-fg);margin-bottom:5px;">KẾT QUẢ BÀI GÕ · CHÍNH XÁC 96% ♪</div>
+                "AI is <strong style="color:#15803d;">transforming</strong> the way students practice <span class="hl-yellow">pronunciation</span> every day."
+              </div>
+              <div style="margin-top:auto;display:flex;justify-content:space-between;align-items:center;font-size:13.5px;color:var(--text-muted);">
+                <span>✓ Tự động nhớ vị trí câu khi quay lại</span>
+                <span class="tag sky">Câu tiếp theo →</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 8: NÂNG CẤP WEB #1 KHO DỮ LIỆU ==================== -->
+      <section class="slide" data-title="Nâng cấp Web #1: Làm sạch kho từ vựng chuẩn" data-part="Phần 3 · Nâng cấp Web">
+        <div class="slide-top">
+          <span class="eyebrow green">Phần 3 · Nâng cấp nền tảng Web (1 / 3)</span>
+          <div class="brand-mini">
+            <span>LexiTag</span>
+            <span class="slide-num-pill">08 / 10</span>
+          </div>
+        </div>
+
+        <h2 class="slide-title">Chuẩn hóa lại toàn bộ kho 3.000 từ Oxford</h2>
+        <p class="slide-subtitle">
+          Dữ liệu sạch là nền móng — nhóm xây dựng quy trình tự động lọc sạch lỗi, bổ sung giọng đọc và chia lại bài học vừa sức.
+        </p>
+
+        <div class="flow-row" style="margin-bottom:24px;">
+          <div class="flow-node">
+            <span class="tag" style="align-self:flex-start;">Bước 1</span>
+            <div style="font-weight:800;font-size:18px;">Làm sạch dữ liệu</div>
+            <div style="font-size:15px;color:var(--text-muted);line-height:1.45;">Loại bỏ ký tự thừa, tách rõ các từ có nhiều nghĩa/nhiều loại từ khác nhau.</div>
+          </div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-node">
+            <span class="tag sky" style="align-self:flex-start;">Bước 2</span>
+            <div style="font-weight:800;font-size:18px;">Gắn phát âm &amp; chủ đề</div>
+            <div style="font-size:15px;color:var(--text-muted);line-height:1.45;">Gắn đầy đủ giọng đọc chuẩn và sắp xếp lại từ vựng vào đúng chủ đề quen thuộc.</div>
+          </div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-node" style="border-color:#86efac;border-bottom-color:#16a34a;">
+            <span class="tag green" style="align-self:flex-start;">Bước 3</span>
+            <div style="font-weight:800;font-size:18px;">Chia bài vừa sức</div>
+            <div style="font-size:15px;color:var(--text-muted);line-height:1.45;">Mỗi bài giữ đúng <strong>15–18 từ</strong> để học vừa đủ, không bị quá tải trí nhớ.</div>
+          </div>
+        </div>
+
+        <div class="grid-3" style="margin-bottom:20px;">
+          <div class="card green" style="text-align:center;padding:22px;">
+            <div style="font-size:44px;font-weight:800;color:var(--green);">138</div>
+            <div style="font-size:16px;font-weight:700;color:var(--text-body);margin-top:4px;">Bài học từ A1 đến B2</div>
+          </div>
+          <div class="card sky" style="text-align:center;padding:22px;">
+            <div style="font-size:44px;font-weight:800;color:var(--sky);">2.303</div>
+            <div style="font-size:16px;font-weight:700;color:var(--text-body);margin-top:4px;">Thẻ từ vựng chuẩn hóa</div>
+          </div>
+          <div class="card indigo" style="text-align:center;padding:22px;">
+            <div style="font-size:44px;font-weight:800;color:var(--indigo);">4.537</div>
+            <div style="font-size:16px;font-weight:700;color:var(--text-body);margin-top:4px;">Đường dẫn giọng đọc chuẩn</div>
+          </div>
+        </div>
+
+        <div class="card" style="padding:16px 22px;display:flex;align-items:center;justify-content:space-between;background:#f0fdf4;border-color:#bbf7d0;">
+          <div style="font-size:16.5px;font-weight:700;color:var(--green-fg);">
+            ✓ Kết quả: Câu hỏi trắc nghiệm hợp lý hơn, lịch ôn tập chính xác hơn và AI tra cứu không bị nhầm nghĩa.
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 9: NÂNG CẤP WEB #2 GIAO DIỆN MỚI ==================== -->
+      <section class="slide" data-title="Nâng cấp Web #2: Lột xác giao diện học tập" data-part="Phần 3 · Nâng cấp Web">
+        <div class="slide-top">
+          <span class="eyebrow amber">Phần 3 · Nâng cấp nền tảng Web (2 / 3)</span>
+          <div class="brand-mini">
+            <span>LexiTag</span>
+            <span class="slide-num-pill">09 / 10</span>
+          </div>
+        </div>
+
+        <h2 class="slide-title">Lột xác giao diện — Tạo cảm hứng học mỗi ngày</h2>
+        <p class="slide-subtitle">
+          Thiết kế lại toàn bộ trang web theo hướng trực quan, sinh động cùng linh vật <strong>Mimi</strong> để giữ thói quen học đều đặn.
+        </p>
+
+        <div class="grid-2 flex-1">
+          <div class="card" style="background:#f8fafc;display:flex;flex-direction:column;justify-content:space-between;">
+            <div>
+              <span class="tag" style="background:#e2e8f0;color:#475569;margin-bottom:18px;">TRƯỚC ĐÂY · Bản đầu tiên</span>
+              <ul class="clean-list">
+                <li><span class="dot" style="background:#e2e8f0;color:#475569;">–</span><span>Giao diện dạng danh sách đơn giản, ít màu sắc và hiệu ứng phản hồi.</span></li>
+                <li><span class="dot" style="background:#e2e8f0;color:#475569;">–</span><span>Thiếu biểu đồ theo dõi tiến độ tuần và bảng xếp hạng tạo động lực.</span></li>
+                <li><span class="dot" style="background:#e2e8f0;color:#475569;">–</span><span>Lịch sử học, từ đã lưu và thông báo chưa được đồng bộ đầy đủ.</span></li>
+              </ul>
+            </div>
+            <div style="font-size:14.5px;color:var(--text-muted);padding-top:14px;border-top:1.5px dashed #cbd5e1;">
+              Đủ tính năng cơ bản nhưng khó giữ chân người học lâu dài.
+            </div>
+          </div>
+
+          <div class="card amber" style="background:linear-gradient(160deg,#ffffff 60%,#fffbeb 100%);display:flex;flex-direction:column;justify-content:space-between;">
+            <div>
+              <div style="display:flex;gap:8px;margin-bottom:18px;">
+                <span class="tag green">HIỆN TẠI · LexiTag mới</span>
+                <span class="tag amber">Linh vật Mimi</span>
+              </div>
+              <ul class="clean-list">
+                <li><span class="dot green">✓</span><span><strong>Giao diện thân thiện như Duolingo:</strong> nút bấm nổi rõ ràng, huy hiệu cấp độ A1–B2 và chế độ Sáng/Tối.</span></li>
+                <li><span class="dot amber">✓</span><span><strong>Giữ nhịp học mỗi ngày:</strong> biểu đồ tiến độ tuần, chuỗi ngày học liên tục, bảng xếp hạng và email nhắc học.</span></li>
+                <li><span class="dot sky">✓</span><span><strong>Đồng bộ theo tài khoản:</strong> xem lại lịch sử từng từ đã làm, lưu từ yêu thích và nhận thông báo tức thì.</span></li>
+              </ul>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 16px;border-radius:14px;background:#fff;border:1.5px solid #fde68a;margin-top:14px;">
+              <div style="display:flex;align-items:center;gap:12px;">
+                <img src="../font-end/web/public/mascot/orange/orange-streak.svg" alt="" style="height:44px;width:44px;" onerror="this.style.display='none'" />
+                <img src="../font-end/web/public/mascot/orange/orange-trophy.svg" alt="" style="height:44px;width:44px;" onerror="this.style.display='none'" />
+                <img src="../font-end/web/public/mascot/study/box-5.svg" alt="" style="height:40px;width:40px;" onerror="this.style.display='none'" />
+              </div>
+              <div style="font-size:14px;font-weight:800;color:var(--amber-fg);">Học nhẹ nhàng · Thấy rõ tiến bộ</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 10: NÂNG CẤP WEB #3 QUẢN TRỊ & ĐỘ HOÀN THIỆN ==================== -->
+      <section class="slide" data-title="Nâng cấp Web #3: Quản trị & Sẵn sàng vận hành" data-part="Phần 3 · Vận hành">
+        <div class="slide-top">
+          <span class="eyebrow violet">Phần 3 · Nâng cấp nền tảng Web (3 / 3)</span>
+          <div class="brand-mini">
+            <span>LexiTag</span>
+            <span class="slide-num-pill">10 / 10</span>
+          </div>
+        </div>
+
+        <h2 class="slide-title">Cổng quản trị &amp; Độ hoàn thiện sản phẩm</h2>
+        <p class="slide-subtitle">
+          Không chỉ phục vụ người học, hệ thống đã có đủ công cụ quản trị, hỗ trợ và kiểm thử để sẵn sàng chạy thực tế.
+        </p>
+
+        <div class="grid-2 flex-1">
+          <div class="card violet" style="display:flex;flex-direction:column;justify-content:space-between;">
+            <div>
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+                <h3 style="font-size:21px;">Cổng Quản trị (Admin)</h3>
+                <img src="../font-end/web/public/icons/admin-actions/mimi-admin.svg" alt="" style="height:42px;" onerror="this.style.display='none'" />
+              </div>
+              <ul class="clean-list">
+                <li><span class="dot violet">✓</span><span><strong>Quản lý nội dung dễ dàng:</strong> thêm, sửa, cập nhật từ vựng và bài học ngay trên web.</span></li>
+                <li><span class="dot violet">✓</span><span><strong>Hỗ trợ người học trực tiếp:</strong> tiếp nhận và phản hồi yêu cầu báo lỗi ngay trong hệ thống.</span></li>
+                <li><span class="dot violet">✓</span><span><strong>Theo dõi &amp; báo cáo:</strong> quản lý tài khoản, lịch sử thao tác và xuất file thống kê Excel.</span></li>
+              </ul>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
+              <span class="tag violet">Người dùng</span>
+              <span class="tag violet">Kho từ &amp; Bài học</span>
+              <span class="tag violet">Hỗ trợ</span>
+              <span class="tag violet">Báo cáo</span>
+            </div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:18px;">
+            <div class="card dark" style="flex:1;display:flex;flex-direction:column;justify-content:space-between;">
+              <div style="font-family:'Plus Jakarta Sans',sans-serif;font-weight:800;font-size:20px;color:#fff;">
+                Kiểm thử kỹ &amp; Dễ dàng triển khai
+              </div>
+              <div class="grid-3" style="gap:12px;margin:14px 0;">
+                <div style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.14);border-radius:14px;padding:14px;text-align:center;">
+                  <div style="font-size:28px;font-weight:800;color:#4ade80;">94+</div>
+                  <div style="font-size:12.5px;color:#cbd5e1;margin-top:3px;">Tính năng kết nối</div>
+                </div>
+                <div style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.14);border-radius:14px;padding:14px;text-align:center;">
+                  <div style="font-size:28px;font-weight:800;color:#38bdf8;">30</div>
+                  <div style="font-size:12.5px;color:#cbd5e1;margin-top:3px;">Bộ kiểm thử tự động</div>
+                </div>
+                <div style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.14);border-radius:14px;padding:14px;text-align:center;">
+                  <div style="font-size:28px;font-weight:800;color:#fbbf24;">1 lệnh</div>
+                  <div style="font-size:12.5px;color:#cbd5e1;margin-top:3px;">Chạy toàn hệ thống</div>
+                </div>
+              </div>
+              <div style="font-size:15px;color:#cbd5e1;line-height:1.55;">
+                • Đăng nhập nhanh bằng Google &amp; lấy lại mật khẩu bằng mã xác nhận qua email.<br/>
+                • Đóng gói trọn bộ bằng Docker giúp cài đặt và chạy thử đồng bộ trên mọi máy.
+              </div>
+            </div>
+
+            <div class="card green" style="padding:18px 22px;display:flex;align-items:center;justify-content:space-between;gap:14px;">
+              <div>
+                <div style="font-size:17px;font-weight:800;color:var(--text-main);">
+                  AI giải quyết đúng khó khăn · Giao diện thân thiện · Dễ vận hành
+                </div>
+              </div>
+              <span class="tag green" style="font-size:14px;padding:8px 14px;flex-shrink:0;">Mời trải nghiệm Demo →</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Bottom HUD -->
+  <footer id="hud">
+    <div class="hud-group">
+      <button class="hud-btn" id="btn-prev" title="Slide trước (←)">← Trước</button>
+      <span id="counter">01 / 10</span>
+      <button class="hud-btn primary" id="btn-next" title="Slide tiếp (→ / Space)">Tiếp →</button>
+    </div>
+
+    <div id="dots" aria-label="Chọn slide"></div>
+
+    <div class="hud-group">
+      <button class="hud-btn" id="btn-overview" title="Xem tổng quan (G)">Tổng quan (G)</button>
+      <button class="hud-btn" id="btn-full" title="Toàn màn hình (F)">Toàn màn hình (F)</button>
+      <button class="hud-btn" id="btn-print" title="Xuất PDF (Ctrl+P)">Xuất PDF</button>
+    </div>
+  </footer>
+
+  <div id="overview-modal">
+    <div class="ov-head">
+      <h2 style="color:#fff;font-size:22px;">Tổng quan 10 Slide — LexiTag</h2>
+      <button class="hud-btn" id="btn-close-ov">Đóng (Esc)</button>
+    </div>
+    <div class="ov-grid" id="ov-grid"></div>
+  </div>
+
+  <script>
+    (function () {
+      const stage = document.getElementById('stage');
+      const viewport = document.getElementById('deck-viewport');
+      const slides = Array.from(document.querySelectorAll('.slide'));
+      const dotsWrap = document.getElementById('dots');
+      const counter = document.getElementById('counter');
+      const progressLine = document.getElementById('progress-line');
+      const ovModal = document.getElementById('overview-modal');
+      const ovGrid = document.getElementById('ov-grid');
+
+      let current = 0;
+      const total = slides.length;
+
+      function fitStage() {
+        const vw = viewport.clientWidth - 24;
+        const vh = viewport.clientHeight - 24;
+        const scale = Math.min(vw / 1280, vh / 720, 1.35);
+        stage.style.transform = `scale(${Math.max(scale, 0.25)})`;
+      }
+
+      function renderDots() {
+        dotsWrap.innerHTML = '';
+        slides.forEach((_, idx) => {
+          const btn = document.createElement('button');
+          btn.className = 'hud-dot' + (idx === current ? ' active' : '');
+          btn.title = `Slide ${idx + 1}: ${slides[idx].dataset.title || ''}`;
+          btn.addEventListener('click', () => goTo(idx));
+          dotsWrap.appendChild(btn);
+        });
+      }
+
+      function renderOverview() {
+        ovGrid.innerHTML = '';
+        slides.forEach((s, idx) => {
+          const item = document.createElement('div');
+          item.className = 'ov-item' + (idx === current ? ' current' : '');
+          item.innerHTML = `
+            <div class="ov-num">SLIDE ${String(idx + 1).padStart(2, '0')}</div>
+            <div class="ov-title">${s.dataset.title || ''}</div>
+            <div class="ov-tag">${s.dataset.part || ''}</div>
+          `;
+          item.addEventListener('click', () => {
+            goTo(idx);
+            ovModal.classList.remove('open');
+          });
+          ovGrid.appendChild(item);
+        });
+      }
+
+      function goTo(index) {
+        const nextIdx = Math.max(0, Math.min(total - 1, index));
+        slides.forEach((s, i) => {
+          s.classList.remove('active', 'prev');
+          if (i === nextIdx) s.classList.add('active');
+          else if (i < nextIdx) s.classList.add('prev');
+        });
+        current = nextIdx;
+        counter.textContent = `${String(current + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')}`;
+        progressLine.style.width = `${((current + 1) / total) * 100}%`;
+        renderDots();
+        if (ovModal.classList.contains('open')) renderOverview();
+        history.replaceState(null, '', `#${current + 1}`);
+      }
+
+      document.getElementById('btn-prev').addEventListener('click', () => goTo(current - 1));
+      document.getElementById('btn-next').addEventListener('click', () => goTo(current + 1));
+      document.getElementById('btn-overview').addEventListener('click', () => {
+        ovModal.classList.toggle('open');
+        renderOverview();
+      });
+      document.getElementById('btn-close-ov').addEventListener('click', () => ovModal.classList.remove('open'));
+      document.getElementById('btn-print').addEventListener('click', () => window.print());
+      document.getElementById('btn-full').addEventListener('click', () => {
+        if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+        else document.exitFullscreen?.();
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') { ovModal.classList.remove('open'); return; }
+        if (e.key === 'g' || e.key === 'G') { ovModal.classList.toggle('open'); renderOverview(); return; }
+        if (e.key === 'f' || e.key === 'F') {
+          if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+          else document.exitFullscreen?.();
+          return;
+        }
+        if (ovModal.classList.contains('open')) return;
+        if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); goTo(current + 1); }
+        else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); goTo(current - 1); }
+        else if (e.key === 'Home') goTo(0);
+        else if (e.key === 'End') goTo(total - 1);
+      });
+
+      window.addEventListener('resize', fitStage);
+      fitStage();
+
+      const hashIdx = parseInt(location.hash.replace('#', ''), 10);
+      goTo(!isNaN(hashIdx) && hashIdx >= 1 && hashIdx <= total ? hashIdx - 1 : 0);
+    })();
+  </script>
+</body>
+</html>

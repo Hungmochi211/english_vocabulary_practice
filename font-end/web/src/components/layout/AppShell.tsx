@@ -383,7 +383,6 @@ function AppShellLayout() {
                 <button
                   type="button"
                   role="menuitem"
-                  data-no-click-sfx
                   onClick={() => {
                     const next = !sfxOn;
                     setSfxOn(next);
@@ -410,7 +409,6 @@ function AppShellLayout() {
                 </button>
                 <button
                   type="button"
-                  data-no-click-sfx
                   title="Nghe thử âm thanh Mimi"
                   onClick={() => {
                     if (!sfxOn) {

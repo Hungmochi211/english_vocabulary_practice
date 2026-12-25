@@ -46,12 +46,15 @@ export function SrsFlashcardStage({ item, onRate }: SrsFlashcardStageProps) {
   const [flipped, setFlipped] = useState(false);
 
   function toggleFlip() {
-    playSfx('flip');
     setFlipped((prev) => !prev);
   }
 
   function handleRate(rating: 1 | 2 | 3 | 4) {
-    playSfx(rating >= 3 ? 'correct' : rating === 1 ? 'retry' : 'click');
+    if (rating >= 3) {
+      playSfx('correct');
+    } else if (rating === 1) {
+      playSfx('retry');
+    }
     onRate(rating);
     setFlipped(false);
   }
@@ -108,7 +111,6 @@ export function SrsFlashcardStage({ item, onRate }: SrsFlashcardStageProps) {
           <div className="mt-7">
             <button
               type="button"
-              data-no-click-sfx
               onClick={toggleFlip}
               className="duo-btn-orange inline-flex items-center gap-2 rounded-2xl px-7 py-3.5 text-base font-extrabold"
             >

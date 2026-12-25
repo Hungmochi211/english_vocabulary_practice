@@ -565,7 +565,6 @@ export function PersonalLibraryPage() {
                           />
                           <button
                             type="button"
-                            data-no-click-sfx
                             onClick={() => void handleSyncEditingRow()}
                             disabled={syncingEdit || !editWord.trim()}
                             title="Tự động cập nhật loại từ, phiên âm & nghĩa theo từ vừa sửa"
@@ -695,7 +694,6 @@ export function PersonalLibraryPage() {
                         <div className="inline-flex items-center gap-1.5">
                           <button
                             type="button"
-                            data-no-click-sfx
                             onClick={() =>
                               window.dispatchEvent(
                                 new CustomEvent(OPEN_AI_SIDE_PANEL_EVENT, {

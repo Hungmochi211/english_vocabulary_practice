@@ -175,7 +175,6 @@ export function PersonalPracticePage() {
 
   function handleFlipCard() {
     if (!currentCard) return;
-    playSfx('flip');
     setFlipped((prev) => !prev);
     markCardViewed(currentCard.userReadingVocabId);
   }
@@ -409,7 +408,7 @@ export function PersonalPracticePage() {
                 Thẻ {cardIdx + 1} / {flashcards.length}
               </span>
               <div className="flex gap-2">
-                <button type="button" data-no-click-sfx onClick={handleFlipCard} className="plab-btn">
+                <button type="button" onClick={handleFlipCard} className="plab-btn">
                   <RotateCw className="h-4 w-4" />
                   <span>Lật thẻ</span>
                 </button>

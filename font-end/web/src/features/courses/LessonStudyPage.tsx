@@ -151,7 +151,6 @@ export function LessonStudyPage() {
 
   function handleFlipCard() {
     if (!currentVocab) return;
-    playSfx('flip');
     const nextFlipped = !isFlipped;
     setIsFlipped(nextFlipped);
     if (nextFlipped && !openedIds.includes(currentVocab.id)) {
@@ -374,7 +373,6 @@ export function LessonStudyPage() {
 
             <button
               type="button"
-              data-no-click-sfx
               onClick={handleFlipCard}
               className="duo-btn-orange inline-flex items-center gap-2 rounded-2xl px-7 py-3.5 text-base font-extrabold"
             >

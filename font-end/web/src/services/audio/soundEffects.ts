@@ -2,8 +2,6 @@ const SFX_STORAGE_KEY = 'lexitag_sfx_enabled_v1';
 const SFX_VOLUME_KEY = 'lexitag_sfx_volume_v1';
 
 export type SoundEffectKind =
-  | 'click'
-  | 'flip'
   | 'xp'
   | 'mimi'
   | 'reply'
@@ -24,8 +22,6 @@ interface SoundSpec {
 }
 
 const SOUND_MAP: Record<SoundEffectKind, SoundSpec> = {
-  click: { src: '/sounds/click.mp3', gain: 1.6 },
-  flip: { src: '/sounds/flip.mp3', gain: 1.85 },
   xp: { src: '/sounds/xp.mp3', gain: 2.4 },
   mimi: { src: '/sounds/mimi.mp3', gain: 2.5 },
   reply: { src: '/sounds/reply.mp3', gain: 3.2 },
@@ -47,7 +43,6 @@ const inflightDecodes = new Map<string, Promise<AudioBuffer | null>>();
 const htmlAudioPool = new Map<string, HTMLAudioElement>();
 let listenersBound = false;
 let prefetched = false;
-let lastClickMs = 0;
 
 function isTestEnv(): boolean {
   return (
@@ -183,31 +178,6 @@ function playViaHtmlAudio(src: string, master: number): void {
   }
 }
 
-function shouldPlayGlobalClick(target: EventTarget | null): boolean {
-  if (!(target instanceof Element)) return false;
-  const btn = target.closest('button, [role="tab"], a[href]');
-  if (!btn) return false;
-  if (btn.hasAttribute('disabled') || btn.getAttribute('aria-disabled') === 'true') return false;
-  if (btn.closest('[data-no-click-sfx]')) return false;
-
-  const label = (
-    btn.getAttribute('aria-label') ||
-    btn.getAttribute('title') ||
-    btn.textContent ||
-    ''
-  ).toLowerCase();
-  if (
-    label.includes('nghe phát âm') ||
-    label.includes('nghe 1×') ||
-    label.includes('chậm 0,7×') ||
-    label.includes('phát âm')
-  ) {
-    return false;
-  }
-
-  return true;
-}
-
 function bindListeners(): void {
   if (listenersBound || typeof window === 'undefined' || isTestEnv()) return;
   listenersBound = true;
@@ -230,19 +200,6 @@ function bindListeners(): void {
 
   window.addEventListener('pointerdown', unlock, { capture: true, passive: true });
   window.addEventListener('keydown', unlock, { capture: true, passive: true });
-
-  window.addEventListener(
-    'click',
-    (ev) => {
-      if (!isSfxEnabled()) return;
-      if (!shouldPlayGlobalClick(ev.target)) return;
-      const now = Date.now();
-      if (now - lastClickMs < 90) return;
-      lastClickMs = now;
-      playSfx('click');
-    },
-    { capture: true, passive: true },
-  );
 }
 
 bindListeners();

@@ -349,7 +349,7 @@ export function PracticeLabVocabCard({
   }
 
   const audioBar = (
-    <div className="plab-audio" data-no-click-sfx>
+    <div className="plab-audio">
       <button
         type="button"
         onClick={() => handlePlay(1)}

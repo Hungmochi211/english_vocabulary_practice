@@ -300,7 +300,6 @@ export function AiSidePanel({ docked = true, contextHints }: AiSidePanelProps) {
     return (
       <button
         type="button"
-        data-no-click-sfx
         onClick={() => setOpen(true)}
         aria-label="Mở bảng Hỏi Mimi AI"
         title="Hỏi Mimi AI"

@@ -7,6 +7,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { Vocabulary } from '../../vocabulary/entities/vocabulary.entity';
 import { gradeTextAnswer, normalizeAnswer } from '../../algorithm/damerau-levenshtein.util';
+import { maskWordInExample } from '../../algorithm/distractor.service';
 import { fisherYatesShuffle } from '../../algorithm/fisher-yates.util';
 import {
   QualityRating,
@@ -90,8 +91,11 @@ export interface PracticeQuestion {
   prompt: string;
   partOfSpeech: string;
   phonetic: string;
+  vietnameseMeaning: string;
   contextSentence: string | null;
+  clozeSentence: string | null;
   audioUrl: string | null;
+  spokenWord?: string;
   options?: string[];
 }
 
@@ -212,20 +216,22 @@ export class PersonalPracticeService {
       audioUrl: v.audioUrl,
     }));
 
-    // Build application exercises: cycle through MCQ, typing, dictation (strictly audioUrl-only for dictation)
+    // Build application exercises respecting requested full-lesson practiceMode (FR-009)
+    const requestedMode = dto.practiceMode ?? 'mixed';
     const questions: PracticeQuestion[] = [];
     for (let i = 0; i < orderedVocabs.length; i++) {
       const vocab = orderedVocabs[i];
       const preferred: PersonalExerciseType =
-        i % 3 === 0 ? 'multiple_choice' : i % 3 === 1 ? 'typing' : 'dictation';
+        requestedMode === 'multiple_choice' || requestedMode === 'typing' || requestedMode === 'dictation'
+          ? requestedMode
+          : i % 3 === 0
+            ? 'multiple_choice'
+            : i % 3 === 1
+              ? 'typing'
+              : 'dictation';
 
       let chosenType: PersonalExerciseType = preferred;
       let options: string[] | undefined;
-
-      // Dictation strictly requires standard audioUrl (FR-009c)
-      if (chosenType === 'dictation' && !vocab.audioUrl) {
-        chosenType = 'typing';
-      }
 
       if (chosenType === 'multiple_choice') {
         const distractors = await this.selectStrictDistractors(vocab);
@@ -236,6 +242,11 @@ export class PersonalPracticeService {
           chosenType = 'typing';
         }
       }
+
+      const rawContext = vocab.latestContextSentence?.trim() || null;
+      const maskedCloze = rawContext ? maskWordInExample(rawContext, vocab.word) : null;
+      const clozeSentence =
+        maskedCloze && maskedCloze.includes('_____') ? maskedCloze : null;
 
       questions.push({
         userReadingVocabId: vocab.id,
@@ -248,8 +259,11 @@ export class PersonalPracticeService {
               : vocab.vietnameseMeaning,
         partOfSpeech: vocab.partOfSpeech,
         phonetic: vocab.phonetic,
-        contextSentence: vocab.latestContextSentence,
+        vietnameseMeaning: vocab.vietnameseMeaning,
+        contextSentence: rawContext,
+        clozeSentence,
         audioUrl: vocab.audioUrl,
+        spokenWord: chosenType === 'dictation' ? vocab.word : undefined,
         options,
       });
     }

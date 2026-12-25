@@ -46,6 +46,7 @@ export class ReadingImportController {
       user.id,
       file,
       dto.targetLevel ?? 'B1',
+      dto.importKind ?? 'auto',
     );
   }
 

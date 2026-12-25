@@ -10,10 +10,13 @@ import type {
   CefrLevel,
   LessonProgressItem,
   PaginatedData,
+  PracticeMode,
   QuizAnswerSubmission,
   QuizAttemptStart,
   QuizSubmitResult,
 } from '@/types/models';
+
+export type LessonPracticeModeOption = 'mixed' | PracticeMode;
 
 export interface LearningLessonsFilter {
   level?: CefrLevel | '';
@@ -46,8 +49,25 @@ export const learningApi = {
     return normalizeLessonProgress(raw, lessonId);
   },
 
-  async startLessonPractice(lessonId: number): Promise<QuizAttemptStart> {
-    const raw = await httpClient.post<unknown>(`/learning/lessons/${lessonId}/practice/start`);
+  async startLessonPractice(
+    lessonId: number,
+    practiceMode: LessonPracticeModeOption = 'mixed',
+  ): Promise<QuizAttemptStart> {
+    const raw = await httpClient.post<unknown>(`/learning/lessons/${lessonId}/practice/start`, {
+      practiceMode,
+    });
+    return normalizeQuizAttemptStart(raw);
+  },
+
+  async switchPracticeMode(
+    attemptId: number,
+    practiceMode: LessonPracticeModeOption,
+    lockedVocabularyIds: number[] = [],
+  ): Promise<QuizAttemptStart> {
+    const raw = await httpClient.patch<unknown>(`/learning/quizzes/${attemptId}/mode`, {
+      practiceMode,
+      lockedVocabularyIds,
+    });
     return normalizeQuizAttemptStart(raw);
   },
 

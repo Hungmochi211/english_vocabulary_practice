@@ -150,11 +150,39 @@ describe('PersonalPracticeService (US3)', () => {
       expect.objectContaining({ where: { partOfSpeech: 'v.', topicId: 2 } }),
     );
 
-    // #2 (resilient): preferred dictation but audioUrl is null -> must fallback to typing
-    expect(session.questions[2].exerciseType).toBe('typing');
+    // #2 (resilient): mixed mode allows dictation with TTS fallback when audioUrl is null (FR-009c)
+    expect(session.questions[2].exerciseType).toBe('dictation');
+    expect(session.questions[2].spokenWord).toBe('resilient');
+
+    // #1 (policy): typing mode includes clozeSentence with masked blank
+    expect(session.questions[1].exerciseType).toBe('typing');
+    expect(session.questions[1].clozeSentence).toContain('_____');
 
     // #3 (rareterm): preferred multiple_choice (3 % 3 === 0) but <3 distractors -> must fallback to typing
     expect(session.questions[3].exerciseType).toBe('typing');
+
+    // Explicit full-lesson practiceMode = 'dictation' -> all 4 questions are dictation
+    const dictSession = await service.createPracticeSession(10, {
+      vocabIds: [1, 2, 3, 4],
+      practiceMode: 'dictation',
+    });
+    expect(dictSession.questions).toHaveLength(4);
+    expect(dictSession.questions.every((q) => q.exerciseType === 'dictation')).toBe(true);
+    expect(dictSession.questions.map((q) => q.spokenWord)).toEqual([
+      'mitigate',
+      'policy',
+      'resilient',
+      'rareterm',
+    ]);
+
+    // Explicit full-lesson practiceMode = 'typing' -> all 4 questions are typing (fill-in-blank)
+    const typingSession = await service.createPracticeSession(10, {
+      vocabIds: [1, 2, 3, 4],
+      practiceMode: 'typing',
+    });
+    expect(typingSession.questions).toHaveLength(4);
+    expect(typingSession.questions.every((q) => q.exerciseType === 'typing')).toBe(true);
+    expect(typingSession.questions[0].clozeSentence).toContain('_____');
   });
 
   it('grades typing near-match (distance <= 1) as countsAsCorrect=true, updates SM-2, and handles mid-session deleted word safely', async () => {

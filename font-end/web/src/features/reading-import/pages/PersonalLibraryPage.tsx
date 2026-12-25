@@ -2,17 +2,18 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   BookOpenCheck,
-  Bot,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Edit3,
   Loader2,
-  Plus,
   PlusCircle,
   RefreshCw,
   Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
+import { OPEN_AI_SIDE_PANEL_EVENT } from '@/components/ai/AiSidePanel';
 import { readingImportApi } from '../api/readingImportApi';
 import { LibraryFilterBar } from '../components/LibraryFilterBar';
 import { ExportDropdown } from '../components/ExportDropdown';
@@ -31,6 +32,31 @@ const STATUS_BADGE: Record<ReviewStatus, { label: string; cls: string }> = {
   learning: { label: 'Đang học', cls: 'bg-sky-100 text-sky-800' },
   mastered: { label: 'Đã thuộc', cls: 'bg-emerald-100 text-emerald-800' },
 };
+
+const SOURCE_TYPE_META: Record<string, string> = {
+  image: 'Ảnh',
+  pdf: 'PDF',
+  docx: 'Word',
+  txt: 'TXT',
+  xlsx: 'Excel',
+  csv: 'CSV',
+};
+
+const PAGE_SIZE_OPTIONS = [20, 50, 100] as const;
+
+function buildVisiblePages(current: number, totalPages: number): Array<number | 'ellipsis'> {
+  if (totalPages <= 7) {
+    return Array.from({ length: totalPages }, (_, i) => i + 1);
+  }
+  const pages: Array<number | 'ellipsis'> = [1];
+  const left = Math.max(2, current - 1);
+  const right = Math.min(totalPages - 1, current + 1);
+  if (left > 2) pages.push('ellipsis');
+  for (let p = left; p <= right; p += 1) pages.push(p);
+  if (right < totalPages - 1) pages.push('ellipsis');
+  pages.push(totalPages);
+  return pages;
+}
 
 export function PersonalLibraryPage() {
   const [searchParams] = useSearchParams();
@@ -93,6 +119,13 @@ export function PersonalLibraryPage() {
         readingImportApi.listPersonalVocabularies(filters),
       ]);
       setSets(setList);
+      const currentPage = filters.page ?? 1;
+      const currentLimit = filters.limit ?? 20;
+      const maxPage = Math.max(1, Math.ceil(vocabPage.total / currentLimit));
+      if (vocabPage.items.length === 0 && currentPage > maxPage) {
+        setFilters((prev) => ({ ...prev, page: maxPage }));
+        return;
+      }
       setRows(vocabPage.items);
       setTotal(vocabPage.total);
     } catch (err) {
@@ -306,13 +339,13 @@ export function PersonalLibraryPage() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-5 py-2">
-      <header className="flex flex-wrap items-center justify-between gap-3">
+      <header className="flex flex-col gap-y-5">
         <div>
           <h1 className="font-heading text-2xl font-extrabold text-slate-900 sm:text-3xl">
             Thư viện Từ vựng Cá nhân
           </h1>
           <p className="text-sm font-medium text-slate-600">
-            Quản lý {total} từ đã trích xuất hoặc nhập thủ công, học theo chu trình SM-2 và xuất bảng ra Word, Excel, PDF bất cứ lúc nào.
+            Quản lý {total} từ đã trích xuất hoặc nhập thủ công.
           </p>
         </div>
 
@@ -332,10 +365,18 @@ export function PersonalLibraryPage() {
 
           <Link
             to="/ai-chat?tab=import"
-            className="inline-flex items-center gap-1.5 rounded-2xl border-2 border-slate-200 bg-white px-4 py-2 text-sm font-extrabold text-slate-800 hover:bg-slate-50"
+            className="inline-flex items-center gap-2 rounded-2xl border-2 border-slate-200 bg-white px-4 py-2 text-sm font-extrabold text-slate-800 hover:bg-slate-50"
           >
-            <Plus className="h-4 w-4" />
-            <span>Nhập bài đọc mới</span>
+            <img
+              src="/icons/hub/import.svg"
+              alt=""
+              aria-hidden="true"
+              width={20}
+              height={20}
+              draggable={false}
+              className="h-5 w-5 shrink-0 select-none object-contain"
+            />
+            <span>Nhập tài liệu mới</span>
           </Link>
 
           <ExportDropdown
@@ -346,93 +387,132 @@ export function PersonalLibraryPage() {
         </div>
       </header>
 
-      {/* Source Sets Quick Chips */}
-      {sets.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {sets.map((s) => (
-            <div
-              key={s.id}
-              className="inline-flex items-center gap-2 rounded-2xl border-2 border-slate-200 bg-white px-3 py-1.5 text-xs font-extrabold text-slate-700"
-            >
-              {renamingSetId === s.id ? (
-                <>
+      {/* Compact Reading Set Dropdown + Prominent Study CTA */}
+      {sets.length > 0 && (() => {
+        const selectedSet = sets.find((s) => s.id === filters.importSetId) ?? null;
+        const manageableSet = selectedSet ?? (sets.length === 1 ? sets[0] : null);
+
+        return (
+          <section
+            aria-label="Chọn bộ tài liệu để lọc và học"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-[#BAE6FD] bg-[#F0F9FF]/80 px-4 py-3 shadow-xs"
+          >
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
+              <div className="flex items-center gap-2">
+                <img
+                  src="/icons/hub/library.svg"
+                  alt=""
+                  aria-hidden="true"
+                  width={22}
+                  height={22}
+                  draggable={false}
+                  className="h-5.5 w-5.5 shrink-0 select-none object-contain"
+                />
+                <span className="text-sm font-extrabold text-slate-800 whitespace-nowrap">
+                  Bộ tài liệu ({sets.length}):
+                </span>
+              </div>
+
+              {manageableSet && renamingSetId === manageableSet.id ? (
+                <div className="flex min-w-[220px] flex-1 items-center gap-1.5 sm:max-w-md">
                   <input
                     type="text"
                     aria-label="Đổi tên bộ tài liệu"
                     value={renameTitle}
                     onChange={(e) => setRenameTitle(e.target.value)}
-                    className="w-40 rounded-lg border border-slate-300 px-2 py-0.5 text-xs font-bold"
+                    className="min-w-0 flex-1 rounded-xl border-2 border-[#38BDF8] bg-white px-3 py-1.5 text-sm font-bold text-slate-900 focus:outline-none"
                   />
                   <button
                     type="button"
                     aria-label="Lưu tên bộ"
-                    onClick={() => handleRenameSet(s.id)}
-                    className="cursor-pointer text-emerald-600"
+                    onClick={() => handleRenameSet(manageableSet.id)}
+                    className="cursor-pointer rounded-xl bg-emerald-600 p-2 text-white hover:bg-emerald-700"
                   >
-                    <Check className="h-3.5 w-3.5" />
+                    <Check className="h-4 w-4" />
                   </button>
                   <button
                     type="button"
                     aria-label="Hủy đổi tên"
                     onClick={() => setRenamingSetId(null)}
-                    className="cursor-pointer text-slate-400"
+                    className="cursor-pointer rounded-xl bg-slate-200 p-2 text-slate-700 hover:bg-slate-300"
                   >
-                    <X className="h-3.5 w-3.5" />
+                    <X className="h-4 w-4" />
                   </button>
-                </>
+                </div>
               ) : (
-                <>
-                  <button
-                    type="button"
-                    onClick={() =>
+                <div className="flex min-w-[220px] flex-1 items-center gap-1.5 sm:max-w-lg">
+                  <select
+                    aria-label="Lọc theo bài đọc nguồn"
+                    value={filters.importSetId ?? ''}
+                    onChange={(e) => {
+                      setRenamingSetId(null);
                       setFilters((prev) => ({
                         ...prev,
-                        importSetId: prev.importSetId === s.id ? undefined : s.id,
+                        importSetId: e.target.value ? Number(e.target.value) : undefined,
                         page: 1,
-                      }))
-                    }
-                    className={`cursor-pointer ${
-                      filters.importSetId === s.id ? 'text-[#1899D6] underline' : ''
-                    }`}
-                  >
-                    {s.sourceTitle} ({s.savedWordCount})
-                  </button>
-                  <Link
-                    to={`/personal-library/practice?setId=${s.id}`}
-                    title="Học ngay bộ này"
-                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2 py-0.5 text-emerald-700 hover:bg-emerald-100"
-                  >
-                    <BookOpenCheck className="h-3 w-3" />
-                    <span>Học</span>
-                  </Link>
-                  <button
-                    type="button"
-                    aria-label={`Đổi tên bộ ${s.sourceTitle}`}
-                    onClick={() => {
-                      setRenamingSetId(s.id);
-                      setRenameTitle(s.sourceTitle);
+                      }));
                     }}
-                    className="cursor-pointer text-slate-400 hover:text-slate-700"
+                    className="min-w-0 flex-1 cursor-pointer rounded-xl border-2 border-slate-200 bg-white px-3 py-2 text-sm font-extrabold text-slate-900 focus:border-[#1CB0F6] focus:outline-none"
                   >
-                    <Edit3 className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Xóa bộ ${s.sourceTitle}`}
-                    title="Xóa bộ tài liệu..."
-                    onClick={() => requestDeleteSet(s)}
-                    className="cursor-pointer text-slate-400 hover:text-rose-600"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </>
+                    <option value="">Tất cả bộ tài liệu ({sets.length} bộ)</option>
+                    {sets.map((s) => {
+                      const typeLabel = SOURCE_TYPE_META[s.sourceType] ?? s.sourceType.toUpperCase();
+                      return (
+                        <option key={s.id} value={s.id}>
+                          {s.sourceTitle} ({s.savedWordCount} từ · {typeLabel})
+                        </option>
+                      );
+                    })}
+                  </select>
+
+                  {manageableSet && (
+                    <>
+                      <button
+                        type="button"
+                        aria-label={`Đổi tên bộ ${manageableSet.sourceTitle}`}
+                        title={`Đổi tên bộ "${manageableSet.sourceTitle}"`}
+                        onClick={() => {
+                          setRenamingSetId(manageableSet.id);
+                          setRenameTitle(manageableSet.sourceTitle);
+                        }}
+                        className="cursor-pointer rounded-xl border-2 border-slate-200 bg-white p-2 text-slate-500 transition hover:border-slate-300 hover:text-slate-900"
+                      >
+                        <Edit3 className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Xóa bộ ${manageableSet.sourceTitle}`}
+                        title={`Xóa bộ "${manageableSet.sourceTitle}"`}
+                        onClick={() => requestDeleteSet(manageableSet)}
+                        className="cursor-pointer rounded-xl border-2 border-slate-200 bg-white p-2 text-slate-500 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </>
+                  )}
+                </div>
               )}
             </div>
-          ))}
-        </div>
-      )}
 
-      <LibraryFilterBar filters={filters} sets={sets} onChange={setFilters} />
+            {selectedSet && selectedSet.savedWordCount > 0 ? (
+              <Link
+                to={`/personal-library/practice?setId=${selectedSet.id}`}
+                title={`Bắt đầu học bộ "${selectedSet.sourceTitle}"`}
+                className="inline-flex shrink-0 items-center gap-2 rounded-2xl border-b-4 border-[#46A302] bg-[#58CC02] px-5 py-2.5 text-sm font-extrabold text-white shadow-sm transition hover:brightness-105 active:translate-y-0.5 active:border-b-2"
+              >
+                <BookOpenCheck className="h-5 w-5 shrink-0" />
+                <span>Học bộ này ({selectedSet.savedWordCount} từ)</span>
+              </Link>
+            ) : (
+              <span className="text-xs font-bold text-slate-500">
+                Chọn một bộ tài liệu để bắt đầu học
+              </span>
+            )}
+          </section>
+        );
+      })()}
+
+      <LibraryFilterBar filters={filters} onChange={setFilters} />
 
       {error && (
         <div
@@ -611,15 +691,32 @@ export function PersonalLibraryPage() {
                           </button>
                         </div>
                       ) : (
-                        <div className="inline-flex gap-1.5">
-                          <Link
-                            to={`/ai-chat?tab=chat&prompt=${encodeURIComponent(`Giải thích chi tiết từ "${row.word}" (${row.partOfSpeech}) và đặt 2 câu ví dụ dễ nhớ`)}`}
-                            title={`Hỏi Trợ lý AI về "${row.word}"`}
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              window.dispatchEvent(
+                                new CustomEvent(OPEN_AI_SIDE_PANEL_EVENT, {
+                                  detail: {
+                                    prompt: `Giải thích chi tiết từ "${row.word}" (${row.partOfSpeech}) và đặt 2 câu ví dụ dễ nhớ`,
+                                  },
+                                }),
+                              )
+                            }
+                            title={`Hỏi Mimi về "${row.word}"`}
                             aria-label={`Hỏi AI về từ ${row.word}`}
-                            className="rounded-lg p-1.5 text-purple-600 hover:bg-purple-50 hover:text-purple-800"
+                            className="cursor-pointer rounded-lg p-1 transition hover:bg-sky-50"
                           >
-                            <Bot className="h-4 w-4" />
-                          </Link>
+                            <img
+                              src="/icons/hub/mimi-ai.svg?v=2"
+                              alt=""
+                              aria-hidden="true"
+                              width={24}
+                              height={24}
+                              draggable={false}
+                              className="h-6 w-6 shrink-0 select-none object-contain"
+                            />
+                          </button>
                           <button
                             type="button"
                             aria-label={`Sửa từ ${row.word}`}
@@ -644,6 +741,109 @@ export function PersonalLibraryPage() {
               })}
             </tbody>
           </table>
+
+          {(() => {
+            const currentPage = filters.page ?? 1;
+            const currentLimit = filters.limit ?? 20;
+            const totalPages = Math.max(1, Math.ceil(total / currentLimit));
+            const startItem = total === 0 ? 0 : (currentPage - 1) * currentLimit + 1;
+            const endItem = Math.min(total, (currentPage - 1) * currentLimit + rows.length);
+            const pageItems = buildVisiblePages(currentPage, totalPages);
+
+            return (
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50/70 px-4 py-3">
+                <div className="flex flex-wrap items-center gap-3 text-xs font-bold text-slate-600">
+                  <span>
+                    Đang xem <strong className="text-slate-900">{startItem}–{endItem}</strong> /{' '}
+                    <strong className="text-slate-900">{total}</strong> từ
+                  </span>
+                  <label className="inline-flex items-center gap-1.5">
+                    <span>Hiển thị</span>
+                    <select
+                      aria-label="Số từ mỗi trang"
+                      value={currentLimit}
+                      onChange={(e) =>
+                        setFilters((prev) => ({
+                          ...prev,
+                          limit: Number(e.target.value),
+                          page: 1,
+                        }))
+                      }
+                      className="cursor-pointer rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-extrabold text-slate-800 focus:border-[#1CB0F6] focus:outline-none"
+                    >
+                      {PAGE_SIZE_OPTIONS.map((size) => (
+                        <option key={size} value={size}>
+                          {size} từ / trang
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+
+                {totalPages > 1 && (
+                  <nav aria-label="Phân trang thư viện từ vựng" className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={currentPage <= 1}
+                      onClick={() =>
+                        setFilters((prev) => ({
+                          ...prev,
+                          page: Math.max(1, (prev.page ?? 1) - 1),
+                        }))
+                      }
+                      aria-label="Trang trước"
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-extrabold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45"
+                    >
+                      <ChevronLeft className="h-3.5 w-3.5" />
+                      <span>Trước</span>
+                    </button>
+
+                    {pageItems.map((item, idx) =>
+                      item === 'ellipsis' ? (
+                        <span
+                          key={`ellipsis-${idx}`}
+                          className="px-1.5 text-xs font-extrabold text-slate-400"
+                        >
+                          …
+                        </span>
+                      ) : (
+                        <button
+                          key={item}
+                          type="button"
+                          aria-label={`Trang ${item}`}
+                          aria-current={item === currentPage ? 'page' : undefined}
+                          onClick={() => setFilters((prev) => ({ ...prev, page: item }))}
+                          className={`min-w-[32px] cursor-pointer rounded-xl border px-2.5 py-1.5 text-xs font-extrabold transition ${
+                            item === currentPage
+                              ? 'border-[#38BDF8] bg-[#DDF4FF] text-[#0369A1]'
+                              : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+                          }`}
+                        >
+                          {item}
+                        </button>
+                      ),
+                    )}
+
+                    <button
+                      type="button"
+                      disabled={currentPage >= totalPages}
+                      onClick={() =>
+                        setFilters((prev) => ({
+                          ...prev,
+                          page: Math.min(totalPages, (prev.page ?? 1) + 1),
+                        }))
+                      }
+                      aria-label="Trang sau"
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-extrabold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45"
+                    >
+                      <span>Sau</span>
+                      <ChevronRight className="h-3.5 w-3.5" />
+                    </button>
+                  </nav>
+                )}
+              </div>
+            );
+          })()}
         </div>
       )}
 

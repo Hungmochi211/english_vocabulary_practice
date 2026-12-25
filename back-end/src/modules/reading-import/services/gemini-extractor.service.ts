@@ -20,6 +20,7 @@ export interface RawExtractedWord {
 
 export interface RawExtractionPayload {
   suggestedTitle: string;
+  detectedImportKind?: 'reading_passage' | 'vocabulary_list';
   warnings: string[];
   annotated: RawExtractedWord[];
   suggested: RawExtractedWord[];
@@ -30,6 +31,7 @@ export interface MultimodalExtractionInput {
   mimeType: string;
   targetLevel: string;
   topicCodes: string[];
+  importKind?: 'auto' | 'reading_passage' | 'vocabulary_list';
 }
 
 export interface TextExtractionInput {
@@ -38,6 +40,7 @@ export interface TextExtractionInput {
   targetLevel: string;
   topicCodes: string[];
   allowAnnotated: boolean;
+  importKind?: 'auto' | 'reading_passage' | 'vocabulary_list';
 }
 
 interface OpenRouterRuntimeConfig {
@@ -163,6 +166,7 @@ function buildResponseSchema() {
     type: Type.OBJECT,
     properties: {
       suggestedTitle: { type: Type.STRING },
+      detectedImportKind: { type: Type.STRING, description: 'Either reading_passage or vocabulary_list' },
       warnings: { type: Type.ARRAY, items: { type: Type.STRING } },
       annotated: { type: Type.ARRAY, items: buildItemSchema() },
       suggested: { type: Type.ARRAY, items: buildItemSchema() },
@@ -173,7 +177,7 @@ function buildResponseSchema() {
 
 const COMPACT_JSON_INSTRUCTION = [
   'Output STRICT MINIFIED single-line JSON (no markdown fences, no indentation, no newlines).',
-  'Exact compact schema: {"title":"short reading title","w":[],"a":[{"w":"lowercase lemma","p":"n.|v.|adj.|adv.|prep.|conj.|modal v.","t":"topicCode","m":"short vi meaning <=45 chars","ph":"/ipa/","n":"handwritten note or null","s":"short sentence <=100 chars","c":0.95}],"g":[...same item fields...]}',
+  'Exact compact schema: {"title":"short title","kind":"reading_passage|vocabulary_list","w":[],"a":[{"w":"lowercase lemma","p":"n.|v.|adj.|adv.|prep.|conj.|modal v.","t":"topicCode","m":"short vi meaning <=45 chars","ph":"/ipa/","n":"user note or null","s":"short English sentence containing the word <=100 chars","c":0.95}],"g":[...same item fields...]}',
   'Leave "w" as [] unless a section is blurry (never echo placeholder text).',
 ].join('\n');
 
@@ -387,6 +391,13 @@ export class GeminiExtractorService {
       .slice(0, 10);
 
     const rawTitle = parsed.suggestedTitle ?? parsed.title;
+    const rawKind = parsed.detectedImportKind ?? parsed.kind;
+    const detectedImportKind: 'reading_passage' | 'vocabulary_list' | undefined =
+      rawKind === 'vocabulary_list'
+        ? 'vocabulary_list'
+        : rawKind === 'reading_passage'
+          ? 'reading_passage'
+          : undefined;
     const rawAnnotated = parsed.annotated ?? parsed.a;
     const rawSuggested = parsed.suggested ?? parsed.g;
 
@@ -394,7 +405,10 @@ export class GeminiExtractorService {
       suggestedTitle:
         typeof rawTitle === 'string' && rawTitle.trim()
           ? rawTitle.trim().slice(0, 200)
-          : 'Bài đọc tiếng Anh',
+          : detectedImportKind === 'vocabulary_list'
+            ? 'Danh sách từ vựng tiếng Anh'
+            : 'Bài đọc tiếng Anh',
+      detectedImportKind,
       warnings,
       annotated: allowAnnotated ? sanitizeRawList(rawAnnotated, 100) : [],
       suggested: sanitizeRawList(rawSuggested, MAX_SUGGESTED_WORDS),
@@ -488,17 +502,43 @@ export class GeminiExtractorService {
     }
 
     const topicList = input.topicCodes.join(', ');
-    const prompt = [
+    const importKind = input.importKind ?? 'auto';
+    const promptLines = [
       'You are a fast, precise English vocabulary extractor for Vietnamese learners.',
-      'Analyze the provided English reading image or PDF (1 to 5 pages).',
-      '1. `a` (max 20 items): FIRST scan the ENTIRE page from top to bottom margin (including passage annotations, inline notes, right margin, and bottom margin) for EVERY handwritten English-Vietnamese vocabulary note (e.g. "word: nghĩa", "word = synonym: nghĩa", or Vietnamese meaning written above/below an underlined English word) and include ALL of them with the exact handwritten Vietnamese note in `n`. Cross-check English spelling against the printed passage (fix handwriting OCR typos like "uneath" -> "unearth"). Then add remaining underlined real vocabulary words if space remains. STRICTLY EXCLUDE proper nouns (cities/countries/names like London, Paris, New York, Europe), numbers/years (450, 1900, 8000), test-taking strategy notes (e.g. "key word", "B1: gạch chân..."), and stop-words.',
-      `2. \`g\` (8 to 10 items, max ${MAX_SUGGESTED_WORDS}): High-value academic/content vocabulary from the passage STRICTLY NOT already in \`a\`, tailored to target level ${describeTargetLevel(input.targetLevel)}; exclude proper nouns, numbers, and stop-words.`,
+    ];
+
+    if (importKind === 'vocabulary_list') {
+      promptLines.push(
+        'The uploaded image or PDF is a VOCABULARY LIST / TABLE / FLASHCARD SHEET / NOTEBOOK (no underlines required).',
+        'Set `kind` to `"vocabulary_list"`.',
+        '1. `a` (up to 100 items): Extract EVERY English vocabulary word/phrase listed in the table, numbered list, or notebook. Skip table headers (STT, Word, Meaning, Loại từ...), row numbers, and decorative symbols. Keep any visible Vietnamese meaning in `m` and extra remarks in `n`. If IPA (`ph`), part of speech (`p`), Vietnamese meaning (`m`), or a short natural English context sentence (`s` containing the word) is missing in the image, fill them accurately.',
+        '2. Leave `g` as `[]`.',
+      );
+    } else if (importKind === 'reading_passage') {
+      promptLines.push(
+        'Analyze the provided English reading passage image or PDF (1 to 5 pages). Set `kind` to `"reading_passage"`.',
+        '1. `a` (max 20 items): FIRST scan the ENTIRE page from top to bottom margin (including passage annotations, inline notes, right margin, and bottom margin) for EVERY handwritten English-Vietnamese vocabulary note (e.g. "word: nghĩa", "word = synonym: nghĩa", or Vietnamese meaning written above/below an underlined English word) and include ALL of them with the exact handwritten Vietnamese note in `n`. Cross-check English spelling against the printed passage (fix handwriting OCR typos like "uneath" -> "unearth"). Then add remaining underlined real vocabulary words if space remains. STRICTLY EXCLUDE proper nouns (cities/countries/names like London, Paris, New York, Europe), numbers/years (450, 1900, 8000), test-taking strategy notes (e.g. "key word", "B1: gạch chân..."), and stop-words.',
+        `2. \`g\` (8 to 10 items, max ${MAX_SUGGESTED_WORDS}): High-value academic/content vocabulary from the passage STRICTLY NOT already in \`a\`, tailored to target level ${describeTargetLevel(input.targetLevel)}; exclude proper nouns, numbers, and stop-words.`,
+      );
+    } else {
+      promptLines.push(
+        'Analyze the provided image or PDF (1 to 5 pages). FIRST determine whether it is:',
+        '- `"vocabulary_list"`: a table, numbered list, glossary, notebook page, or flashcard list of English words (with or without meanings/IPA), OR',
+        '- `"reading_passage"`: an English reading article/passage (with or without underlines/handwritten notes).',
+        'Set `kind` accordingly.',
+        'If `kind` is `"vocabulary_list"`: put ALL valid English vocabulary entries (up to 100 items) into `a` (skip headers like Word/STT/Meaning and row numbers; preserve visible Vietnamese meanings in `m` and extra remarks in `n`; auto-fill missing `ph`, `p`, `m`, and a short natural English sentence `s` containing the word) and leave `g` as `[]`.',
+        `If \`kind\` is \`"reading_passage"\`: (1) in \`a\` (max 20 items), scan the ENTIRE page for handwritten English-Vietnamese vocabulary notes and underlined vocabulary words (exclude proper nouns, numbers, strategy notes, stop-words); (2) in \`g\` (8 to 10 items, max ${MAX_SUGGESTED_WORDS}), extract high-value academic/content vocabulary NOT in \`a\` tailored to ${describeTargetLevel(input.targetLevel)}.`,
+      );
+    }
+
+    promptLines.push(
       '3. Always lemmatize inflections to clean lowercase base forms (e.g. facilitated -> facilitate, injuries -> injury, fatalities -> fatality, pioneers -> pioneer, unearthed -> unearth; no numbers, no parentheses).',
       '4. Allowed `p`: n., v., adj., adv., prep., conj., pron., det., modal v.',
       `5. Allowed \`t\`: ${topicList}.`,
-      '6. If handwriting is blurry, set `c` < 0.75 for uncertain items and add a short Vietnamese note in `w`.',
+      '6. If text or handwriting is blurry, set `c` < 0.75 for uncertain items and add a short Vietnamese note in `w`.',
       COMPACT_JSON_INSTRUCTION,
-    ].join('\n');
+    );
+    const prompt = promptLines.join('\n');
 
     const base64Data = input.buffer.toString('base64');
 
@@ -580,27 +620,55 @@ export class GeminiExtractorService {
     }
 
     const topicList = input.topicCodes.join(', ');
+    const importKind = input.importKind ?? 'auto';
+    const allowAnnotatedFinal =
+      importKind === 'vocabulary_list' || importKind === 'auto' ? true : input.allowAnnotated;
     const markedSummary = input.markedTerms
       .map((m, idx) => `${idx + 1}. "${m.rawTerm}" (context: "${m.contextSentence}")`)
       .join('\n');
 
-    const prompt = [
+    const promptLines = [
       'You are a fast, precise English vocabulary extractor for Vietnamese learners.',
-      input.allowAnnotated && input.markedTerms.length > 0
-        ? `User-marked terms extracted from DOCX formatting:\n${markedSummary}\nPut lemmatized, contextualized versions of these in \`a\`.`
-        : 'Leave `a` as an empty array `[]`.',
-      `In \`g\`, pick 8 to 12 (max ${MAX_SUGGESTED_WORDS}) high-value content vocabulary words/phrases tailored to target level ${describeTargetLevel(input.targetLevel)} from the passage NOT in \`a\`; exclude stop-words, proper nouns, numbers, and gibberish.`,
+    ];
+
+    if (importKind === 'vocabulary_list') {
+      promptLines.push(
+        'The provided text is a VOCABULARY LIST / WORD TABLE (e.g. "word - meaning", numbered list, or tabular glossary).',
+        'Set `kind` to `"vocabulary_list"`.',
+        'Extract EVERY valid English vocabulary entry (up to 100 items) into `a` (skip header rows, row numbers, stop-words). Preserve any Vietnamese meaning in `m` and extra notes in `n`. Auto-fill missing `ph` (IPA), `p` (POS), `m` (Vietnamese meaning), and a short natural English example sentence `s` containing the word.',
+        'Leave `g` as `[]`.',
+      );
+    } else if (importKind === 'reading_passage') {
+      promptLines.push(
+        'Set `kind` to `"reading_passage"`.',
+        input.allowAnnotated && input.markedTerms.length > 0
+          ? `User-marked terms extracted from DOCX formatting:\n${markedSummary}\nPut lemmatized, contextualized versions of these in \`a\`.`
+          : 'Leave `a` as an empty array `[]`.',
+        `In \`g\`, pick 8 to 12 (max ${MAX_SUGGESTED_WORDS}) high-value content vocabulary words/phrases tailored to target level ${describeTargetLevel(input.targetLevel)} from the passage NOT in \`a\`; exclude stop-words, proper nouns, numbers, and gibberish.`,
+      );
+    } else {
+      promptLines.push(
+        'FIRST detect whether the provided text is a `"vocabulary_list"` (lines/table of English words with meanings/IPA/translations) or a `"reading_passage"` (continuous English prose/article). Set `kind` accordingly.',
+        'If `kind` is `"vocabulary_list"`: extract ALL valid English vocabulary entries (up to 100 items) into `a` (skip headers/numbers; preserve Vietnamese meanings in `m`, notes in `n`; fill missing `ph`, `p`, `m`, and a short natural English example sentence `s` containing the word) and leave `g` as `[]`.',
+        input.allowAnnotated && input.markedTerms.length > 0
+          ? `If \`kind\` is \`"reading_passage"\`: put lemmatized versions of these DOCX-marked terms in \`a\`:\n${markedSummary}\nand pick 8 to 12 (max ${MAX_SUGGESTED_WORDS}) high-value words NOT in \`a\` tailored to ${describeTargetLevel(input.targetLevel)} into \`g\`.`
+          : `If \`kind\` is \`"reading_passage"\`: leave \`a\` as \`[]\` and pick 8 to 12 (max ${MAX_SUGGESTED_WORDS}) high-value words tailored to ${describeTargetLevel(input.targetLevel)} into \`g\`.`,
+      );
+    }
+
+    promptLines.push(
       'Lemmatize all words to clean lowercase base forms (no numbers, no parentheses).',
       'Allowed `p`: n., v., adj., adv., prep., conj., pron., det., modal v.',
       `Allowed \`t\`: ${topicList}.`,
       COMPACT_JSON_INSTRUCTION,
-      '--- PASSAGE ---',
+      '--- CONTENT ---',
       input.plainText,
-    ].join('\n');
+    );
+    const prompt = promptLines.join('\n');
 
     try {
       if (preferOpenRouter && openRouter.apiKey) {
-        return await this.callOpenRouter(openRouter, prompt, input.allowAnnotated);
+        return await this.callOpenRouter(openRouter, prompt, allowAnnotatedFinal);
       }
 
       const ai = this.createClient(config.geminiApiKey);
@@ -616,7 +684,7 @@ export class GeminiExtractorService {
         }),
       );
 
-      return this.parseJsonResponse(response.text, input.allowAnnotated);
+      return this.parseJsonResponse(response.text, allowAnnotatedFinal);
     } catch (err) {
       // Strictly never log passage text (FR-005 / CHK033)
       const isTimeout = err instanceof Error && err.message === 'AI_EXTRACTION_TIMEOUT';

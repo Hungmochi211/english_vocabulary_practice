@@ -3,16 +3,25 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, MicOff, RefreshCw, X } from 'lucide-react';
 import { PracticeActionDock } from '@/components/common/PracticeActionDock';
-import { learningApi, type CheckQuizAnswerResult } from '@/services/api/learning.api';
+import { AiSidePanel } from '@/components/ai/AiSidePanel';
+import {
+  PracticeLabModeNav,
+  PracticeLabVocabCard,
+  PracticeLabXpBadge,
+  type PracticeLabCheckOutcome,
+} from '@/components/common/PracticeLabCard';
+import {
+  learningApi,
+  type CheckQuizAnswerResult,
+  type LessonPracticeModeOption,
+} from '@/services/api/learning.api';
 import { pronunciationApi, type GeneratedReadingCompItem } from '@/services/api/pronunciation.api';
 import { ApiError } from '@/services/api/httpClient';
 import { invalidateLearningCaches } from '@/app/queryClient';
 import { clampResponseTimeMs } from '@/utils/formatters';
 import { getGradingFeedbackMeta } from '@/utils/gradingFeedback';
-import { AudioPlayerControls } from '@/components/common/AudioPlayerControls';
 import { DuoBoltIcon, DuoCheckCircleIcon } from '@/components/common/DuoIcons';
-import { MimiMascot, type MimiMood } from '@/components/common/MimiMascot';
-import { PartOfSpeechBadge } from '@/components/common/VocabBadges';
+import { MimiMascot } from '@/components/common/MimiMascot';
 import { ErrorRetryBox, Skeleton, useToast } from '@/components/common/CommonUi';
 import { historyAdapter } from '@/services/adapters/history.adapter';
 import { notificationsAdapter } from '@/services/adapters/notifications.adapter';
@@ -21,37 +30,10 @@ import { pickTopicReflexQuestions } from '@/features/courses/topicReflexData';
 import { TopicReflexStage } from '@/features/courses/TopicReflexStage';
 import { ReadingCompStage } from '@/features/courses/ReadingCompStage';
 import type {
-  PracticeMode,
   QuizAnswerSubmission,
   QuizAttemptStart,
   QuizSubmitResult,
 } from '@/types/models';
-
-function getPracticeModeMeta(mode: PracticeMode): {
-  badge: string;
-  headline: string;
-  mood: MimiMood;
-} {
-  if (mode === 'dictation') {
-    return {
-      badge: 'Nghe & gõ lại',
-      headline: 'Nghe kỹ rồi gõ lại từ tiếng Anh nhé!',
-      mood: 'listen',
-    };
-  }
-  if (mode === 'multiple_choice') {
-    return {
-      badge: 'Chọn đáp án đúng',
-      headline: 'Chọn nghĩa tiếng Việt đúng của từ này',
-      mood: 'think',
-    };
-  }
-  return {
-    badge: 'Gõ từ tiếng Anh',
-    headline: 'Nhìn nghĩa rồi gõ từ tiếng Anh tương ứng',
-    mood: 'type',
-  };
-}
 
 export function LessonPracticePage() {
   const { lessonId: rawLessonId } = useParams();
@@ -60,6 +42,12 @@ export function LessonPracticePage() {
   const queryClient = useQueryClient();
   const { showToast } = useToast();
 
+  const [selectedPracticeMode, setSelectedPracticeMode] =
+    useState<LessonPracticeModeOption>('mixed');
+  const selectedPracticeModeRef = useRef<LessonPracticeModeOption>('mixed');
+  const [switchingMode, setSwitchingMode] = useState(false);
+  const [comboCount, setComboCount] = useState(0);
+  const xpBadgeRef = useRef<HTMLDivElement | null>(null);
   const [attempt, setAttempt] = useState<QuizAttemptStart | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<{ code?: string; message: string } | null>(null);
@@ -149,41 +137,83 @@ export function LessonPracticePage() {
     [aiReflexQuestions, currentLessonMeta?.topicId],
   );
 
-  const startAttempt = useCallback(async () => {
-    setLoading(true);
-    setLoadError(null);
-    setSubmitResult(null);
-    setSubmitError(null);
-    setAlreadySubmitted(false);
-    setCurrentIndex(0);
-    setAnswers({});
-    setCheckedVocabResults({});
-    setCheckingVocab(false);
-    setResponseTimes({});
-    setReflexResults({});
-    setReflexSelection({});
-    setReflexBonusXp(0);
-    setSpeakingMuted(false);
-    setSwappedReflexIndices([]);
-    setReadingCompResults({});
-    setReadingCompSelection({});
-    setRequeuedReadingIds([]);
-    try {
-      const started = await learningApi.startLessonPractice(lessonId);
-      setAttempt(started);
-      const now = Date.now();
-      questionStartRef.current = now;
-      sessionStartRef.current = now;
-    } catch (err) {
-      if (err instanceof ApiError) {
-        setLoadError({ code: err.code, message: err.message });
-      } else {
-        setLoadError({ message: 'Không thể khởi tạo bài thực hành. Vui lòng thử lại.' });
+  const startAttempt = useCallback(
+    async (modeOverride?: LessonPracticeModeOption) => {
+      const modeToUse = modeOverride ?? selectedPracticeModeRef.current;
+      setLoading(true);
+      setLoadError(null);
+      setSubmitResult(null);
+      setSubmitError(null);
+      setAlreadySubmitted(false);
+      setCurrentIndex(0);
+      setComboCount(0);
+      setAnswers({});
+      setCheckedVocabResults({});
+      setCheckingVocab(false);
+      setResponseTimes({});
+      setReflexResults({});
+      setReflexSelection({});
+      setReflexBonusXp(0);
+      setSpeakingMuted(false);
+      setSwappedReflexIndices([]);
+      setReadingCompResults({});
+      setReadingCompSelection({});
+      setRequeuedReadingIds([]);
+      try {
+        const started = await learningApi.startLessonPractice(lessonId, modeToUse);
+        setAttempt(started);
+        const now = Date.now();
+        questionStartRef.current = now;
+        sessionStartRef.current = now;
+      } catch (err) {
+        if (err instanceof ApiError) {
+          setLoadError({ code: err.code, message: err.message });
+        } else {
+          setLoadError({ message: 'Không thể khởi tạo bài thực hành. Vui lòng thử lại.' });
+        }
+      } finally {
+        setLoading(false);
       }
-    } finally {
-      setLoading(false);
+    },
+    [lessonId],
+  );
+
+  async function handleSelectPracticeMode(mode: LessonPracticeModeOption) {
+    if (mode === selectedPracticeMode || switchingMode) return;
+    selectedPracticeModeRef.current = mode;
+    setSelectedPracticeMode(mode);
+
+    if (!attempt) {
+      void startAttempt(mode);
+      return;
     }
-  }, [lessonId]);
+
+    setSwitchingMode(true);
+    try {
+      const lockedIds = Object.keys(checkedVocabResults).map((id) => Number(id));
+      const updated = await learningApi.switchPracticeMode(
+        attempt.attemptId,
+        mode,
+        lockedIds,
+      );
+      setAttempt(updated);
+      // Clear draft text/selection ONLY for the current unanswered question so typing/MCQ input doesn't mismatch
+      if (currentQuestion && !checkedVocabResults[currentQuestion.vocabularyId]) {
+        setAnswers((prev) => {
+          const next = { ...prev };
+          delete next[currentQuestion.vocabularyId];
+          return next;
+        });
+      }
+    } catch (err) {
+      showToast(
+        err instanceof ApiError ? err.message : 'Chưa đổi được chế độ làm bài, thử lại nhé!',
+        'error',
+      );
+    } finally {
+      setSwitchingMode(false);
+    }
+  }
 
   useEffect(() => {
     if (Number.isFinite(lessonId) && lessonId > 0) {
@@ -346,6 +376,9 @@ export function LessonPracticePage() {
         ...prev,
         [currentQuestion.vocabularyId]: checked,
       }));
+      setComboCount((prev) =>
+        checked.gradingStatus === 'exact' || checked.gradingStatus === 'near_match' ? prev + 1 : 0,
+      );
     } catch (err) {
       showToast(
         err instanceof ApiError ? err.message : 'Chưa kiểm tra được đáp án, thử lại nhé!',
@@ -383,6 +416,7 @@ export function LessonPracticePage() {
         ...prev,
         [currentQuestion.vocabularyId]: checked,
       }));
+      setComboCount(0);
     } catch (err) {
       showToast(
         err instanceof ApiError ? err.message : 'Chưa bỏ qua được câu này, thử lại nhé!',
@@ -703,9 +737,13 @@ export function LessonPracticePage() {
     );
   }
 
+  const liveXp =
+    Object.values(checkedVocabResults).reduce(
+      (sum, r) => sum + (r.gradingStatus === 'exact' ? 10 : r.gradingStatus === 'near_match' ? 5 : 0),
+      0,
+    ) + reflexBonusXp;
   const progressPct =
-    totalSteps > 0 ? Math.round(((currentIndex + 1) / totalSteps) * 100) : 0;
-  const modeMeta = currentQuestion ? getPracticeModeMeta(currentQuestion.practiceMode) : null;
+    totalSteps > 0 ? Math.round(((currentIndex + (currentVocabCheck ? 1 : 0)) / totalSteps) * 100) : 0;
 
   const isLastStep = currentIndex >= totalSteps - 1;
   const currentRcChecked =
@@ -811,29 +849,34 @@ export function LessonPracticePage() {
   }
 
   return (
-    <div className="min-h-screen bg-white">
+    <div className="plab-page">
       {/* Accessible heading contract */}
       <h1 className="sr-only">Thực hành Bước 2</h1>
 
-      {/* Full-screen Duolingo Top Progress Header */}
-      <header className="sticky top-0 z-20 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-4xl items-center gap-4 px-4 py-5 sm:px-6">
+      <div className="plab-shell">
+        {/* Practice Lab Top Progress Header */}
+        <header className="plab-header">
           <Link
             to={`/courses/${lessonId}/study`}
             aria-label="Thoát về bài học"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
+            title="Thoát về bài học"
+            className="plab-quiet-btn"
           >
-            <X className="h-6 w-6" />
+            <X className="h-5 w-5" />
           </Link>
 
-          <div className="flex-1">
-            <div className="h-4 overflow-hidden rounded-full bg-[#E5E5E5]">
-              <div
-                className="duo-progress-bar h-full rounded-full bg-[#58CC02] transition-all duration-300"
-                style={{ width: `${Math.max(progressPct, 5)}%` }}
-              />
-            </div>
+          <div className="plab-track">
+            <div
+              className="plab-track-fill"
+              style={{ width: `${Math.max(progressPct, 5)}%` }}
+            />
           </div>
+
+          <strong className="plab-count">
+            {currentIndex + 1} / {totalSteps}
+          </strong>
+
+          <PracticeLabXpBadge xp={liveXp} badgeRef={xpBadgeRef} />
 
           {speakingMuted && (
             <button
@@ -843,20 +886,22 @@ export function LessonPracticePage() {
                 showToast('Đã bật lại các câu phản xạ nói cho lượt học này.', 'success');
               }}
               title="Bấm để bật lại bài nói"
-              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-slate-200 bg-slate-50 px-3 py-1 text-xs font-extrabold text-slate-600 transition hover:border-sky-300 hover:bg-sky-50 hover:text-sky-700"
+              className="plab-btn !px-2.5 !py-1.5 !text-xs"
             >
               <MicOff className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Bật lại nói</span>
             </button>
           )}
+        </header>
 
-          <span className="shrink-0 rounded-2xl border-2 border-amber-200 bg-amber-50 px-3.5 py-1 text-sm font-extrabold text-[#D97706]">
-            {currentIndex + 1} / {totalSteps}
-          </span>
-        </div>
-      </header>
+        {/* Tactile 4-mode switcher */}
+        <PracticeLabModeNav
+          selectedMode={selectedPracticeMode}
+          disabled={switchingMode}
+          onSelect={(mode) => void handleSelectPracticeMode(mode)}
+        />
 
-      <main className="mx-auto max-w-3xl space-y-6 px-4 pb-48 pt-4 sm:px-6">
+        <main className="space-y-5">
 
       {submitError && (
         <div
@@ -970,200 +1015,114 @@ export function LessonPracticePage() {
         </section>
       )}
 
-      {currentQuestion && modeMeta && (
-        <section
-          key={`vocab-${currentIndex}-${currentQuestion.vocabularyId}`}
-          className="duo-scene-pop rounded-3xl border-2 border-slate-200 border-b-4 bg-white p-6 sm:p-9"
-        >
-          {/* Mimi Companion Prompt Header */}
-          <div className="flex items-center justify-between gap-4 border-b-2 border-slate-100 pb-5">
-            <div className="flex items-center gap-4">
-              <div className="duo-hero-float shrink-0">
-                <MimiMascot
-                  mood={modeMeta.mood}
-                  size={74}
-                  alt="Mèo Mimi đồng hành bài thực hành"
-                />
-              </div>
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-xl bg-sky-100 px-3 py-1 text-xs font-extrabold uppercase tracking-wide text-[#0284C7]">
-                    {modeMeta.badge}
-                  </span>
-                  {currentQuestion.prompt.partOfSpeech && (
-                    <PartOfSpeechBadge pos={currentQuestion.prompt.partOfSpeech} variant="icon" size="sm" />
-                  )}
-                </div>
-                <h2 className="mt-1.5 font-heading text-xl font-extrabold text-slate-900 sm:text-2xl">
-                  {modeMeta.headline}
-                </h2>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-6 space-y-5">
-            {currentQuestion.practiceMode === 'multiple_choice' && currentQuestion.prompt.word ? (
-              <div className="rounded-3xl border-2 border-slate-200 bg-slate-50/70 p-6 text-center sm:p-8">
-                <p className="font-heading text-4xl font-extrabold tracking-tight text-slate-900 sm:text-5xl">
-                  {currentQuestion.prompt.word}
-                </p>
-                {currentQuestion.prompt.phonetic && (
-                  <p className="mt-2 font-mono text-base text-slate-500 sm:text-lg">
-                    {currentQuestion.prompt.phonetic}
-                  </p>
-                )}
-                <AudioPlayerControls
-                  word={currentQuestion.prompt.word ?? ''}
-                  audioUrl={currentQuestion.prompt.audioUrl}
-                  align="center"
-                  className="mt-5"
-                />
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {currentQuestion.prompt.vietnameseMeaning && (
-                  <div className="rounded-2xl border-2 border-amber-200/80 bg-amber-50/50 p-5">
-                    <p className="text-xs font-extrabold uppercase tracking-wider text-[#D97706]">
-                      Nghĩa tiếng Việt
-                    </p>
-                    <p className="mt-1 font-heading text-2xl font-extrabold text-slate-900 sm:text-3xl">
-                      {currentQuestion.prompt.vietnameseMeaning}
-                    </p>
-                  </div>
-                )}
-
-                {currentQuestion.prompt.clozeExampleEn && (
-                  <p className="rounded-2xl border-2 border-slate-200 bg-slate-50 p-4 text-base font-semibold leading-relaxed text-slate-800 sm:text-lg">
-                    {currentQuestion.prompt.clozeExampleEn}
-                  </p>
-                )}
-              </div>
-            )}
-
-            {currentQuestion.practiceMode === 'dictation' && (
-              <div className="flex justify-center py-2">
-                <AudioPlayerControls
-                  word={currentQuestion.prompt.word ?? ''}
-                  audioUrl={currentQuestion.prompt.audioUrl}
-                  align="center"
-                  prominent
-                />
-              </div>
-            )}
-
-            {currentQuestion.practiceMode === 'multiple_choice' && currentQuestion.prompt.options ? (
-              <div className="grid grid-cols-1 gap-3.5 pt-2 sm:grid-cols-2">
-                {currentQuestion.prompt.options.map((opt, idx) => {
-                  const selected = answers[currentQuestion.vocabularyId] === opt;
-                  const isRightOpt =
-                    currentVocabCheck &&
-                    opt.trim().toLowerCase() ===
-                      currentVocabCheck.correctAnswer.trim().toLowerCase();
-                  const isWrongSelected = currentVocabCheck && selected && !isRightOpt;
-
-                  let optClass =
-                    'border-[#E5E5E5] bg-white text-slate-800 hover:-translate-y-0.5 hover:border-slate-300 hover:bg-slate-50';
-                  let numClass = 'border-slate-200 bg-slate-50 text-slate-500';
-
-                  if (!currentVocabCheck && selected) {
-                    optClass = 'border-[#1CB0F6] bg-[#DDF4FF] text-[#1899D6]';
-                    numClass = 'border-[#1CB0F6] bg-[#1CB0F6] text-white';
-                  } else if (isRightOpt) {
-                    optClass = 'border-emerald-400 bg-emerald-50 text-emerald-800';
-                    numClass = 'border-emerald-500 bg-emerald-500 text-white';
-                  } else if (isWrongSelected) {
-                    optClass = 'border-rose-400 bg-rose-50 text-rose-700';
-                    numClass = 'border-rose-500 bg-rose-500 text-white';
-                  }
-
-                  return (
-                    <button
-                      key={opt}
-                      type="button"
-                      disabled={Boolean(currentVocabCheck)}
-                      onClick={() =>
-                        setAnswers((prev) => ({ ...prev, [currentQuestion.vocabularyId]: opt }))
-                      }
-                      className={`group flex items-center gap-3.5 rounded-2xl border-2 border-b-4 px-5 py-4 text-left text-base font-extrabold transition-all duration-150 active:translate-y-0.5 active:border-b-2 disabled:cursor-default sm:text-lg ${optClass}`}
-                    >
-                      <span
-                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border-2 font-mono text-sm font-extrabold ${numClass}`}
-                      >
-                        {idx + 1}
-                      </span>
-                      <span className="min-w-0 flex-1">{opt}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="pt-2">
-                <label
-                  htmlFor="lesson-practice-input"
-                  className="mb-2 block text-sm font-extrabold text-slate-700"
-                >
-                  Nhập từ tiếng Anh
-                </label>
-                <input
-                  id="lesson-practice-input"
-                  type="text"
-                  autoComplete="off"
-                  maxLength={100}
-                  disabled={Boolean(currentVocabCheck)}
-                  value={answers[currentQuestion.vocabularyId] ?? ''}
-                  onChange={(e) =>
-                    setAnswers((prev) => ({
-                      ...prev,
-                      [currentQuestion.vocabularyId]: e.target.value,
-                    }))
-                  }
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      if (!currentVocabCheck) {
-                        void handleCheckVocabAnswer();
-                      } else if (currentIndex < totalSteps - 1) {
-                        handleNextQuestion();
-                      } else {
-                        void handleSubmit();
-                      }
-                    }
-                  }}
-                  placeholder="Gõ từ vựng tương ứng..."
-                  className="w-full rounded-2xl border-2 border-slate-300 bg-slate-50/50 px-5 py-4 text-lg font-bold text-slate-900 outline-none transition focus:border-[#1CB0F6] focus:bg-white focus:ring-4 focus:ring-sky-100 disabled:bg-slate-100 disabled:text-slate-700 sm:text-xl"
-                />
-              </div>
-            )}
-          </div>
-        </section>
+      {currentQuestion && (
+        <PracticeLabVocabCard
+          questionKey={`vocab-${currentIndex}-${currentQuestion.vocabularyId}-${currentQuestion.practiceMode}`}
+          exerciseType={currentQuestion.practiceMode}
+          wordForAudio={currentQuestion.prompt.word ?? ''}
+          displayWord={currentQuestion.prompt.word ?? ''}
+          phonetic={currentQuestion.prompt.phonetic}
+          partOfSpeech={currentQuestion.prompt.partOfSpeech}
+          vietnameseMeaning={currentQuestion.prompt.vietnameseMeaning}
+          clozeSentence={currentQuestion.prompt.clozeExampleEn ?? null}
+          fullExampleSentence={
+            currentQuestion.prompt.clozeExampleEn && currentQuestion.prompt.word
+              ? currentQuestion.prompt.clozeExampleEn.replace(/_{3,}/g, currentQuestion.prompt.word)
+              : null
+          }
+          audioUrl={currentQuestion.prompt.audioUrl}
+          options={currentQuestion.prompt.options}
+          value={answers[currentQuestion.vocabularyId] ?? ''}
+          onChange={(val) =>
+            setAnswers((prev) => ({
+              ...prev,
+              [currentQuestion.vocabularyId]: val,
+            }))
+          }
+          checked={Boolean(currentVocabCheck)}
+          outcome={
+            currentVocabCheck
+              ? ((currentVocabCheck.gradingStatus === 'incorrect'
+                  ? 'wrong'
+                  : currentVocabCheck.gradingStatus) as PracticeLabCheckOutcome)
+              : null
+          }
+          correctAnswer={currentVocabCheck?.correctAnswer}
+          feedbackMessage={currentVocabCheck?.feedbackMessage}
+          comboCount={comboCount}
+          checking={checkingVocab}
+          isLastStep={isLastStep}
+          xpBadgeRef={xpBadgeRef}
+          isSaved={currentVocabIsSaved}
+          onToggleSave={handleToggleSaveCurrentWord}
+          onCheck={() => void handleCheckVocabAnswer()}
+          onSkip={() => void handleSkipVocabAnswer()}
+          onContinue={isLastStep ? () => void handleSubmit() : handleNextQuestion}
+          continueLabel={
+            isLastStep
+              ? alreadySubmitted
+                ? 'Đã nộp bài'
+                : submitting
+                  ? 'Đang chấm...'
+                  : 'Nộp bài'
+              : 'Tiếp tục'
+          }
+        />
       )}
-      </main>
+        </main>
 
-      {/* Shared LexiTag bottom feedback & action dock */}
-      <PracticeActionDock
-        state={barState}
-        title={barTitle}
-        subtitle={barSubtitle}
-        isChecked={isChecked}
-        onSkip={onSkipAction ?? undefined}
-        skipDisabled={checkingVocab}
-        showCantSpeakButton={isReflexStep && !speakingMuted && barState === 'idle'}
-        onCantSpeak={onSkipAction ?? undefined}
-        showSaveWord={Boolean(currentQuestion && currentVocabCheck)}
-        isWordSaved={currentVocabIsSaved}
-        onToggleSaveWord={handleToggleSaveCurrentWord}
-        showCheckButton={Boolean(onCheckAction)}
-        canCheck={canCheck}
-        checking={checkingVocab}
-        onCheck={onCheckAction ?? undefined}
-        isLastStep={isLastStep}
-        onNext={handleNextQuestion}
-        onSubmit={() => void handleSubmit()}
-        submitLabel={
-          alreadySubmitted ? 'Đã nộp bài' : submitting ? 'Đang chấm...' : 'Nộp bài'
+        <p className="plab-note">
+          LexiTag · Dùng phím 1–4 để chọn trắc nghiệm và Enter để kiểm tra
+        </p>
+      </div>
+
+      {/* VS Code-style Right AI Side Panel for instant question help */}
+      <AiSidePanel
+        docked={false}
+        contextHints={
+          currentQuestion && currentVocabCheck
+            ? [
+                `Giải thích từ "${currentQuestion.prompt.word || currentVocabCheck.correctAnswer}" dễ hiểu`,
+                `Cho 2 câu ví dụ với "${currentQuestion.prompt.word || currentVocabCheck.correctAnswer}"`,
+                `Cách phân biệt từ dễ nhầm với "${currentQuestion.prompt.word || currentVocabCheck.correctAnswer}"`,
+              ]
+            : currentQuestion?.prompt.word && currentQuestion.practiceMode === 'multiple_choice'
+              ? [
+                  `Gợi ý cách nhớ từ "${currentQuestion.prompt.word}" (không lộ đáp án)`,
+                  `Loại từ và ngữ cảnh hay dùng của "${currentQuestion.prompt.word}"`,
+                  `Cho ví dụ thực tế dễ hiểu`,
+                ]
+              : undefined
         }
-        submitDisabled={submitting || alreadySubmitted}
       />
+
+      {/* Bottom dock kept only for embedded reading comprehension & speaking reflex steps */}
+      {!currentQuestion && (
+        <PracticeActionDock
+          state={barState}
+          title={barTitle}
+          subtitle={barSubtitle}
+          isChecked={isChecked}
+          onSkip={onSkipAction ?? undefined}
+          skipDisabled={checkingVocab}
+          showCantSpeakButton={isReflexStep && !speakingMuted && barState === 'idle'}
+          onCantSpeak={onSkipAction ?? undefined}
+          showSaveWord={false}
+          isWordSaved={false}
+          onToggleSaveWord={handleToggleSaveCurrentWord}
+          showCheckButton={Boolean(onCheckAction)}
+          canCheck={canCheck}
+          checking={checkingVocab}
+          onCheck={onCheckAction ?? undefined}
+          isLastStep={isLastStep}
+          onNext={handleNextQuestion}
+          onSubmit={() => void handleSubmit()}
+          submitLabel={
+            alreadySubmitted ? 'Đã nộp bài' : submitting ? 'Đang chấm...' : 'Nộp bài'
+          }
+          submitDisabled={submitting || alreadySubmitted}
+        />
+      )}
     </div>
   );
 }

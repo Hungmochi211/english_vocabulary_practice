@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400" role="img" aria-labelledby="title">
+<title id="title">Mimi · Thử lại nhé</title>
+<g id="pose"><g transform="rotate(3 200 205)" fill="#FF9F43">
+ <g id="swish"><g id="tail" fill="none" stroke-width="36" stroke-linecap="round">
+  <path stroke="#E67E22" d="M245 299Q326 363 343 287"/>
+  <path stroke="#FFF5E4" d="M343 287Q345 278 343 264"/>
+ </g></g>
+ <g fill="#FFF5E4" id="feet">
+  <rect x="98" y="313" width="72" height="42" rx="21" transform="rotate(9 134 334)"/>
+  <rect x="218" y="314" width="74" height="42" rx="21" transform="rotate(-13 255 335)"/>
+ </g>
+ 
+ <path id="body" d="M67 156L68 67Q69 32 97 48L151 80Q192 72 233 80L284 48Q312 31 314 65L317 162L315 239Q312 337 211 340H168Q65 338 65 244Z"/>
+ <path fill="#E67E22" d="M88 111L88 74Q88 65 97 70L128 91Q104 97 88 111M256 91L285 70Q294 64 294 74L295 111Q276 96 256 91"/>
+ <path fill="#E67E22" d="M164 78Q191 75 218 78L210 94Q203 106 197 93L191 82L185 94Q178 106 171 93Z"/>
+ <path fill="#FFF5E4" d="M118 326Q112 225 190 227Q269 224 263 329Q240 342 186 340Q146 341 118 326"/>
+ <g id="glasses" stroke="#1E293B" stroke-width="10" fill="#FFFCF1">
+  <path fill="none" d="M67 157H89M293 157H316M178 157Q191 141 205 157"/>
+  <circle cx="136" cy="155" r="48"/><circle cx="247" cy="155" r="48"/>
+ </g>
+ <g fill="#252348"><ellipse cx="140" cy="167" rx="14" ry="19"/><ellipse cx="242" cy="167" rx="14" ry="19"/></g><path d="M116 140L145 128 M237 128L266 140" fill="none" stroke="#252348" stroke-width="10" stroke-linecap="round"/>
+ <g id="smile">
+  <path d="M177 222Q191 209 205 222" fill="none" stroke="#252348" stroke-width="10" stroke-linecap="round"/>
+  <rect x="155" y="182" width="38" height="29" rx="15" fill="#FFFCF1"/><rect x="190" y="182" width="38" height="29" rx="15" fill="#FFFCF1"/>
+  <path fill="#38296E" d="M185 181H198Q204 181 200 187L195 192Q191 196 187 192L182 187Q178 181 185 181"/>
+ </g>
+ <path d="M85 200L105 207M85 217L101 219M298 200L278 207M298 217L282 219" fill="none" stroke="#E67E22" stroke-width="7" stroke-linecap="round"/>
+ <g id="book" transform="translate(-11 32) rotate(-7 126 275) scale(1 .94)">
+  <rect x="66" y="221" width="124" height="111" rx="13" fill="#2563EB"/>
+  <rect x="73" y="225" width="112" height="101" rx="8" fill="#FFF9E2"/>
+  <rect x="66" y="218" width="124" height="103" rx="11" fill="#3B82F6"/>
+  <path fill="#2563EB" d="M77 218H84V321H77Q66 321 66 310V229Q66 218 77 218"/>
+  <g stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round" stroke-width="8" fill="none">
+   <path d="M101 286L116 247Q118 242 120 247L134 286M107 273H128"/>
+   <circle cx="155" cy="273" r="12"/><path d="M167 261V286"/>
+  </g>
+  <path fill="#FFBE43" d="M150 321H169V347L159 340L150 347Z"/>
+ </g>
+ <rect fill="#FFF5E4" x="28" y="258" width="56" height="50" rx="25" transform="rotate(18 73 272)"/>
+<g id="paw"><rect x="259" y="246" width="63" height="50" rx="25" fill="#FFF5E4"/></g></g></g></svg>

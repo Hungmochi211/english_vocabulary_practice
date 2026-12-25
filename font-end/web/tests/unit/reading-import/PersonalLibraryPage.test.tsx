@@ -222,4 +222,51 @@ describe('PersonalLibraryPage (US4)', () => {
       expect(readingImportApi.deleteImportSet).toHaveBeenCalledWith(7, true),
     );
   });
+
+  it('navigates between pages and changes page size when total exceeds limit', async () => {
+    vi.mocked(readingImportApi.listImportSets).mockResolvedValue([]);
+    const sampleRow = {
+      id: 1,
+      word: 'adapt',
+      partOfSpeech: 'v.',
+      topicId: 1,
+      phonetic: '/əˈdæpt/',
+      vietnameseMeaning: 'thích nghi',
+      userNote: null,
+      latestContextSentence: null,
+      oxfordVocabularyId: null,
+      audioUrl: null,
+      reviewStatus: 'new' as const,
+      leitnerBox: 1,
+      nextReviewDate: '2026-12-21',
+      sources: [],
+    };
+    vi.mocked(readingImportApi.listPersonalVocabularies).mockResolvedValue({
+      items: [sampleRow],
+      total: 45,
+      page: 1,
+      limit: 20,
+    });
+
+    render(
+      <MemoryRouter>
+        <PersonalLibraryPage />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('adapt')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Trang 2' }));
+    await waitFor(() =>
+      expect(readingImportApi.listPersonalVocabularies).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 2, limit: 20 }),
+      ),
+    );
+
+    fireEvent.change(screen.getByLabelText('Số từ mỗi trang'), { target: { value: '50' } });
+    await waitFor(() =>
+      expect(readingImportApi.listPersonalVocabularies).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 1, limit: 50 }),
+      ),
+    );
+  });
 });

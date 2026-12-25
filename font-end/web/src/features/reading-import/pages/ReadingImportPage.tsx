@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BookOpenCheck, CheckCircle2, Library } from 'lucide-react';
+import { OPEN_AI_SIDE_PANEL_EVENT } from '@/components/ai/AiSidePanel';
 import { readingImportApi } from '../api/readingImportApi';
 import { FileDropzoneCard } from '../components/FileDropzoneCard';
 import { DraftReviewTable } from '../components/DraftReviewTable';
@@ -8,6 +9,7 @@ import type {
   CommitImportResponse,
   CommitVocabularyItemInput,
   ExtractReadingResponse,
+  ImportContentKind,
   TargetCefrLevel,
 } from '../types/readingImport.types';
 
@@ -35,18 +37,22 @@ export function ReadingImportPage() {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [commitResult, setCommitResult] = useState<CommitImportResponse | null>(null);
 
-  async function handleExtract(file: File, targetLevel: TargetCefrLevel) {
+  async function handleExtract(
+    file: File,
+    targetLevel: TargetCefrLevel,
+    importKind: ImportContentKind = 'reading_passage',
+  ) {
     setExtracting(true);
     setExtractError(null);
     setSaveError(null);
     setCommitResult(null);
     try {
-      const data = await readingImportApi.extractReading(file, targetLevel);
+      const data = await readingImportApi.extractReading(file, targetLevel, importKind);
       setExtraction(data);
       setClientRequestId(generateUuidV4());
     } catch (err) {
       setExtractError(
-        err instanceof Error ? err.message : 'Không thể phân tích bài đọc. Vui lòng thử lại.',
+        err instanceof Error ? err.message : 'Không thể phân tích tài liệu. Vui lòng thử lại.',
       );
     } finally {
       setExtracting(false);
@@ -88,19 +94,62 @@ export function ReadingImportPage() {
     <div className="mx-auto max-w-6xl space-y-6 py-2">
       <header className="space-y-1">
         <h1 className="font-heading text-2xl font-extrabold text-slate-900 sm:text-3xl">
-          Nhập bài đọc & Trích xuất từ vựng
+          Nhập tài liệu
         </h1>
         <p className="text-sm font-medium text-slate-600">
-          Tải ảnh chụp bài đọc có gạch chân/ghi chú viết tay hoặc tài liệu PDF/DOCX/TXT để tự động gom từ vào thư viện ôn tập SM-2.
+          Chọn nguồn để Mimi gợi ý hoặc trích xuất từ vựng. Bạn sẽ duyệt từng từ trước khi lưu vào thư viện.
         </p>
       </header>
 
       {!extraction && !commitResult && (
-        <FileDropzoneCard
-          loading={extracting}
-          errorMessage={extractError}
-          onExtract={handleExtract}
-        />
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_290px]">
+          <FileDropzoneCard
+            loading={extracting}
+            errorMessage={extractError}
+            onExtract={handleExtract}
+          />
+
+          <aside className="hidden flex-col items-center rounded-3xl border-2 border-[#BAE6FD] bg-gradient-to-b from-[#E0F2FE] via-[#F0F9FF] to-white p-6 text-center shadow-[0_3px_0_#E2E8F0] lg:flex">
+            <img
+              src="/icons/hub/mimi-lookup.svg"
+              alt="Mimi tra từ"
+              width={156}
+              height={156}
+              draggable={false}
+              className="h-39 w-39 select-none object-contain"
+            />
+            <h2 className="mt-2 font-heading text-lg font-extrabold text-[#0369A1]">
+              Mimi giúp lọc từ nhanh
+            </h2>
+            <p className="mt-1.5 text-xs font-semibold leading-relaxed text-slate-600">
+              Chọn <strong>Bài đọc</strong> để nhặt từ gạch chân &amp; gợi ý theo trình độ, hoặc <strong>Danh sách từ</strong> để nhập thẳng bảng Excel, CSV hay ảnh chụp vở ghi.
+            </p>
+            <button
+              type="button"
+              onClick={() =>
+                window.dispatchEvent(
+                  new CustomEvent(OPEN_AI_SIDE_PANEL_EVENT, {
+                    detail: {
+                      prompt: 'Hướng dẫn mình cách chuẩn bị bài đọc hoặc bảng từ vựng để nhập nhanh nhất',
+                    },
+                  }),
+                )
+              }
+              className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-2xl border-2 border-[#7DD3FC] bg-white px-4 py-2 text-xs font-extrabold text-[#0369A1] shadow-[0_2px_0_#BAE6FD] transition hover:bg-[#F0F9FF] active:translate-y-0.5 active:shadow-none"
+            >
+              <img
+                src="/icons/hub/mimi-ai.svg?v=2"
+                alt=""
+                aria-hidden="true"
+                width={20}
+                height={20}
+                draggable={false}
+                className="h-5 w-5 shrink-0 select-none object-contain"
+              />
+              <span>Hỏi Mimi ngay</span>
+            </button>
+          </aside>
+        </div>
       )}
 
       {extraction && (

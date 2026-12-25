@@ -1,7 +1,17 @@
 import AdmZip from 'adm-zip';
+import ExcelJS from 'exceljs';
 import { PDFDocument } from 'pdf-lib';
 import { BadRequestException } from '@nestjs/common';
 import { FileValidatorService } from '../../src/modules/reading-import/services/file-validator.service';
+
+async function makeXlsxBuffer(): Promise<Buffer> {
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('Vocab');
+  ws.addRow(['Word', 'POS', 'Meaning']);
+  ws.addRow(['mitigate', 'v.', 'làm giảm nhẹ']);
+  const arr = await wb.xlsx.writeBuffer();
+  return Buffer.from(arr);
+}
 
 function makeDocxBuffer(bodyText: string): Buffer {
   const zip = new AdmZip();
@@ -79,6 +89,22 @@ describe('FileValidatorService', () => {
     });
     await expect(validator.validate(hugeTxt, 'long.txt')).rejects.toThrow(BadRequestException);
     await expect(validator.validate(binarySpoof, 'fake.txt')).rejects.toThrow(BadRequestException);
+  });
+
+  it('accepts valid XLSX and CSV vocabulary files and rejects spoofed or binary CSV/XLSX', async () => {
+    const okXlsx = await makeXlsxBuffer();
+    const okCsv = Buffer.from('\uFEFFWord,Meaning\nmitigate,làm giảm nhẹ\n', 'utf-8');
+    const badXlsx = Buffer.from('not-a-zip-file', 'utf-8');
+    const binaryCsv = Buffer.from([0x00, 0x01, 0x02]);
+
+    await expect(validator.validate(okXlsx, 'ielts_vocab.xlsx')).resolves.toMatchObject({
+      sourceType: 'xlsx',
+    });
+    await expect(validator.validate(okCsv, 'toeic_words.csv')).resolves.toMatchObject({
+      sourceType: 'csv',
+    });
+    await expect(validator.validate(badXlsx, 'fake.xlsx')).rejects.toThrow(BadRequestException);
+    await expect(validator.validate(binaryCsv, 'broken.csv')).rejects.toThrow(BadRequestException);
   });
 
   it('rejects corrupt PDF and unsupported/spoofed extensions', async () => {

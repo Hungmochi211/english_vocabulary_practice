@@ -1,0 +1,32 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400" role="img" aria-labelledby="title">
+<title id="title">Mimi · Giữ streak</title><style>#back,#digit1,#digit2{transform:scaleX(0)}#blink{transform-origin:191px 155px;animation:kblink 3s ease-in-out infinite}@keyframes kblink{0%{transform:scaleY(1)}6.25%{transform:scaleY(1)}12.5%{transform:scaleY(1)}18.75%{transform:scaleY(1)}25%{transform:scaleY(1)}31.25%{transform:scaleY(1)}37.5%{transform:scaleY(1)}43.75%{transform:scaleY(0.06)}50%{transform:scaleY(1)}56.25%{transform:scaleY(1)}62.5%{transform:scaleY(1)}68.75%{transform:scaleY(1)}75%{transform:scaleY(1)}81.25%{transform:scaleY(1)}87.5%{transform:scaleY(1)}93.75%{transform:scaleY(1)}100%{transform:scaleY(1)}}#paw{transform-origin:0px 0px;animation:kpaw 3s ease-in-out infinite}@keyframes kpaw{0%{transform:translateY(0px)}50%{transform:translateY(3px)}100%{transform:translateY(0px)}}#heat{transform-origin:353px 245px;animation:kheat 3s ease-in-out infinite}@keyframes kheat{0%{transform:scaleY(1)}12.5%{transform:scaleY(0.88)}25%{transform:scaleY(1.05)}37.5%{transform:scaleY(0.94)}50%{transform:scaleY(1.1)}62.5%{transform:scaleY(0.93)}75%{transform:scaleY(1.04)}87.5%{transform:scaleY(0.88)}100%{transform:scaleY(1)}}#flame{transform-origin:353px 245px;animation:kflame 3s ease-in-out infinite}@keyframes kflame{0%{transform:rotate(0deg)}25%{transform:rotate(-5deg)}50%{transform:rotate(3deg)}75%{transform:rotate(-4deg)}100%{transform:rotate(0deg)}}#embers{transform-origin:0px 0px;animation:kembers 3s ease-in-out infinite}@keyframes kembers{0%{transform:translateY(0px)}25%{transform:translateY(-22px)}50%{transform:translateY(0px)}75%{transform:translateY(-22px)}100%{transform:translateY(0px)}}#streak{transform-origin:0px 0px;animation:kstreak 3s ease-in-out infinite}@keyframes kstreak{0%{transform:translateY(0px)}25%{transform:translateY(-6px)}50%{transform:translateY(0px)}75%{transform:translateY(-6px)}100%{transform:translateY(0px)}}#swish{transform-origin:253px 305px;animation:kswish 3s ease-in-out infinite}@keyframes kswish{0%{transform:rotate(0deg)}25%{transform:rotate(-8deg)}50%{transform:rotate(0deg)}75%{transform:rotate(1deg)}100%{transform:rotate(0deg)}}#pose{transform-origin:200px 340px;animation:kpose 3s ease-in-out infinite}@keyframes kpose{0%{transform:translateY(0px)}50%{transform:translateY(-4px)}100%{transform:translateY(0px)}}</style>
+<g id="pose"><g transform="translate(-13 15) scale(.94)" fill="#FF9F43">
+ <g id="swish"><g id="tail" transform="translate(2 59) scale(1 .85)" fill="none" stroke-width="36" stroke-linecap="round">
+  <path stroke="#E67E22" d="M245 299Q326 363 343 287"/>
+  <path stroke="#FFF5E4" d="M343 287Q345 278 343 264"/>
+ </g></g>
+ <g fill="#FFF5E4" id="feet">
+  <rect x="98" y="313" width="72" height="42" rx="21" transform="rotate(9 134 334)"/>
+  <rect x="218" y="314" width="74" height="42" rx="21" transform="rotate(-13 255 335)"/>
+ </g>
+ 
+ <path id="body" d="M67 156L68 67Q69 32 97 48L151 80Q192 72 233 80L284 48Q312 31 314 65L317 162L315 239Q312 337 211 340H168Q65 338 65 244Z"/>
+ <path fill="#E67E22" d="M88 111L88 74Q88 65 97 70L128 91Q104 97 88 111M256 91L285 70Q294 64 294 74L295 111Q276 96 256 91"/>
+ <path fill="#E67E22" d="M164 78Q191 75 218 78L210 94Q203 106 197 93L191 82L185 94Q178 106 171 93Z"/>
+ <path fill="#FFF5E4" d="M118 326Q112 225 190 227Q269 224 263 329Q240 342 186 340Q146 341 118 326"/>
+ <g id="glasses" stroke="#1E293B" stroke-width="10" fill="#FFFCF1">
+  <path fill="none" d="M67 157H89M293 157H316M178 157Q191 141 205 157"/>
+  <circle cx="136" cy="155" r="48"/><circle cx="247" cy="155" r="48"/>
+ </g>
+ <g id="blink"><g transform="translate(10 4)"><g fill="#1E293B" id="eyes">
+  <rect x="130" y="128" width="34" height="54" rx="17"/><rect x="229" y="128" width="34" height="54" rx="17"/>
+  <g fill="#FFFCF1"><circle cx="138" cy="139" r="7"/><circle cx="237" cy="139" r="7"/></g>
+ </g></g></g>
+ <g id="smile">
+  <path fill="#302464" d="M170 203H213Q211 234 191 234Q172 234 170 203"/>
+  <path fill="#FF8494" d="M176 225Q191 211 207 225Q191 244 176 225"/>
+  <rect x="155" y="182" width="38" height="29" rx="15" fill="#FFFCF1"/><rect x="190" y="182" width="38" height="29" rx="15" fill="#FFFCF1"/>
+  <path fill="#38296E" d="M185 181H198Q204 181 200 187L195 192Q191 196 187 192L182 187Q178 181 185 181"/>
+ </g>
+ <path d="M85 200L105 207M85 217L101 219M298 200L278 207M298 217L282 219" fill="none" stroke="#E67E22" stroke-width="7" stroke-linecap="round"/>
+ <ellipse cx="93" cy="269" rx="29" ry="24" fill="#FFF5E4"/><path d="M277 268Q319 289 354 254" stroke="#F48325" stroke-width="42" fill="none"/><g id="streak"><g id="flame"><g id="heat"><path fill="#FF5038" d="M353 248C311 248 288 203 317 155Q318 180 330 180C320 139 354 131 347 93Q388 121 380 169Q393 159 393 144C434 201 396 248 353 248Z"/><path fill="#FFAB13" d="M355 243C326 243 307 211 327 188Q331 203 340 201C336 176 363 163 360 140Q409 216 372 238Z"/><path fill="#FFF08A" d="M355 242Q323 232 353 187Q388 230 355 242"/></g></g><ellipse cx="352" cy="259" rx="42" ry="20" fill="#FFF5E4"/><g id="embers"><path transform="translate(395 96) scale(0.63)" fill="#FFB319" d="M0 -24Q4 -4 19 0Q4 4 0 24Q-4 4 -19 0Q-4 -4 0 -24"/><path transform="translate(320 116) scale(0.45)" fill="#FF7034" d="M0 -24Q4 -4 19 0Q4 4 0 24Q-4 4 -19 0Q-4 -4 0 -24"/></g></g></g></g></svg>

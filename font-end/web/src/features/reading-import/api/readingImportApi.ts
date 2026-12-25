@@ -5,10 +5,12 @@ import type {
   CreateManualVocabRequest,
   ExportFormat,
   ExtractReadingResponse,
+  ImportContentKind,
   LibraryQueryFilters,
   LookupVocabularyRequest,
   LookupVocabularyResponse,
   PersonalLibraryListResponse,
+  PersonalPracticeModeOption,
   PersonalVocabularyRow,
   PracticePlanPayload,
   PracticeSessionPayload,
@@ -23,10 +25,12 @@ export const readingImportApi = {
   async extractReading(
     file: File,
     targetLevel: TargetCefrLevel = 'B1',
+    importKind: ImportContentKind = 'auto',
   ): Promise<ExtractReadingResponse> {
     const formData = new FormData();
     formData.append('file', file);
     formData.append('targetLevel', targetLevel);
+    formData.append('importKind', importKind);
     return httpClient.post<ExtractReadingResponse>('/reading-import/extract', formData, {
       timeout: 45000,
     });
@@ -124,6 +128,7 @@ export const readingImportApi = {
     importSetId?: number | null;
     chunkIndex?: number;
     vocabIds?: number[];
+    practiceMode?: PersonalPracticeModeOption;
   }): Promise<PracticeSessionPayload> {
     return httpClient.post<PracticeSessionPayload>('/personal-library/practice/session', params);
   },

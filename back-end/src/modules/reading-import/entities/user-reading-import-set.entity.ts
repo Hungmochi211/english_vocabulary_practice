@@ -9,7 +9,7 @@ import {
 } from 'typeorm';
 import { UserReadingVocabAppearance } from './user-reading-vocab-appearance.entity';
 
-export type ReadingSourceType = 'image' | 'pdf' | 'docx' | 'txt';
+export type ReadingSourceType = 'image' | 'pdf' | 'docx' | 'txt' | 'xlsx' | 'csv';
 
 @Entity('user_reading_import_sets')
 @Index('idx_reading_sets_user_created', ['userId', 'createdAt'])

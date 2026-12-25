@@ -15,6 +15,14 @@ export enum TargetCefrLevelDto {
   IELTS_7_5 = 'IELTS_7_5',
 }
 
+export enum ImportContentKindDto {
+  AUTO = 'auto',
+  READING_PASSAGE = 'reading_passage',
+  VOCABULARY_LIST = 'vocabulary_list',
+}
+
+export type ImportContentKind = 'auto' | 'reading_passage' | 'vocabulary_list';
+
 export class ExtractReadingDto {
   @IsOptional()
   @IsEnum(TargetCefrLevelDto, {
@@ -22,4 +30,10 @@ export class ExtractReadingDto {
       'Trình độ mục tiêu phải thuộc A1–C2, TOEIC (TOEIC_500/700/850) hoặc IELTS (IELTS_5_5/6_5/7_5)',
   })
   targetLevel?: TargetCefrLevelDto = TargetCefrLevelDto.B1;
+
+  @IsOptional()
+  @IsEnum(ImportContentKindDto, {
+    message: 'Loại tài liệu phải là auto, reading_passage hoặc vocabulary_list',
+  })
+  importKind?: ImportContentKindDto = ImportContentKindDto.AUTO;
 }

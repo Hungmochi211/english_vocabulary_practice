@@ -200,9 +200,59 @@ export class FileValidatorService {
       };
     }
 
+    if (ext === 'xlsx') {
+      if (!isZip(buffer)) {
+        throw new BadRequestException({
+          code: 'INVALID_FILE_SIGNATURE',
+          message: 'Nội dung tệp không khớp định dạng Excel (.xlsx) hợp lệ.',
+        });
+      }
+      try {
+        const zip = new AdmZip(buffer);
+        const workbookEntry = zip.getEntry('xl/workbook.xml');
+        if (!workbookEntry) {
+          throw new Error('Missing xl/workbook.xml');
+        }
+      } catch {
+        throw new BadRequestException({
+          code: 'CORRUPT_XLSX',
+          message: 'Tệp Excel (.xlsx) bị hỏng hoặc thiếu dữ liệu trang tính hợp lệ.',
+        });
+      }
+      return {
+        sourceType: 'xlsx',
+        mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        originalFilename: safeName,
+        pageCount: 1,
+      };
+    }
+
+    if (ext === 'csv') {
+      if (buffer.includes(0x00)) {
+        throw new BadRequestException({
+          code: 'INVALID_CSV_FILE',
+          message: 'Tệp CSV chứa dữ liệu nhị phân không hợp lệ.',
+        });
+      }
+      const text = buffer.toString('utf-8').replace(/^\uFEFF/, '').replace(/\u00A0/g, ' ').trim();
+      if (!text) {
+        throw new BadRequestException({
+          code: 'EMPTY_CSV_FILE',
+          message: 'Tệp CSV không có dữ liệu từ vựng.',
+        });
+      }
+      return {
+        sourceType: 'csv',
+        mimeType: 'text/csv',
+        originalFilename: safeName,
+        pageCount: 1,
+        charCount: text.length,
+      };
+    }
+
     throw new BadRequestException({
       code: 'UNSUPPORTED_FILE_TYPE',
-      message: 'Định dạng tệp chưa được hỗ trợ. Vui lòng dùng JPG, PNG, WEBP, PDF, DOCX hoặc TXT.',
+      message: 'Định dạng tệp chưa được hỗ trợ. Vui lòng dùng JPG, PNG, WEBP, PDF, DOCX, TXT, XLSX hoặc CSV.',
     });
   }
 }

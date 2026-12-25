@@ -1,16 +1,24 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import {
-  CheckCircle2,
   RotateCw,
   Volume2,
   Lock,
   ArrowRight,
   RefreshCcw,
   AlertTriangle,
+  X,
 } from 'lucide-react';
+import {
+  getPracticeLabMascotSrc,
+  PracticeLabModeNav,
+  PracticeLabVocabCard,
+  PracticeLabXpBadge,
+  type PracticeLabCheckOutcome,
+} from '@/components/common/PracticeLabCard';
 import { readingImportApi } from '../api/readingImportApi';
 import type {
+  PersonalPracticeModeOption,
   PracticeSessionPayload,
   SubmitPracticeAnswerResponse,
 } from '../types/readingImport.types';
@@ -59,8 +67,12 @@ export function PersonalPracticePage() {
   const chunkParam = Number(searchParams.get('chunk') || 1);
 
   const [loading, setLoading] = useState(true);
+  const [switchingMode, setSwitchingMode] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [session, setSession] = useState<PracticeSessionPayload | null>(null);
+  const [practiceMode, setPracticeMode] = useState<PersonalPracticeModeOption>('mixed');
+  const [comboCount, setComboCount] = useState(0);
+  const xpBadgeRef = useRef<HTMLDivElement | null>(null);
 
   // Stage 1: Acquisition (Flashcards)
   const [stage, setStage] = useState<'flashcard' | 'practice' | 'summary'>('flashcard');
@@ -88,14 +100,18 @@ export function PersonalPracticePage() {
         const data = await readingImportApi.createPracticeSession({
           importSetId: setIdParam,
           chunkIndex: chunkParam,
+          practiceMode: 'mixed',
         });
         if (!active) return;
         setSession(data);
+        setPracticeMode('mixed');
         setStage('flashcard');
         setCardIdx(0);
         setFlipped(false);
         setViewedCardIds([]);
         setQIdx(0);
+        setInputValue('');
+        setComboCount(0);
         setRecorded([]);
         setLastFeedback(null);
       } catch (err) {
@@ -110,6 +126,37 @@ export function PersonalPracticePage() {
       active = false;
     };
   }, [setIdParam, chunkParam]);
+
+  async function handleSwitchPracticeMode(nextMode: PersonalPracticeModeOption) {
+    if (nextMode === practiceMode || switchingMode || !setIdParam) return;
+    setPracticeMode(nextMode);
+    setSwitchingMode(true);
+    try {
+      const data = await readingImportApi.createPracticeSession({
+        importSetId: setIdParam,
+        chunkIndex: chunkParam,
+        practiceMode: nextMode,
+      });
+      setSession((prev) => {
+        if (!prev) return data;
+        const answeredCount = recorded.length;
+        const mergedQuestions = data.questions.map((newQ, idx) =>
+          idx < answeredCount && prev.questions[idx] ? prev.questions[idx] : newQ,
+        );
+        return {
+          ...prev,
+          questions: mergedQuestions,
+        };
+      });
+      if (!lastFeedback) {
+        setInputValue('');
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không thể đổi chế độ luyện tập.');
+    } finally {
+      setSwitchingMode(false);
+    }
+  }
 
   const flashcards = session?.flashcards ?? [];
   const questions = session?.questions ?? [];
@@ -146,7 +193,6 @@ export function PersonalPracticePage() {
       audio.play().catch(() => {});
       return;
     }
-    // Flashcard-only reference TTS when Oxford audioUrl is unavailable (A01)
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       const utter = new SpeechSynthesisUtterance(word);
       utter.lang = 'en-US';
@@ -154,17 +200,22 @@ export function PersonalPracticePage() {
     }
   }
 
-  function playDictationAudio(audioUrl: string | null) {
-    if (!audioUrl) return;
-    const audio = new Audio(audioUrl);
-    audio.play().catch(() => {});
-  }
-
   function handleStartApplication() {
     if (!allFlashcardsViewed) return;
     setStage('practice');
     setQIdx(0);
     setInputValue('');
+    setComboCount(0);
+    setLastFeedback(null);
+    setRecorded([]);
+  }
+
+  function handleSkipFlashcardsToPractice() {
+    setViewedCardIds(flashcards.map((c) => c.userReadingVocabId));
+    setStage('practice');
+    setQIdx(0);
+    setInputValue('');
+    setComboCount(0);
     setLastFeedback(null);
     setRecorded([]);
   }
@@ -179,6 +230,7 @@ export function PersonalPracticePage() {
         answer: answerText,
       });
       setLastFeedback(res);
+      setComboCount((prev) => (!res.skipped && res.countsAsCorrect ? prev + 1 : 0));
       setRecorded((prev) => [
         ...prev,
         {
@@ -192,11 +244,6 @@ export function PersonalPracticePage() {
     } finally {
       setSubmitting(false);
     }
-  }
-
-  function handleTextSubmit(e: FormEvent) {
-    e.preventDefault();
-    submitAnswer(inputValue);
   }
 
   function handleNextQuestion() {
@@ -238,7 +285,7 @@ export function PersonalPracticePage() {
         </p>
         <Link
           to="/ai-chat?tab=library"
-          className="mt-4 inline-block rounded-2xl bg-[#1CB0F6] px-5 py-2.5 text-sm font-extrabold text-white"
+          className="mt-4 inline-block rounded-2xl bg-[#5646e4] px-5 py-2.5 text-sm font-extrabold text-white"
         >
           Quay về Thư viện Cá nhân
         </Link>
@@ -247,266 +294,273 @@ export function PersonalPracticePage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6 py-2">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="font-heading text-2xl font-extrabold text-slate-900">
-            Luyện tập từ vựng cá nhân
-          </h1>
-          <p className="text-xs font-bold text-slate-500">
-            Bước 1: Nạp kiến thức (Flashcard) → Bước 2: Bài tập áp dụng (Đạt ≥ {session.passingThresholdPercent}%)
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={handleStartApplication}
-          disabled={!allFlashcardsViewed || stage !== 'flashcard'}
-          data-testid="start-practice-btn"
-          className="inline-flex cursor-pointer items-center gap-2 rounded-2xl border-b-4 border-[#46A302] bg-[#58CC02] px-5 py-2.5 text-sm font-extrabold text-white transition disabled:cursor-not-allowed disabled:border-slate-300 disabled:bg-slate-200 disabled:text-slate-500"
-        >
-          {!allFlashcardsViewed ? <Lock className="h-4 w-4" /> : <ArrowRight className="h-4 w-4" />}
-          <span>
-            {allFlashcardsViewed
-              ? 'Bắt đầu bài tập áp dụng'
-              : `Xem đủ thẻ (${viewedCardIds.length}/${flashcards.length})`}
-          </span>
-        </button>
-      </header>
-
-      {stage === 'flashcard' && currentCard && (
-        <div className="space-y-4">
-          <div
-            role="button"
-            tabIndex={0}
-            aria-label="Lật thẻ Flashcard"
-            onClick={handleFlipCard}
-            onKeyDown={(e) => {
-              if (e.key === ' ' || e.key === 'Enter') {
-                e.preventDefault();
-                handleFlipCard();
-              }
-            }}
-            data-testid="flashcard-card"
-            className="flex min-h-[260px] cursor-pointer flex-col items-center justify-center rounded-3xl border-2 border-[#84D8FF] bg-white p-8 text-center shadow-sm transition hover:border-[#1CB0F6]"
-          >
-            {!flipped ? (
-              <div className="space-y-3">
-                <span className="rounded-xl bg-slate-100 px-3 py-1 text-xs font-extrabold text-slate-600">
-                  {currentCard.partOfSpeech}
-                </span>
-                <p className="font-heading text-4xl font-extrabold text-slate-900">
-                  {currentCard.word}
-                </p>
-                {currentCard.phonetic && (
-                  <p className="text-base font-bold text-slate-500">{currentCard.phonetic}</p>
-                )}
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    playFlashcardAudio(currentCard.word, currentCard.audioUrl);
-                  }}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#DDF4FF] px-3 py-1.5 text-xs font-extrabold text-[#1899D6]"
-                >
-                  <Volume2 className="h-4 w-4" />
-                  <span>Nghe phát âm</span>
-                </button>
-                <p className="pt-2 text-xs font-semibold text-slate-400">
-                  Bấm vào thẻ hoặc nhấn Space để xem nghĩa & ghi chú
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <p className="text-2xl font-extrabold text-[#1899D6]">
-                  {currentCard.vietnameseMeaning}
-                </p>
-                {currentCard.userNote && (
-                  <p className="rounded-2xl bg-amber-50 px-4 py-2 text-sm font-bold text-amber-900">
-                    Ghi chú của bạn: {currentCard.userNote}
-                  </p>
-                )}
-                {currentCard.contextSentence && (
-                  <p className="text-sm font-medium italic text-slate-600">
-                    &ldquo;{currentCard.contextSentence}&rdquo;
-                  </p>
-                )}
-              </div>
-            )}
+    <div className="plab-page rounded-3xl">
+      <div className="plab-shell space-y-5">
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="font-heading text-2xl font-extrabold text-[#182341]">
+              Luyện tập từ vựng cá nhân
+            </h1>
+            <p className="text-xs font-bold text-[#63728d]">
+              Bước 1: Nạp kiến thức (Flashcard) → Bước 2: Bài tập áp dụng (Đạt ≥ {session.passingThresholdPercent}%)
+            </p>
           </div>
 
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-extrabold text-slate-600">
-              Thẻ {cardIdx + 1} / {flashcards.length}
-            </span>
-            <div className="flex gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {stage === 'flashcard' && !allFlashcardsViewed && (
               <button
                 type="button"
-                onClick={handleFlipCard}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-2xl border-2 border-slate-200 px-4 py-2 text-sm font-extrabold text-slate-700 hover:bg-slate-50"
+                onClick={handleSkipFlashcardsToPractice}
+                className="plab-btn !px-3.5 !py-2 !text-xs"
               >
-                <RotateCw className="h-4 w-4" />
-                <span>Lật thẻ</span>
+                <span>Bỏ qua thẻ, ôn tập luôn</span>
+                <ArrowRight className="h-3.5 w-3.5" />
               </button>
-              {cardIdx + 1 < flashcards.length && (
-                <button
-                  type="button"
-                  onClick={handleNextCard}
-                  className="cursor-pointer rounded-2xl bg-[#1CB0F6] px-5 py-2 text-sm font-extrabold text-white"
-                >
-                  Thẻ tiếp theo
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+            )}
 
-      {stage === 'practice' && currentQuestion && (
-        <div className="space-y-4 rounded-3xl border-2 border-slate-200 bg-white p-6 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-extrabold uppercase text-slate-500">
-            <span>
-              Câu {qIdx + 1} / {questions.length} ·{' '}
-              {currentQuestion.exerciseType === 'multiple_choice'
-                ? 'Trắc nghiệm'
-                : currentQuestion.exerciseType === 'dictation'
-                  ? 'Nghe chép chính tả'
-                  : 'Gõ từ vựng'}
-            </span>
-            <span>{currentQuestion.partOfSpeech}</span>
-          </div>
-
-          <p className="font-heading text-2xl font-extrabold text-slate-900">
-            {currentQuestion.prompt}
-          </p>
-
-          {currentQuestion.exerciseType === 'dictation' && currentQuestion.audioUrl && (
             <button
               type="button"
-              onClick={() => playDictationAudio(currentQuestion.audioUrl)}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-2xl bg-[#DDF4FF] px-4 py-2 text-sm font-extrabold text-[#1899D6]"
+              onClick={handleStartApplication}
+              disabled={!allFlashcardsViewed || stage !== 'flashcard'}
+              data-testid="start-practice-btn"
+              className="plab-btn plab-primary"
             >
-              <Volume2 className="h-4 w-4" />
-              <span>Phát âm thanh</span>
+              {!allFlashcardsViewed ? <Lock className="h-4 w-4" /> : <ArrowRight className="h-4 w-4" />}
+              <span>
+                {allFlashcardsViewed
+                  ? 'Bắt đầu bài tập áp dụng'
+                  : `Xem đủ thẻ (${viewedCardIds.length}/${flashcards.length})`}
+              </span>
             </button>
-          )}
-
-          {currentQuestion.exerciseType === 'multiple_choice' && currentQuestion.options ? (
-            <div className="grid gap-3 sm:grid-cols-2">
-              {currentQuestion.options.map((opt) => (
-                <button
-                  key={opt}
-                  type="button"
-                  disabled={Boolean(lastFeedback) || submitting}
-                  onClick={() => submitAnswer(opt)}
-                  className="cursor-pointer rounded-2xl border-2 border-slate-200 bg-white px-4 py-3 text-left text-sm font-extrabold text-slate-800 transition hover:border-[#1CB0F6] hover:bg-[#DDF4FF]/30 disabled:opacity-60"
-                >
-                  {opt}
-                </button>
-              ))}
-            </div>
-          ) : (
-            <form onSubmit={handleTextSubmit} className="space-y-3">
-              <input
-                type="text"
-                aria-label="Nhập câu trả lời"
-                value={inputValue}
-                disabled={Boolean(lastFeedback) || submitting}
-                onChange={(e) => setInputValue(e.target.value)}
-                placeholder="Nhập từ tiếng Anh..."
-                className="w-full rounded-2xl border-2 border-slate-200 px-4 py-3 text-base font-bold text-slate-900 focus:border-[#1CB0F6] focus:outline-none"
-              />
-              {!lastFeedback && (
-                <button
-                  type="submit"
-                  disabled={!inputValue.trim() || submitting}
-                  className="cursor-pointer rounded-2xl border-b-4 border-[#1899D6] bg-[#1CB0F6] px-6 py-2.5 text-sm font-extrabold text-white disabled:opacity-50"
-                >
-                  Kiểm tra
-                </button>
-              )}
-            </form>
-          )}
-
-          {lastFeedback && (
-            <div
-              role="status"
-              className={`rounded-2xl border-2 p-4 text-sm font-bold ${
-                lastFeedback.skipped
-                  ? 'border-amber-200 bg-amber-50 text-amber-900'
-                  : lastFeedback.countsAsCorrect
-                    ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                    : 'border-rose-200 bg-rose-50 text-rose-800'
-              }`}
-            >
-              <p>{lastFeedback.feedbackMessage}</p>
-              <button
-                type="button"
-                onClick={handleNextQuestion}
-                className="mt-3 cursor-pointer rounded-xl bg-slate-900 px-4 py-2 text-xs font-extrabold text-white"
-              >
-                {qIdx + 1 < questions.length ? 'Câu tiếp theo' : 'Xem kết quả bài học'}
-              </button>
-            </div>
-          )}
-        </div>
-      )}
-
-      {stage === 'summary' && (
-        <div
-          data-testid="practice-summary"
-          className="space-y-4 rounded-3xl border-2 border-slate-200 bg-white p-8 text-center shadow-sm"
-        >
-          {outcome.status === 'no_valid_items' ? (
-            <>
-              <AlertTriangle className="mx-auto h-10 w-10 text-amber-500" />
-              <h2 className="font-heading text-xl font-extrabold text-slate-900">
-                Không còn từ hợp lệ trong bài học này
-              </h2>
-              <p className="text-sm font-semibold text-slate-600">
-                Toàn bộ {outcome.skippedCount} câu hỏi trong phiên đã bị bỏ qua do từ bị xóa khỏi thư viện.
-              </p>
-            </>
-          ) : outcome.status === 'passed' ? (
-            <>
-              <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-500" />
-              <h2 className="font-heading text-2xl font-extrabold text-emerald-700">
-                Đạt bài học ({outcome.scorePercent}%)
-              </h2>
-              <p className="text-sm font-bold text-slate-600">
-                Đúng/Gần đúng {outcome.passedCount}/{outcome.effectiveTotal} câu hợp lệ (ngưỡng đạt ≥ {session.passingThresholdPercent}%). Lịch ôn SM-2 đã được cập nhật.
-              </p>
-            </>
-          ) : (
-            <>
-              <AlertTriangle className="mx-auto h-12 w-12 text-amber-500" />
-              <h2 className="font-heading text-2xl font-extrabold text-amber-700">
-                Chưa đạt ({outcome.scorePercent}%)
-              </h2>
-              <p className="text-sm font-bold text-slate-600">
-                Đúng/Gần đúng {outcome.passedCount}/{outcome.effectiveTotal} câu hợp lệ. Cần đạt tối thiểu {session.passingThresholdPercent}% để qua bài.
-              </p>
-              <button
-                type="button"
-                onClick={handleStartApplication}
-                className="inline-flex cursor-pointer items-center gap-2 rounded-2xl border-b-4 border-[#1899D6] bg-[#1CB0F6] px-6 py-2.5 text-sm font-extrabold text-white"
-              >
-                <RefreshCcw className="h-4 w-4" />
-                <span>Luyện lại bài tập áp dụng</span>
-              </button>
-            </>
-          )}
-
-          <div className="pt-2">
-            <Link
-              to="/ai-chat?tab=library"
-              className="inline-block rounded-2xl border-2 border-slate-200 px-5 py-2.5 text-sm font-extrabold text-slate-700 hover:bg-slate-50"
-            >
-              Về Thư viện Cá nhân
-            </Link>
           </div>
-        </div>
-      )}
+        </header>
+
+        {stage === 'flashcard' && currentCard && (
+          <div className="space-y-4">
+            <div
+              role="button"
+              tabIndex={0}
+              aria-label="Lật thẻ Flashcard"
+              onClick={handleFlipCard}
+              onKeyDown={(e) => {
+                if (e.key === ' ' || e.key === 'Enter') {
+                  e.preventDefault();
+                  handleFlipCard();
+                }
+              }}
+              data-testid="flashcard-card"
+              className="plab-card flex min-h-[260px] cursor-pointer flex-col items-center justify-center text-center transition hover:border-[#38bdf8]"
+            >
+              {!flipped ? (
+                <div className="space-y-3">
+                  <span className="rounded-xl bg-[#ddf4ff] px-3 py-1 text-xs font-extrabold text-[#0369a1]">
+                    {currentCard.partOfSpeech}
+                  </span>
+                  <p className="plab-word">{currentCard.word}</p>
+                  {currentCard.phonetic && (
+                    <p className="plab-ipa">{currentCard.phonetic}</p>
+                  )}
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      playFlashcardAudio(currentCard.word, currentCard.audioUrl);
+                    }}
+                    className="plab-btn plab-btn-play"
+                  >
+                    <Volume2 className="h-4 w-4" />
+                    <span>Nghe phát âm</span>
+                  </button>
+                  <p className="pt-2 text-xs font-semibold text-[#63728d]">
+                    Bấm vào thẻ hoặc nhấn Space để xem nghĩa & ghi chú
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <p className="text-2xl font-extrabold text-[#0369a1]">
+                    {currentCard.vietnameseMeaning}
+                  </p>
+                  {currentCard.userNote && (
+                    <p className="rounded-2xl bg-[#fffbeb] px-4 py-2 text-sm font-bold text-[#b45309]">
+                      Ghi chú của bạn: {currentCard.userNote}
+                    </p>
+                  )}
+                  {currentCard.contextSentence && (
+                    <p className="text-sm font-medium italic text-[#63728d]">
+                      &ldquo;{currentCard.contextSentence}&rdquo;
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-extrabold text-[#63728d]">
+                Thẻ {cardIdx + 1} / {flashcards.length}
+              </span>
+              <div className="flex gap-2">
+                <button type="button" onClick={handleFlipCard} className="plab-btn">
+                  <RotateCw className="h-4 w-4" />
+                  <span>Lật thẻ</span>
+                </button>
+                {cardIdx + 1 < flashcards.length && (
+                  <button
+                    type="button"
+                    onClick={handleNextCard}
+                    className="plab-btn plab-primary"
+                  >
+                    Thẻ tiếp theo
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {stage === 'practice' && currentQuestion && (
+          <div className="space-y-4">
+            <div className="plab-header">
+              <Link
+                to="/ai-chat?tab=library"
+                aria-label="Quay về Thư viện Cá nhân"
+                className="plab-quiet-btn"
+              >
+                <X className="h-5 w-5" />
+              </Link>
+              <div className="plab-track">
+                <div
+                  className="plab-track-fill"
+                  style={{
+                    width: `${Math.max(
+                      Math.round(((qIdx + (lastFeedback ? 1 : 0)) / Math.max(1, questions.length)) * 100),
+                      5,
+                    )}%`,
+                  }}
+                />
+              </div>
+              <strong className="plab-count">
+                {qIdx + 1} / {questions.length}
+              </strong>
+              <PracticeLabXpBadge
+                xp={recorded.filter((r) => !r.skipped && r.countsAsCorrect).length * 10}
+                badgeRef={xpBadgeRef}
+              />
+            </div>
+
+            <PracticeLabModeNav
+              selectedMode={practiceMode}
+              disabled={switchingMode}
+              onSelect={(mode) => void handleSwitchPracticeMode(mode)}
+            />
+
+            <PracticeLabVocabCard
+              questionKey={`personal-${qIdx}-${currentQuestion.userReadingVocabId}-${currentQuestion.exerciseType}`}
+              exerciseType={currentQuestion.exerciseType}
+              wordForAudio={
+                currentQuestion.spokenWord ||
+                flashcards.find((f) => f.userReadingVocabId === currentQuestion.userReadingVocabId)?.word ||
+                (currentQuestion.exerciseType === 'multiple_choice' ? currentQuestion.prompt : '')
+              }
+              displayWord={
+                currentQuestion.exerciseType === 'multiple_choice' ? currentQuestion.prompt : undefined
+              }
+              phonetic={currentQuestion.phonetic}
+              partOfSpeech={currentQuestion.partOfSpeech}
+              vietnameseMeaning={
+                currentQuestion.vietnameseMeaning ||
+                flashcards.find((f) => f.userReadingVocabId === currentQuestion.userReadingVocabId)
+                  ?.vietnameseMeaning
+              }
+              clozeSentence={currentQuestion.clozeSentence ?? null}
+              fullExampleSentence={currentQuestion.contextSentence}
+              audioUrl={currentQuestion.audioUrl}
+              options={currentQuestion.options}
+              value={inputValue}
+              onChange={(val) => setInputValue(val)}
+              checked={Boolean(lastFeedback)}
+              outcome={
+                lastFeedback
+                  ? ((lastFeedback.skipped
+                      ? 'near_match'
+                      : lastFeedback.evaluation ?? 'wrong') as PracticeLabCheckOutcome)
+                  : null
+              }
+              correctAnswer={lastFeedback?.correctAnswer}
+              feedbackMessage={lastFeedback?.feedbackMessage}
+              comboCount={comboCount}
+              checking={submitting}
+              isLastStep={qIdx + 1 >= questions.length}
+              xpBadgeRef={xpBadgeRef}
+              onCheck={() => void submitAnswer(inputValue)}
+              onSkip={() => void submitAnswer('')}
+              onContinue={handleNextQuestion}
+              continueLabel={qIdx + 1 < questions.length ? 'Câu tiếp theo' : 'Xem kết quả bài học'}
+            />
+
+            <p className="plab-note">
+              LexiTag · Dùng phím 1–4 để chọn trắc nghiệm và Enter để kiểm tra
+            </p>
+          </div>
+        )}
+
+        {stage === 'summary' && (
+          <div data-testid="practice-summary" className="plab-card space-y-4 text-center">
+            {outcome.status === 'no_valid_items' ? (
+              <>
+                <AlertTriangle className="mx-auto h-10 w-10 text-amber-500" />
+                <h2 className="font-heading text-xl font-extrabold text-[#182341]">
+                  Không còn từ hợp lệ trong bài học này
+                </h2>
+                <p className="text-sm font-semibold text-[#63728d]">
+                  Toàn bộ {outcome.skippedCount} câu hỏi trong phiên đã bị bỏ qua do từ bị xóa khỏi thư viện.
+                </p>
+              </>
+            ) : outcome.status === 'passed' ? (
+              <>
+                <img
+                  src={getPracticeLabMascotSrc('trophy')}
+                  alt="Mèo Mimi nhận cúp"
+                  className="mx-auto w-44"
+                />
+                <h2 className="font-heading text-2xl font-extrabold text-[#078661]">
+                  Đạt bài học ({outcome.scorePercent}%)
+                </h2>
+                <p className="text-sm font-bold text-[#63728d]">
+                  Đúng/Gần đúng {outcome.passedCount}/{outcome.effectiveTotal} câu hợp lệ (ngưỡng đạt ≥ {session.passingThresholdPercent}%). Lịch ôn SM-2 đã được cập nhật.
+                </p>
+              </>
+            ) : (
+              <>
+                <img
+                  src={getPracticeLabMascotSrc('retry')}
+                  alt="Mèo Mimi động viên luyện lại"
+                  className="mx-auto w-40"
+                />
+                <h2 className="font-heading text-2xl font-extrabold text-[#964b00]">
+                  Chưa đạt ({outcome.scorePercent}%)
+                </h2>
+                <p className="text-sm font-bold text-[#63728d]">
+                  Đúng/Gần đúng {outcome.passedCount}/{outcome.effectiveTotal} câu hợp lệ. Cần đạt tối thiểu {session.passingThresholdPercent}% để qua bài.
+                </p>
+                <button
+                  type="button"
+                  onClick={handleStartApplication}
+                  className="plab-btn plab-primary mx-auto"
+                >
+                  <RefreshCcw className="h-4 w-4" />
+                  <span>Luyện lại bài tập áp dụng</span>
+                </button>
+              </>
+            )}
+
+            <div className="pt-2">
+              <Link to="/ai-chat?tab=library" className="plab-btn">
+                Về Thư viện Cá nhân
+              </Link>
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

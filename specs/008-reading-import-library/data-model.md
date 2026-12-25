@@ -42,7 +42,7 @@ Lưu thông tin nguồn của từng lần người học xác nhận lưu từ 
 | `id` | `SERIAL` (`int`) | `PRIMARY KEY` | Mã định danh bộ tài liệu |
 | `user_id` | `INT` | `NOT NULL`, `FK -> users(id) ON DELETE CASCADE` | Chủ sở hữu |
 | `source_title` | `VARCHAR(200)` | `NOT NULL` | Tên nguồn bài đọc (vd: "IELTS Cam 18 - Passage 1") |
-| `source_type` | `VARCHAR(20)` | `NOT NULL`, `CHECK IN ('image', 'pdf', 'docx', 'txt')` | Loại tệp đầu vào |
+| `source_type` | `VARCHAR(20)` | `NOT NULL`, `CHECK IN ('image', 'pdf', 'docx', 'txt', 'xlsx', 'csv')` | Loại tệp đầu vào (bổ sung bảng tính từ vựng `xlsx`, `csv`) |
 | `original_filename` | `VARCHAR(255)` | `NULL` | Tên tệp gốc để hiển thị tham chiếu |
 | `saved_word_count` | `INT` | `NOT NULL DEFAULT 0` | Số từ người học đã duyệt lưu trong bộ này |
 | `client_request_id` | `UUID` | `NULL` | Mã idempotency chống bấm lưu đúp (unique theo `user_id`) |

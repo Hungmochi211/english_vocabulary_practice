@@ -1,10 +1,9 @@
-import { useEffect, useRef, useState, type FormEvent, type MouseEvent as ReactMouseEvent } from 'react';
+import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   ChevronUp,
   Menu,
-  Search,
   X,
 } from 'lucide-react';
 import { useAuth } from '@/app/AuthProvider';
@@ -18,8 +17,9 @@ import {
   NavigationGuardProvider,
   useNavigationGuard,
 } from '@/components/layout/NavigationGuardContext';
-import { AccountMenu, OPEN_SUPPORT_WIDGET_EVENT } from '@/components/layout/AccountMenu';
+import { OPEN_SUPPORT_WIDGET_EVENT } from '@/components/layout/AccountMenu';
 import { FloatingSupportWidget } from '@/components/support/FloatingSupportWidget';
+import { AiSidePanel } from '@/components/ai/AiSidePanel';
 import { DuoBoltIcon, DuoFlameIcon } from '@/components/common/DuoIcons';
 
 const NAV_ITEMS = [
@@ -29,7 +29,7 @@ const NAV_ITEMS = [
   { to: '/pronunciation', label: 'Nghe & Nói', iconSrc: '/icons/review-modes/listen.svg' },
   { to: '/leaderboard', label: 'Bảng xếp hạng', iconSrc: '/icons/nav/ranking.svg' },
   { to: '/dictionary', label: 'Tra từ', iconSrc: '/icons/nav/dictionary.svg' },
-  { to: '/ai-chat', label: 'Trợ lý AI', iconSrc: '/icons/nav/assistant.svg' },
+  { to: '/ai-chat', label: 'Nhập & Thư viện', iconSrc: '/icons/hub/library.svg' },
   { to: '/history', label: 'Lịch sử', iconSrc: '/icons/nav/history.svg' },
 ];
 
@@ -76,14 +76,13 @@ const MOBILE_NAV_ITEMS = [
   { to: '/courses', label: 'Khóa học', iconSrc: '/icons/nav/courses.svg', end: false },
   { to: '/review', label: 'Ôn tập', iconSrc: '/icons/nav/review.svg', end: false },
   { to: '/pronunciation', label: 'Nghe & Nói', iconSrc: '/icons/review-modes/listen.svg', end: false },
-  { to: '/ai-chat', label: 'Trợ lý AI', iconSrc: '/icons/nav/assistant.svg', end: false },
+  { to: '/ai-chat', label: 'Thư viện', iconSrc: '/icons/hub/library.svg', end: false },
 ];
 
 const FULL_BLEED_PATHS = new Set([
   '/',
   '/courses',
   '/review',
-  '/review/pos-cloze',
   '/pronunciation',
   '/pronunciation/practice',
   '/pronunciation/dictation',
@@ -108,13 +107,11 @@ function AppShellLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const isFullBleedPage = FULL_BLEED_PATHS.has(location.pathname);
-  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const accountMenuRef = useRef<HTMLDivElement | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
-  const [searchText, setSearchText] = useState('');
 
   useEffect(() => {
     const html = document.documentElement;
@@ -176,9 +173,7 @@ function AppShellLayout() {
   useKeyboardShortcuts({
     onQuickSearch: () => {
       if (isAdmin) return;
-      requestNavigation(() => {
-        searchInputRef.current?.focus();
-      });
+      requestNavigation(() => navigate('/dictionary'));
     },
     onEscape: () => {
       setDrawerOpen(false);
@@ -186,13 +181,6 @@ function AppShellLayout() {
       setLogoutOpen(false);
     },
   });
-
-  function handleQuickSearch(e: FormEvent) {
-    e.preventDefault();
-    const q = searchText.trim();
-    const target = q ? `/dictionary?q=${encodeURIComponent(q)}` : '/dictionary';
-    requestNavigation(() => navigate(target));
-  }
 
   async function handleConfirmLogout() {
     setLoggingOut(true);
@@ -525,101 +513,36 @@ function AppShellLayout() {
         </div>
       </aside>
 
-      {/* Main Column with Fixed Topbar & Inner Content Scroll */}
-      <div className="flex h-dvh flex-col overflow-hidden lg:pl-64">
-        <header className="z-20 flex h-16 shrink-0 items-center justify-between gap-3 bg-white/95 px-4 backdrop-blur sm:px-6 lg:px-8">
-          <div className="flex min-w-0 flex-1 items-center gap-3">
+      {/* Main Column + VS Code-style Right Docked AI Panel */}
+      <div className="flex h-dvh overflow-hidden lg:pl-64">
+        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+          <div className="z-20 flex h-12 shrink-0 items-center justify-between bg-white/95 px-4 backdrop-blur lg:hidden">
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
               aria-label="Mở menu"
-              className="shrink-0 rounded-2xl bg-slate-100/80 p-2 text-slate-600 transition hover:bg-slate-200/70 lg:hidden"
+              className="shrink-0 rounded-2xl bg-slate-100/80 p-2 text-slate-600 transition hover:bg-slate-200/70"
             >
               <Menu className="h-5 w-5" />
             </button>
-
-            {isAdmin ? (
-              <span className="hidden items-center gap-2 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-extrabold text-amber-700 sm:inline-flex">
-                Cổng quản trị LexiTag
-              </span>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={() => handleGuardedNavigate('/dictionary')}
-                  aria-label="Tra nhanh từ vựng"
-                  className="shrink-0 rounded-2xl bg-slate-100/80 p-2 text-slate-600 transition hover:bg-slate-200/70 sm:hidden"
-                >
-                  <Search className="h-5 w-5" />
-                </button>
-                <form
-                  onSubmit={handleQuickSearch}
-                  role="search"
-                  className="relative hidden w-full max-w-md items-center sm:flex"
-                >
-                  <Search
-                    className="pointer-events-none absolute left-3.5 h-4 w-4 text-slate-400"
-                    aria-hidden="true"
-                  />
-                  <input
-                    ref={searchInputRef}
-                    type="search"
-                    value={searchText}
-                    onChange={(e) => setSearchText(e.target.value)}
-                    placeholder="Tra nhanh từ vựng, chủ đề... (Ctrl+K)"
-                    aria-label="Tra nhanh từ vựng"
-                    className="w-full rounded-2xl border border-transparent bg-slate-100/75 py-2 pr-14 pl-10 text-sm font-bold text-slate-800 placeholder:font-semibold placeholder:text-slate-400 transition focus:border-[#84D8FF] focus:bg-white focus:outline-none"
-                  />
-                  <kbd className="pointer-events-none absolute right-3 hidden rounded-lg bg-white/80 px-1.5 py-0.5 text-[10px] font-extrabold text-slate-400 md:inline-block">
-                    Ctrl K
-                  </kbd>
-                </form>
-              </>
-            )}
+            <span className="font-heading text-base font-extrabold text-slate-900">LexiTag</span>
+            <div className="w-9" />
           </div>
 
-          <div className="flex shrink-0 items-center gap-5 sm:gap-9 lg:gap-10">
-            {!isAdmin && (
-              <>
-                <span
-                  title="Chuỗi ngày học liên tiếp"
-                  className="inline-flex items-center gap-1.5 text-sm font-extrabold text-[#FF9600]"
-                >
-                  <DuoFlameIcon size={20} />
-                  <span>{streakDays}</span>
-                </span>
-
-                <span
-                  title="Tổng điểm XP tích lũy"
-                  data-testid="topbar-xp"
-                  className="inline-flex items-center gap-1.5 text-sm font-extrabold text-[#FFC800]"
-                >
-                  <DuoBoltIcon size={20} />
-                  <span>{formatXp(totalXp)}</span>
-                </span>
-              </>
-            )}
-
-            <NotificationBell placement="down" />
-
-            <AccountMenu
-              placement="down"
-              onRequestLogout={() => setLogoutOpen(true)}
-            />
+          <div className="sidebar-scroll min-h-0 flex-1 overflow-y-auto">
+            <main
+              className={
+                isFullBleedPage
+                  ? `min-h-screen w-full ${!isAdmin ? 'pb-20 lg:pb-0' : ''}`
+                  : `mx-auto max-w-[1360px] px-4 py-6 sm:px-6 lg:px-8 ${!isAdmin ? 'pb-24 lg:pb-6' : ''}`
+              }
+            >
+              <Outlet />
+            </main>
           </div>
-        </header>
-
-        <div className="sidebar-scroll min-h-0 flex-1 overflow-y-auto">
-          <main
-            className={
-              isFullBleedPage
-                ? `min-h-[calc(100vh-4rem)] w-full ${!isAdmin ? 'pb-20 lg:pb-0' : ''}`
-                : `mx-auto max-w-[1360px] px-4 py-6 sm:px-6 lg:px-8 ${!isAdmin ? 'pb-24 lg:pb-6' : ''}`
-            }
-          >
-            <Outlet />
-          </main>
         </div>
+
+        {!isAdmin && <AiSidePanel docked />}
       </div>
 
       {/* Duolingo-style Mobile Bottom Navigation Bar (learners only, < lg) */}

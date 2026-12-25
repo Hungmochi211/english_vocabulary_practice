@@ -85,7 +85,7 @@ export class CommitImportDto {
   @MaxLength(200)
   sourceTitle: string;
 
-  @IsEnum(['image', 'pdf', 'docx', 'txt'] as const)
+  @IsEnum(['image', 'pdf', 'docx', 'txt', 'xlsx', 'csv'] as const)
   sourceType: ReadingSourceType;
 
   @IsOptional()

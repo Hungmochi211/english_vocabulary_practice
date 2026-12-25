@@ -1,4 +1,5 @@
-export type ReadingSourceType = 'image' | 'pdf' | 'docx' | 'txt';
+export type ReadingSourceType = 'image' | 'pdf' | 'docx' | 'txt' | 'xlsx' | 'csv';
+export type ImportContentKind = 'auto' | 'reading_passage' | 'vocabulary_list';
 export type VocabularyOrigin = 'annotated' | 'suggested';
 export type TargetCefrLevel =
   | 'A1'
@@ -16,6 +17,7 @@ export type TargetCefrLevel =
 export type ReviewStatus = 'new' | 'due' | 'learning' | 'mastered';
 export type ExportFormat = 'docx' | 'xlsx' | 'pdf';
 export type PersonalExerciseType = 'typing' | 'multiple_choice' | 'dictation';
+export type PersonalPracticeModeOption = 'mixed' | PersonalExerciseType;
 
 export interface DraftVocabularyItem {
   word: string;
@@ -35,6 +37,7 @@ export interface DraftVocabularyItem {
 
 export interface ExtractReadingResponse {
   sourceType: ReadingSourceType;
+  detectedImportKind?: 'reading_passage' | 'vocabulary_list';
   originalFilename: string;
   suggestedTitle: string;
   warnings: string[];
@@ -196,8 +199,11 @@ export interface PracticeQuestionItem {
   prompt: string;
   partOfSpeech: string;
   phonetic: string;
+  vietnameseMeaning?: string;
   contextSentence: string | null;
+  clozeSentence?: string | null;
   audioUrl: string | null;
+  spokenWord?: string;
   options?: string[];
 }
 

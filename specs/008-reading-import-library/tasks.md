@@ -163,6 +163,29 @@ description: "Actionable, dependency-ordered task list for feature 008-reading-i
 
 ---
 
+## Phase 8: Mở rộng đồng bộ Chế độ Luyện tập Toàn bài (`002`/`004`/`008`) & Import File/Ảnh Từ Vựng (`008`)
+
+**Purpose**: Bổ sung bộ chọn chế độ áp dụng toàn bài (`Tổng hợp / Trắc nghiệm / Điền từ vào câu / Nghe xong viết lại`) cho cả Bài học chuẩn lẫn Bộ từ cá nhân, tách rõ câu khuyết chỗ trống `_____` & fallback TTS `0.75x/1.0x`, và mở rộng luồng Import nhận thêm file từ vựng (`.xlsx`, `.csv`, `.pdf`, `.docx`, `.txt`) + ảnh bảng từ vựng không cần gạch chân.
+
+### Tests (TDD — viết trước) ⚠️
+
+- [x] T055 [P] [US1] Extend `back-end/tests/unit/reading-import-file-validator.spec.ts` and add `back-end/tests/unit/vocab-spreadsheet-parser.spec.ts` (validate `.xlsx`/`.csv` signatures, header auto-detection EN/VI, skip row numbers/headers, clean word normalization, ≤5MB limit)
+- [x] T056 [P] [US3] Extend `back-end/tests/unit/personal-practice.service.spec.ts` and add unit tests for `DistractorService.buildQuestionsSnapshot` with `practiceMode` (`mixed` | `multiple_choice` | `typing` | `dictation`), verifying full-lesson mode application, `clozeSentence` masking, and TTS-compatible dictation questions without `audioUrl`
+
+### Implementation
+
+- [x] T057 [P] [US1] Create migration `back-end/src/database/migrations/1700000000009-AllowSpreadsheetImportSourceTypes.ts` updating `user_reading_import_sets.source_type` CHECK constraint to `('image', 'pdf', 'docx', 'txt', 'xlsx', 'csv')` and update `ReadingSourceType` in `user-reading-import-set.entity.ts`
+- [x] T058 [P] [US1] Implement `VocabSpreadsheetParserService` (`back-end/src/modules/reading-import/services/vocab-spreadsheet-parser.service.ts`) using `exceljs` for `.xlsx` and UTF-8/BOM CSV parsing with flexible EN/VI column mapping + update `FileValidatorService` to accept `.xlsx` and `.csv`
+- [x] T059 [US1] Extend `ExtractReadingDto`, `GeminiExtractorService`, `ReadingImportService`, and `ReadingImportController` to accept `importKind` (`auto` | `reading_passage` | `vocabulary_list`), auto-detect & extract vocabulary lists/tables from images/PDF/DOCX/TXT/XLSX/CSV without requiring underlines, enrich missing phonetic/meaning/context sentences, and return `detectedImportKind`
+- [x] T060 [P] [US3] Extend `DistractorService.buildQuestionsSnapshot`, `LearningService`, `LearningController`, and `LearningDto` (`002`) to accept optional `practiceMode` (`mixed` | `multiple_choice` | `typing` | `dictation`) applying the selected mode across the entire lesson / mixed quiz
+- [x] T061 [P] [US3] Extend `CreatePracticeSessionDto` and `PersonalPracticeService` (`008`) to accept `practiceMode`, build `clozeSentence` (masked `_____`) for `typing`, allow `dictation` with TTS fallback (`spokenWord` returned cleanly or via audio player), and enforce strict mode across all questions
+- [x] T062 [P] [US1] Update `FileDropzoneCard.tsx`, `ReadingImportPage.tsx`, `readingImportApi.ts`, and `readingImport.types.ts` to add `importKind` selector (`Tự động nhận diện` / `Bài đọc` / `Danh sách & Ảnh từ vựng`) and accept `.xlsx`, `.csv` in dropzone & validation
+- [x] T063 [P] [US3] Update `LessonPracticePage.tsx`, `learning.api.ts`, and `ReviewCenterPage.tsx` (`004`) to expose clear full-lesson mode selector (`Tổng hợp` / `Trắc nghiệm` / `Điền từ vào câu` / `Nghe xong viết lại`), clear labels separating Dictation vs Fill-in-the-Blank, and TTS + speed (`0.7×`/`1.0×`) support
+- [x] T064 [P] [US3] Update `PersonalPracticePage.tsx` (`008`) to add full-lesson mode selector (`Tổng hợp` / `Trắc nghiệm` / `Điền từ vào câu` / `Nghe xong viết lại`), render `clozeSentence` (`_____`) for Fill-in-the-Blank, and use `AudioPlayerControls` (audioUrl + browser TTS fallback + `0.75×`/`1.0×` speed) for Dictation
+- [x] T065 [P] Run backend migration, unit tests, and build (`npm run build && npm test` in `back-end/`) + frontend typecheck, unit tests, and build (`npm run typecheck && npm run build && npm test` in `font-end/web/`)
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies

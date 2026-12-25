@@ -77,8 +77,9 @@ Sau khi đăng nhập, người học xem tổng quan tiến độ tại Trang c
 2. **Given** người học mới vào mục Khóa học, **When** chọn một cấp độ CEFR (`A1`–`B2`) và chủ đề, **Then** Bài học 1 của từng chủ đề ở trạng thái mở khóa sẵn, còn từ Bài học 2 trở đi hiển thị biểu tượng khóa cho tới khi bài liền trước đạt $\ge 80\%$.
 3. **Given** người học đang ở Bước 1 (Học nạp) của một bài học có 16 từ nhưng mới mở 10/16 thẻ, **When** quan sát nút bắt đầu luyện tập, **Then** hệ thống hiển thị tiến độ `10/16` và thông báo cần mở đủ toàn bộ thẻ từ trong bài trước khi vào Bước 2.
 4. **Given** người học mở thẻ từ vựng ở Bước 1, **When** lật thẻ và bấm nghe phát âm chuẩn hoặc nghe chậm (`0.7×`), **Then** thẻ hiển thị rõ từ tiếng Anh, loại từ, phiên âm IPA, nghĩa tiếng Việt, câu ví dụ song ngữ (từ mục tiêu được tô nổi) và phát âm thanh rõ ràng.
-5. **Given** người học nộp bài thực hành Bước 2 đạt tỷ lệ chính xác $\ge 80\%$, **When** màn hình tổng kết hiển thị, **Then** bài học được đánh dấu hoàn thành, bài học kế tiếp được mở khóa, tổng XP và chuỗi Streak trong ngày được cập nhật ngay trên giao diện.
-6. **Given** người học nộp bài thực hành Bước 2 đạt dưới $80\%$, **When** màn hình tổng kết hiển thị, **Then** bài học kế tiếp vẫn giữ trạng thái khóa, hệ thống liệt kê các từ làm sai và cung cấp nút làm lại ngay.
+5. **Given** người học hoàn thành Bước 1 (Học nạp) và chuẩn bị vào Bước 2 (Học áp dụng) của một bài học chuẩn, **When** mở màn hình bài tập hoặc bấm chuyển chế độ luyện tập toàn bài, **Then** hệ thống hiển thị thanh chọn chế độ gồm 4 lựa chọn độc lập: **Tổng hợp** (mặc định), **Trắc nghiệm**, **Điền từ vào câu** (`typing` kèm câu ví dụ khuyết chỗ trống `_____` và gợi ý nghĩa/loại từ), và **Nghe xong viết lại** (`dictation` có phát âm lại, tốc độ `0.7×` / `1.0×` và fallback TTS nếu thiếu `audioUrl`), áp dụng xuyên suốt cho toàn bộ câu hỏi của bài học đó.
+6. **Given** người học nộp bài thực hành Bước 2 đạt tỷ lệ chính xác $\ge 80\%$, **When** màn hình tổng kết hiển thị, **Then** bài học được đánh dấu hoàn thành, bài học kế tiếp được mở khóa, tổng XP và chuỗi Streak trong ngày được cập nhật ngay trên giao diện.
+7. **Given** người học nộp bài thực hành Bước 2 đạt dưới $80\%$, **When** màn hình tổng kết hiển thị, **Then** bài học kế tiếp vẫn giữ trạng thái khóa, hệ thống liệt kê các từ làm sai và cung cấp nút làm lại ngay.
 
 ---
 

@@ -155,7 +155,7 @@ components:
           maxLength: 200
         sourceType:
           type: string
-          enum: [image, pdf, docx, txt]
+          enum: [image, pdf, docx, txt, xlsx, csv]
         originalFilename:
           type: string
           nullable: true
@@ -327,7 +327,12 @@ paths:
                 file:
                   type: string
                   format: binary
-                  description: Ảnh (JPG/PNG/WEBP, 1 trang) hoặc PDF (<= 5 trang) hoặc DOCX/TXT (<= 15.000 ký tự), dung lượng <= 5MB
+                  description: Ảnh (JPG/PNG/WEBP, 1 trang), PDF (<= 5 trang), DOCX/TXT (<= 15.000 ký tự), hoặc bảng tính từ vựng XLSX/CSV, dung lượng <= 5MB
+                importKind:
+                  type: string
+                  enum: [auto, reading_passage, vocabulary_list]
+                  default: auto
+                  description: Loại tài liệu đầu vào (tự động nhận diện, bài đọc có gạch chân, hoặc file/ảnh danh sách từ vựng)
                 targetLevel:
                   type: string
                   enum:
@@ -359,7 +364,10 @@ paths:
                         properties:
                           sourceType:
                             type: string
-                            enum: [image, pdf, docx, txt]
+                            enum: [image, pdf, docx, txt, xlsx, csv]
+                          detectedImportKind:
+                            type: string
+                            enum: [reading_passage, vocabulary_list]
                           originalFilename:
                             type: string
                           suggestedTitle:
@@ -695,6 +703,11 @@ paths:
                   type: array
                   items:
                     type: integer
+                practiceMode:
+                  type: string
+                  enum: [mixed, multiple_choice, typing, dictation]
+                  default: mixed
+                  description: Chế độ luyện tập áp dụng cho toàn bộ câu hỏi trong phiên
       responses:
         '200':
           description: Dữ liệu thẻ Flashcard và câu hỏi Gõ từ / Trắc nghiệm / Nghe chép kèm ngưỡng qua bài >= 80%

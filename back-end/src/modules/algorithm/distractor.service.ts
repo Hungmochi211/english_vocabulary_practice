@@ -115,6 +115,8 @@ export function selectDistractorsFromCandidates(
   return chosen;
 }
 
+export type RequestedPracticeMode = 'mixed' | PracticeMode;
+
 @Injectable()
 export class DistractorService {
   constructor(private readonly dataSource: DataSource) {}
@@ -168,6 +170,7 @@ export class DistractorService {
 
   async buildQuestionsSnapshot(
     vocabs: VocabCandidate[],
+    requestedMode: RequestedPracticeMode = 'mixed',
   ): Promise<GeneratedQuestionSnapshot[]> {
     const snapshots: GeneratedQuestionSnapshot[] = [];
 
@@ -175,12 +178,16 @@ export class DistractorService {
       const v = vocabs[i];
       const hasAudio = typeof v.audioUrl === 'string' && v.audioUrl.trim().length > 0;
 
-      // Luân phiên 3 chế độ; nếu thiếu audio_url thì tuyệt đối không sinh dictation (FR-006, Edge Case 8)
+      // Hỗ trợ chọn chế độ áp dụng toàn bài hoặc trộn luân phiên 3 chế độ (FR-006)
       let desiredMode: PracticeMode;
-      const mod = i % 3;
-      if (mod === 0) desiredMode = 'multiple_choice';
-      else if (mod === 1) desiredMode = 'typing';
-      else desiredMode = hasAudio ? 'dictation' : 'typing';
+      if (requestedMode === 'multiple_choice' || requestedMode === 'typing' || requestedMode === 'dictation') {
+        desiredMode = requestedMode;
+      } else {
+        const mod = i % 3;
+        if (mod === 0) desiredMode = 'multiple_choice';
+        else if (mod === 1) desiredMode = 'typing';
+        else desiredMode = hasAudio ? 'dictation' : 'typing';
+      }
 
       let options: string[] | null = null;
       let correctAnswer = v.word;

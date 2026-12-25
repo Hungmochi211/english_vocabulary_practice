@@ -1,29 +1,22 @@
 import { useSearchParams } from 'react-router-dom';
-import { Bot, FileUp, Library } from 'lucide-react';
 import { AiChatPage } from './AiChatPage';
 import { ReadingImportPage } from '../reading-import/pages/ReadingImportPage';
 import { PersonalLibraryPage } from '../reading-import/pages/PersonalLibraryPage';
 
-export type AiHubTab = 'chat' | 'import' | 'library';
+export type AiHubTab = 'import' | 'library' | 'chat';
 
-const TABS: Array<{ id: AiHubTab; label: string; desc: string; icon: typeof Bot }> = [
-  {
-    id: 'chat',
-    label: 'Hỏi đáp Trợ lý AI',
-    desc: 'Tra ngữ cảnh, hỏi nghĩa & Quick Quiz',
-    icon: Bot,
-  },
+const TABS: Array<{ id: Exclude<AiHubTab, 'chat'>; label: string; desc: string; iconSrc: string }> = [
   {
     id: 'import',
-    label: 'Nhập bài đọc AI',
-    desc: 'Quét ảnh gạch chân, PDF, DOCX, TXT',
-    icon: FileUp,
+    label: 'Nhập tài liệu',
+    desc: 'Quét ảnh gạch chân, bảng từ vựng, Excel, CSV, PDF, DOCX',
+    iconSrc: '/icons/hub/import.svg',
   },
   {
     id: 'library',
-    label: 'Thư viện từ cá nhân',
+    label: 'Thư viện của tôi',
     desc: 'Bảng quản lý, ôn SM-2 & xuất file',
-    icon: Library,
+    iconSrc: '/icons/hub/library.svg',
   },
 ];
 
@@ -31,7 +24,7 @@ function resolveTab(raw: string | null): AiHubTab {
   if (raw === 'import' || raw === 'library' || raw === 'chat') {
     return raw;
   }
-  return 'chat';
+  return 'import';
 }
 
 export function AiAssistantHubPage() {
@@ -50,10 +43,10 @@ export function AiAssistantHubPage() {
         <div className="mx-auto flex max-w-[1360px] flex-wrap items-center gap-2 px-4 py-3 sm:px-6 lg:px-8">
           <div
             role="tablist"
-            aria-label="Không gian Trợ lý AI"
-            className="flex flex-wrap items-center gap-2"
+            aria-label="Không gian Nhập tài liệu và Thư viện"
+            className="flex flex-wrap items-center gap-2.5"
           >
-            {TABS.map(({ id, label, icon: Icon }) => {
+            {TABS.map(({ id, label, iconSrc }) => {
               const selected = activeTab === id;
               return (
                 <button
@@ -62,13 +55,21 @@ export function AiAssistantHubPage() {
                   role="tab"
                   aria-selected={selected}
                   onClick={() => handleSelectTab(id)}
-                  className={`inline-flex cursor-pointer items-center gap-2 rounded-2xl border-2 px-4 py-2 text-sm font-extrabold transition ${
+                  className={`inline-flex cursor-pointer items-center gap-2.5 rounded-2xl border-2 px-4 py-2 text-sm font-extrabold transition ${
                     selected
-                      ? 'border-[#A560E8] bg-[#F5EBFF] text-[#7C3AED] shadow-xs'
-                      : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900'
+                      ? 'border-[#38BDF8] bg-[#DDF4FF] text-[#0369A1] shadow-xs'
+                      : 'border-transparent bg-white text-slate-600 hover:border-slate-200 hover:bg-slate-50 hover:text-slate-900'
                   }`}
                 >
-                  <Icon className="h-4 w-4 shrink-0" />
+                  <img
+                    src={iconSrc}
+                    alt=""
+                    aria-hidden="true"
+                    width={24}
+                    height={24}
+                    draggable={false}
+                    className="h-6 w-6 shrink-0 select-none object-contain"
+                  />
                   <span>{label}</span>
                 </button>
               );

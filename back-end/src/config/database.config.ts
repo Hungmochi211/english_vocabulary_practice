@@ -37,6 +37,7 @@ import { CreateExtendedDictionaryTables1700000000006 } from "../database/migrati
 import { OptimizePosAndExtendedDictionaryIndexes1700000000007 } from "../database/migrations/1700000000007-OptimizePosAndExtendedDictionaryIndexes";
 import { CreatePronunciationTables1700000000008 } from "../database/migrations/1700000000008-CreatePronunciationTables";
 import { CreateReadingImportLibraryTables1700000000008 } from "../database/migrations/1700000000008-CreateReadingImportLibraryTables";
+import { AllowSpreadsheetImportSourceTypes1700000000009 } from "../database/migrations/1700000000009-AllowSpreadsheetImportSourceTypes";
 
 dotenv.config({ path: path.resolve(__dirname, "../../.env") });
 
@@ -85,6 +86,7 @@ export const dataSourceOptions: DataSourceOptions = {
     OptimizePosAndExtendedDictionaryIndexes1700000000007,
     CreatePronunciationTables1700000000008,
     CreateReadingImportLibraryTables1700000000008,
+    AllowSpreadsheetImportSourceTypes1700000000009,
   ],
   synchronize: false,
   logging: false,

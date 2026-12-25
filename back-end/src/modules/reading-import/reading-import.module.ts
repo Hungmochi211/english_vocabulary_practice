@@ -12,6 +12,7 @@ import { PersonalPracticeController } from './personal-practice.controller';
 import { PersonalLibraryController } from './personal-library.controller';
 import { FileValidatorService } from './services/file-validator.service';
 import { DocxHighlightParserService } from './services/docx-highlight-parser.service';
+import { VocabSpreadsheetParserService } from './services/vocab-spreadsheet-parser.service';
 import { GeminiExtractorService } from './services/gemini-extractor.service';
 import { ReadingImportService } from './services/reading-import.service';
 import { PersonalPracticeService } from './services/personal-practice.service';
@@ -38,6 +39,7 @@ import { LibraryExportService } from './services/library-export.service';
   providers: [
     FileValidatorService,
     DocxHighlightParserService,
+    VocabSpreadsheetParserService,
     GeminiExtractorService,
     ReadingImportService,
     PersonalPracticeService,

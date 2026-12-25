@@ -316,7 +316,7 @@ paths:
 
   /learning/lessons/{lessonId}/practice/start:
     post:
-      summary: Bắt đầu Bước 2 (Học áp dụng) — sinh đề bài tập cho toàn bộ từ trong bài học
+      summary: Bắt đầu Bước 2 (Học áp dụng) — sinh đề bài tập cho toàn bộ từ trong bài học (hỗ trợ chọn chế độ toàn bài)
       tags: [Learning]
       security:
         - bearerAuth: []
@@ -326,6 +326,18 @@ paths:
           required: true
           schema:
             type: integer
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                practiceMode:
+                  type: string
+                  enum: [mixed, multiple_choice, typing, dictation]
+                  default: mixed
+                  description: Chế độ áp dụng cho toàn bài (mặc định mixed trộn luân phiên)
       responses:
         '201':
           description: Trả về `attemptId` và danh sách câu hỏi (ẩn đáp án đúng)
@@ -339,6 +351,42 @@ paths:
           $ref: '#/components/responses/ForbiddenError'
         '404':
           $ref: '#/components/responses/NotFoundError'
+
+  /learning/quizzes/{attemptId}/mode:
+    patch:
+      summary: Chuyển đổi chế độ luyện tập ngay trong phiên đang làm (giữ nguyên các câu đã trả lời, không quay về đầu bài)
+      tags: [Learning]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: attemptId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [practiceMode]
+              properties:
+                practiceMode:
+                  type: string
+                  enum: [mixed, multiple_choice, typing, dictation]
+                lockedVocabularyIds:
+                  type: array
+                  items:
+                    type: integer
+                  description: Danh sách vocabularyId đã trả lời cần giữ nguyên chế độ cũ
+      responses:
+        '200':
+          description: Trả về danh sách câu hỏi đã cập nhật cho các câu chưa trả lời
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuizAttemptStartResponse'
 
   /learning/quizzes/mixed/start:
     post:
@@ -358,6 +406,11 @@ paths:
                   minimum: 5
                   maximum: 40
                   default: 20
+                practiceMode:
+                  type: string
+                  enum: [mixed, multiple_choice, typing, dictation]
+                  default: mixed
+                  description: Chế độ áp dụng cho toàn bộ bài kiểm tra tổng hợp
       responses:
         '201':
           description: Trả về `attemptId` và danh sách câu hỏi phân tầng đều theo chủ đề

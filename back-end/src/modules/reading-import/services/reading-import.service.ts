@@ -3,6 +3,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, Repository } from 'typeorm';
@@ -25,6 +26,8 @@ import {
 } from '../dto/commit-import.dto';
 import { FileValidatorService } from './file-validator.service';
 import { DocxHighlightParserService } from './docx-highlight-parser.service';
+import { VocabSpreadsheetParserService } from './vocab-spreadsheet-parser.service';
+import { ImportContentKind } from '../dto/extract-reading.dto';
 import {
   GeminiExtractorService,
   MAX_SUGGESTED_WORDS,
@@ -56,6 +59,7 @@ export interface DraftVocabularyItem {
 
 export interface ExtractReadingResult {
   sourceType: ReadingSourceType;
+  detectedImportKind: 'reading_passage' | 'vocabulary_list';
   originalFilename: string;
   suggestedTitle: string;
   warnings: string[];
@@ -147,12 +151,15 @@ export class ReadingImportService {
     private readonly readingVocabRepo: Repository<UserReadingVocabulary>,
     @InjectRepository(UserReadingVocabAppearance)
     private readonly appearanceRepo: Repository<UserReadingVocabAppearance>,
+    @Optional()
+    private readonly vocabSpreadsheetParser: VocabSpreadsheetParserService = new VocabSpreadsheetParserService(),
   ) {}
 
   async extractFromUpload(
     userId: number,
     file: Express.Multer.File | undefined,
     targetLevel = 'B1',
+    importKind: ImportContentKind = 'auto',
   ): Promise<ExtractReadingResult> {
     if (!file || !file.buffer) {
       throw new BadRequestException({
@@ -174,13 +181,34 @@ export class ReadingImportService {
       const topicCodes = topics.map((t) => t.code);
 
       let rawResult;
-      if (validated.sourceType === 'image' || validated.sourceType === 'pdf') {
+      let detectedImportKind: 'reading_passage' | 'vocabulary_list' =
+        importKind === 'vocabulary_list' ? 'vocabulary_list' : 'reading_passage';
+
+      if (validated.sourceType === 'xlsx' || validated.sourceType === 'csv') {
+        detectedImportKind = 'vocabulary_list';
+        const parsedSheet =
+          validated.sourceType === 'xlsx'
+            ? await this.vocabSpreadsheetParser.parseXlsx(workingBuffer, validated.originalFilename)
+            : this.vocabSpreadsheetParser.parseCsv(workingBuffer, validated.originalFilename);
+
+        rawResult = {
+          suggestedTitle: parsedSheet.suggestedTitle,
+          detectedImportKind: 'vocabulary_list' as const,
+          warnings: parsedSheet.warnings,
+          annotated: parsedSheet.items,
+          suggested: [],
+        };
+      } else if (validated.sourceType === 'image' || validated.sourceType === 'pdf') {
         rawResult = await this.geminiExtractor.extractFromMultimodal({
           buffer: workingBuffer,
           mimeType: validated.mimeType,
           targetLevel,
           topicCodes,
+          importKind,
         });
+        detectedImportKind =
+          rawResult.detectedImportKind ??
+          (importKind === 'vocabulary_list' ? 'vocabulary_list' : 'reading_passage');
       } else if (validated.sourceType === 'docx') {
         const parsedDocx = this.docxParser.parse(workingBuffer);
         if (!parsedDocx.plainText) {
@@ -195,7 +223,11 @@ export class ReadingImportService {
           targetLevel,
           topicCodes,
           allowAnnotated: true,
+          importKind,
         });
+        detectedImportKind =
+          rawResult.detectedImportKind ??
+          (importKind === 'vocabulary_list' ? 'vocabulary_list' : 'reading_passage');
       } else {
         const plainText = workingBuffer.toString('utf-8').replace(/\u00A0/g, ' ').trim();
         rawResult = await this.geminiExtractor.extractFromText({
@@ -203,8 +235,12 @@ export class ReadingImportService {
           markedTerms: [],
           targetLevel,
           topicCodes,
-          allowAnnotated: false,
+          allowAnnotated: importKind !== 'reading_passage',
+          importKind,
         });
+        detectedImportKind =
+          rawResult.detectedImportKind ??
+          (importKind === 'vocabulary_list' ? 'vocabulary_list' : 'reading_passage');
       }
 
       // Clean, normalize, and dedupe with strict annotated > suggested precedence (FR-003)
@@ -272,19 +308,22 @@ export class ReadingImportService {
           topicByCode.get((raw.topicCode ?? '').toLowerCase()) ??
           defaultTopicId;
 
-        // Meaning precedence: AI contextual meaning > Oxford default meaning (user edit happens on Review screen)
+        // Meaning precedence: AI/sheet meaning > Oxford default meaning (user edit happens on Review screen)
         const meaningVi = raw.aiMeaningVi || ox?.vietnameseMeaning || 'Chưa có nghĩa';
         const phonetic = ox?.phonetic || raw.phonetic || '';
+        const contextSentence = raw.contextSentence || ox?.exampleEn || null;
 
         const draft: DraftVocabularyItem = {
           word: cleanWord,
-          partOfSpeech: raw.partOfSpeech,
+          partOfSpeech: ox?.partOfSpeech && raw.partOfSpeech === 'n.' && validated.sourceType !== 'image' && validated.sourceType !== 'pdf'
+            ? ox.partOfSpeech
+            : raw.partOfSpeech,
           topicId: resolvedTopicId,
           origin,
           userNote: raw.userNote,
           aiMeaningVi: meaningVi.slice(0, 255),
           phonetic: phonetic.slice(0, 100),
-          contextSentence: raw.contextSentence,
+          contextSentence,
           oxfordVocabularyId: ox?.id ?? null,
           audioUrl: ox?.audioUrl ?? null,
           confidence: raw.confidence,
@@ -308,6 +347,7 @@ export class ReadingImportService {
 
       return {
         sourceType: validated.sourceType,
+        detectedImportKind,
         originalFilename: validated.originalFilename,
         suggestedTitle: rawResult.suggestedTitle || validated.originalFilename.replace(/\.[^.]+$/, ''),
         warnings,

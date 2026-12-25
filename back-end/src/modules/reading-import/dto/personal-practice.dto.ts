@@ -11,6 +11,7 @@ import {
 } from 'class-validator';
 
 export type PersonalExerciseType = 'typing' | 'multiple_choice' | 'dictation';
+export type PersonalPracticeModeOption = 'mixed' | PersonalExerciseType;
 
 export class CreatePracticeSessionDto {
   @IsOptional()
@@ -29,6 +30,10 @@ export class CreatePracticeSessionDto {
   @ArrayMaxSize(20)
   @IsInt({ each: true })
   vocabIds?: number[];
+
+  @IsOptional()
+  @IsEnum(['mixed', 'typing', 'multiple_choice', 'dictation'] as const)
+  practiceMode?: PersonalPracticeModeOption = 'mixed';
 }
 
 export class SubmitPracticeAnswerDto {

@@ -29,11 +29,6 @@ const HistoryPage = lazy(() =>
 const ProfilePage = lazy(() =>
   import('@/features/profile/ProfilePage').then((m) => ({ default: m.ProfilePage })),
 );
-const PosClozePracticePage = lazy(() =>
-  import('@/features/review/pos-cloze/PosClozePracticePage').then((m) => ({
-    default: m.PosClozePracticePage,
-  })),
-);
 const PronunciationPage = lazy(() =>
   import('@/features/pronunciation/PronunciationPage').then((m) => ({
     default: m.PronunciationPage,
@@ -146,7 +141,7 @@ export function AppRoutes() {
             <Route path="/courses" element={<CoursesRoadmapPage />} />
             <Route path="/courses/:lessonId/study" element={<LessonStudyPage />} />
             <Route path="/review" element={<ReviewCenterPage />} />
-            <Route path="/review/pos-cloze" element={<PosClozePracticePage />} />
+            <Route path="/review/pos-cloze" element={<Navigate to="/review" replace />} />
             <Route path="/pronunciation" element={<PronunciationPage />} />
             <Route path="/pronunciation/practice" element={<PronunciationPracticePage />} />
             <Route path="/pronunciation/dictation" element={<DictationPracticePage />} />

@@ -8,6 +8,7 @@ import { DataSource } from 'typeorm';
 import { getAuthConfig } from '../../config/auth.config';
 import {
   DistractorService,
+  RequestedPracticeMode,
   VocabCandidate,
 } from '../algorithm/distractor.service';
 import { StratifiedSamplingService } from '../algorithm/stratified-sampling.service';
@@ -201,7 +202,11 @@ export class LearningService {
     };
   }
 
-  async startLessonPractice(userId: number, lessonId: number) {
+  async startLessonPractice(
+    userId: number,
+    lessonId: number,
+    practiceMode: RequestedPracticeMode = 'mixed',
+  ) {
     const { lesson, isUnlocked } = await this.isLessonUnlockedForUser(userId, lessonId);
     if (!isUnlocked) {
       throw new ForbiddenException({
@@ -249,7 +254,7 @@ export class LearningService {
       [lessonId],
     );
 
-    const snapshot = await this.distractorService.buildQuestionsSnapshot(vocabs);
+    const snapshot = await this.distractorService.buildQuestionsSnapshot(vocabs, practiceMode);
 
     const inserted = await this.dataSource.query(
       `
@@ -269,7 +274,117 @@ export class LearningService {
     };
   }
 
-  async startMixedQuiz(userId: number, totalQuestions = 20) {
+  async switchAttemptPracticeMode(
+    userId: number,
+    attemptId: number,
+    practiceMode: RequestedPracticeMode,
+    lockedVocabularyIds: number[] = [],
+  ) {
+    const rows = await this.dataSource.query(
+      `
+      SELECT id, user_id, lesson_id, attempt_type, status, questions_snapshot
+      FROM quiz_attempts
+      WHERE id = $1
+      LIMIT 1;
+      `,
+      [attemptId],
+    );
+
+    if (rows.length === 0) {
+      throw new NotFoundException({
+        code: 'ATTEMPT_NOT_FOUND',
+        message: 'Phiên làm bài không tồn tại',
+        details: null,
+      });
+    }
+
+    const attempt = rows[0];
+    if (Number(attempt.user_id) !== userId) {
+      throw new ForbiddenException({
+        code: 'FORBIDDEN',
+        message: 'Bạn không có quyền chỉnh sửa phiên làm bài này',
+        details: null,
+      });
+    }
+
+    if (attempt.status !== 'in_progress') {
+      throw new BadRequestException({
+        code: 'ATTEMPT_ALREADY_SUBMITTED',
+        message: 'Phiên làm bài đã hoàn tất, không thể đổi chế độ',
+        details: null,
+      });
+    }
+
+    const existingSnapshot: Array<{
+      vocabularyId: number;
+      word: string;
+      phonetic?: string;
+      partOfSpeech: string;
+      cefrLevel: string;
+      topicId: number;
+      vietnameseMeaning: string;
+      exampleEn: string;
+      audioUrl: string | null;
+      practiceMode: string;
+      prompt: string;
+      clozeExampleEn?: string;
+      options: string[] | null;
+      correctAnswer: string;
+    }> = Array.isArray(attempt.questions_snapshot) ? attempt.questions_snapshot : [];
+
+    const lockedSet = new Set(lockedVocabularyIds.map((id) => Number(id)));
+    const unlockedItems = existingSnapshot.filter(
+      (q) => !lockedSet.has(Number(q.vocabularyId)),
+    );
+
+    const candidates: VocabCandidate[] = unlockedItems.map((q) => ({
+      id: Number(q.vocabularyId),
+      word: q.word,
+      cefrLevel: q.cefrLevel,
+      partOfSpeech: q.partOfSpeech,
+      topicId: Number(q.topicId),
+      vietnameseMeaning: q.vietnameseMeaning,
+      exampleEn: q.exampleEn || '',
+      phonetic: q.phonetic || '',
+      audioUrl: q.audioUrl ?? null,
+    }));
+
+    const rebuiltUnlocked = await this.distractorService.buildQuestionsSnapshot(
+      candidates,
+      practiceMode,
+    );
+    const rebuiltByVocabId = new Map(
+      rebuiltUnlocked.map((q) => [Number(q.vocabularyId), q]),
+    );
+
+    const mergedSnapshot = existingSnapshot.map((q) => {
+      if (lockedSet.has(Number(q.vocabularyId))) return q;
+      return rebuiltByVocabId.get(Number(q.vocabularyId)) ?? q;
+    });
+
+    await this.dataSource.query(
+      `
+      UPDATE quiz_attempts
+      SET questions_snapshot = $1::jsonb
+      WHERE id = $2;
+      `,
+      [JSON.stringify(mergedSnapshot), attemptId],
+    );
+
+    return {
+      attemptId: Number(attempt.id),
+      attemptType: attempt.attempt_type,
+      lessonId: attempt.lesson_id ? Number(attempt.lesson_id) : undefined,
+      totalQuestions: mergedSnapshot.length,
+      questions: stripCorrectAnswerFromSnapshot(mergedSnapshot as any),
+    };
+  }
+
+  async startMixedQuiz(
+    userId: number,
+    totalQuestions = 20,
+    practiceMode: RequestedPracticeMode = 'mixed',
+  ) {
     // Lấy toàn bộ từ vựng người học đã từng học (có trong user_sm2_reviews hoặc bài đã mở)
     const studiedVocabs: VocabCandidate[] = await this.dataSource.query(
       `
@@ -309,7 +424,7 @@ export class LearningService {
       buckets,
       Math.min(totalQuestions, studiedVocabs.length),
     );
-    const snapshot = await this.distractorService.buildQuestionsSnapshot(sampled);
+    const snapshot = await this.distractorService.buildQuestionsSnapshot(sampled, practiceMode);
 
     const inserted = await this.dataSource.query(
       `
